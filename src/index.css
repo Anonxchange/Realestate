@@ -1283,6 +1283,93 @@ body {
   object-fit: cover;
 }
 
+/* Veloras Pages Interactive Polish (FAQ, Agents, Blogs, Careers, License) */
+.veloras-faq-trigger {
+  width: 100%;
+  background: transparent;
+  border: none;
+  padding: 0;
+  text-align: left;
+  cursor: pointer;
+}
+
+.faq-answer-wrapper {
+  display: grid;
+  grid-template-rows: 0fr;
+  transition: grid-template-rows 0.3s cubic-bezier(0.16, 1, 0.3, 1);
+  overflow: hidden;
+}
+
+.faq-answer-wrapper.is-open {
+  grid-template-rows: 1fr;
+}
+
+.faq-answer-inner {
+  min-height: 0;
+  overflow: hidden;
+}
+
+.faq-icon {
+  transition: transform 0.25s ease;
+  flex-shrink: 0;
+}
+
+.faq-icon.is-open {
+  transform: rotate(90deg);
+}
+
+.single-agent .agent-image,
+.single-blog .blog-thumbnail {
+  transition: transform 0.45s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.single-agent:hover .agent-image,
+.blog-thumbnail-wrapper:hover .blog-thumbnail {
+  transform: scale(1.04);
+}
+
+.single-career {
+  transition: background-color 0.25s ease, border-color 0.25s ease;
+}
+
+.single-career .career-arrow-icon {
+  transition: transform 0.3s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.single-career:hover .career-icon-box {
+  background-color: var(--_colors---color-01);
+}
+
+.single-career:hover .career-arrow-icon:not(.hover) {
+  transform: translateX(26px);
+}
+
+.single-career:hover .career-arrow-icon.hover {
+  transform: translateX(0);
+}
+
+.single-blog .button:hover {
+  background-color: var(--_colors---color-01);
+  border-color: var(--_colors---color-01);
+}
+
+.single-blog .button:hover .button-text {
+  color: var(--_colors---natural-01);
+}
+
+.single-lisence {
+  transition: background-color 0.2s ease, border-color 0.2s ease, color 0.2s ease;
+}
+
+.single-lisence:hover {
+  border-color: var(--_colors---color-01);
+  background-color: var(--_colors---color-01);
+}
+
+.single-lisence:hover .license-text {
+  color: var(--_colors---natural-01);
+}
+
 /* Veloras 404 Page Centering */
 ._404-section .hero-container {
   margin-left: auto;

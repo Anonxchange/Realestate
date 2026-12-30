@@ -346,16 +346,16 @@ export function FooterSection({
                 <p className="footer-link-title">Platform</p>
                 <div className="single-footer-link-list">
                   <a
-                    href="#about"
+                    href="/about"
                     className="footer-link"
-                    onClick={(e) => go(e, 'about')}
+                    onClick={(e) => goRoute(e, '/about')}
                   >
                     About Velora’s
                   </a>
                   <a
-                    href="#results"
+                    href="/agents"
                     className="footer-link"
-                    onClick={(e) => go(e, 'results')}
+                    onClick={(e) => goRoute(e, '/agents')}
                   >
                     Agents
                   </a>
@@ -401,9 +401,9 @@ export function FooterSection({
                     Rent Properties
                   </a>
                   <a
-                    href="#contact"
+                    href="/careers"
                     className="footer-link"
-                    onClick={(e) => go(e, 'contact')}
+                    onClick={(e) => goRoute(e, '/careers')}
                   >
                     Careers
                   </a>
@@ -414,30 +414,30 @@ export function FooterSection({
                 <p className="footer-link-title">Company</p>
                 <div className="single-footer-link-list">
                   <a
-                    href="#properties"
+                    href="/buy"
                     className="footer-link"
-                    onClick={(e) => go(e, 'properties', null)}
+                    onClick={(e) => goRoute(e, '/buy')}
                   >
                     Shop
                   </a>
                   <a
-                    href="#contact"
+                    href="/contact"
                     className="footer-link"
-                    onClick={(e) => go(e, 'contact')}
+                    onClick={(e) => goRoute(e, '/contact')}
                   >
                     Contact
                   </a>
                   <a
-                    href="#testimonials"
+                    href="/blogs"
                     className="footer-link"
-                    onClick={(e) => go(e, 'testimonials')}
+                    onClick={(e) => goRoute(e, '/blogs')}
                   >
                     Blogs
                   </a>
                   <a
-                    href="#footer"
+                    href="/license"
                     className="footer-link"
-                    onClick={(e) => go(e, 'footer')}
+                    onClick={(e) => goRoute(e, '/license')}
                   >
                     License
                   </a>

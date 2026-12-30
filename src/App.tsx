@@ -1,5 +1,18 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { AboutAndDevelopments } from './components/AboutAndDevelopments';
+import {
+  AboutPage,
+  AgentDetailPage,
+  AgentsPage,
+  ContactPage,
+} from './components/AboutContactAgentsPages';
+import {
+  BlogDetailPage,
+  BlogsPage,
+  CareerDetailPage,
+  CareersPage,
+  LicensePage,
+} from './components/BlogsLicenseCareersPages';
 import { CtaSection, FooterSection } from './components/CtaAndFooter';
 import { HeroAndBrand } from './components/HeroAndBrand';
 import { ListingPageView } from './components/ListingPages';
@@ -27,6 +40,11 @@ import {
   SELL_PAGE_PROPERTIES,
   type VelorasProperty,
 } from './data/velorasData';
+import {
+  VELORAS_AGENTS,
+  VELORAS_BLOGS,
+  VELORAS_CAREERS,
+} from './data/velorasPagesData';
 
 interface ListingsApiResponse {
   configured: boolean;
@@ -34,30 +52,59 @@ interface ListingsApiResponse {
   premium: VelorasProperty[];
 }
 
+type AppRouteKey =
+  | VelorasRoute
+  | '/properties'
+  | '/agent-detail'
+  | '/blog-detail'
+  | '/career-detail'
+  | '/404';
+
 interface ParsedLocation {
-  route: VelorasRoute | '/properties' | '/404';
-  propertySlug: string | null;
+  route: AppRouteKey;
+  slug: string | null;
 }
 
 function parsePathname(pathname: string): ParsedLocation {
   const clean = pathname.replace(/\/+$/, '');
   const lower = clean.toLowerCase();
   if (lower === '' || lower === '/') {
-    return { route: '/', propertySlug: null };
+    return { route: '/', slug: null };
   }
-  if (lower === '/buy') return { route: '/buy', propertySlug: null };
-  if (lower === '/sell') return { route: '/sell', propertySlug: null };
-  if (lower === '/rent') return { route: '/rent', propertySlug: null };
+  if (lower === '/buy') return { route: '/buy', slug: null };
+  if (lower === '/sell') return { route: '/sell', slug: null };
+  if (lower === '/rent') return { route: '/rent', slug: null };
   if (lower === '/new-development') {
-    return { route: '/new-development', propertySlug: null };
+    return { route: '/new-development', slug: null };
   }
+  if (lower === '/about') return { route: '/about', slug: null };
+  if (lower === '/contact') return { route: '/contact', slug: null };
+  if (lower === '/agents') return { route: '/agents', slug: null };
+  if (lower === '/blogs') return { route: '/blogs', slug: null };
+  if (lower === '/license') return { route: '/license', slug: null };
+  if (lower === '/careers') return { route: '/careers', slug: null };
+
   if (lower.startsWith('/properties/')) {
     const slug = decodeURIComponent(clean.slice('/properties/'.length));
-    if (slug) {
-      return { route: '/properties', propertySlug: slug };
-    }
+    if (slug) return { route: '/properties', slug };
   }
-  return { route: '/404', propertySlug: null };
+  if (lower.startsWith('/agents/')) {
+    const slug = decodeURIComponent(clean.slice('/agents/'.length));
+    if (slug) return { route: '/agent-detail', slug };
+  }
+  if (lower.startsWith('/blogs/')) {
+    const slug = decodeURIComponent(clean.slice('/blogs/'.length));
+    if (slug) return { route: '/blog-detail', slug };
+  }
+  if (lower.startsWith('/career/')) {
+    const slug = decodeURIComponent(clean.slice('/career/'.length));
+    if (slug) return { route: '/career-detail', slug };
+  }
+  if (lower.startsWith('/careers/')) {
+    const slug = decodeURIComponent(clean.slice('/careers/'.length));
+    if (slug) return { route: '/career-detail', slug };
+  }
+  return { route: '/404', slug: null };
 }
 
 const ROUTE_TITLES: Record<VelorasRoute, string> = {
@@ -66,6 +113,12 @@ const ROUTE_TITLES: Record<VelorasRoute, string> = {
   '/sell': 'Sell | Veloras - Luxury Real Estate',
   '/rent': 'Rent | Veloras - Luxury Real Estate',
   '/new-development': 'New Development | Veloras - Luxury Real Estate',
+  '/about': 'About Us | Veloras - Luxury Real Estate',
+  '/contact': 'Contact | Veloras - Luxury Real Estate',
+  '/agents': 'Our Agents | Veloras - Luxury Real Estate',
+  '/blogs': 'Insight & Blogs | Veloras - Luxury Real Estate',
+  '/license': 'License | Veloras - Luxury Real Estate',
+  '/careers': 'Careers | Veloras - Luxury Real Estate',
 };
 
 const ROUTE_DEFAULT_SERVICE: Record<VelorasRoute, string> = {
@@ -74,6 +127,12 @@ const ROUTE_DEFAULT_SERVICE: Record<VelorasRoute, string> = {
   '/sell': 'Sell a Property',
   '/rent': 'Rent a Property',
   '/new-development': 'Buy a Property',
+  '/about': '',
+  '/contact': '',
+  '/agents': '',
+  '/blogs': '',
+  '/license': '',
+  '/careers': '',
 };
 
 export function App() {
@@ -164,39 +223,71 @@ export function App() {
     if (locationState.route !== '/properties') return null;
     if (
       activePropertyCache &&
-      activePropertyCache.slug === locationState.propertySlug
+      activePropertyCache.slug === locationState.slug
     ) {
       return activePropertyCache;
     }
-    const found = allKnownProperties.find(
-      (p) => p.slug === locationState.propertySlug
-    );
+    const found = allKnownProperties.find((p) => p.slug === locationState.slug);
     return found || null;
   }, [
     activePropertyCache,
     allKnownProperties,
-    locationState.propertySlug,
+    locationState.slug,
     locationState.route,
   ]);
+
+  const activeAgent = useMemo(() => {
+    if (locationState.route !== '/agent-detail' || !locationState.slug) {
+      return null;
+    }
+    return VELORAS_AGENTS.find((a) => a.slug === locationState.slug) || null;
+  }, [locationState.route, locationState.slug]);
+
+  const activeBlog = useMemo(() => {
+    if (locationState.route !== '/blog-detail' || !locationState.slug) {
+      return null;
+    }
+    return VELORAS_BLOGS.find((b) => b.slug === locationState.slug) || null;
+  }, [locationState.route, locationState.slug]);
+
+  const activeCareer = useMemo(() => {
+    if (locationState.route !== '/career-detail' || !locationState.slug) {
+      return null;
+    }
+    return VELORAS_CAREERS.find((c) => c.slug === locationState.slug) || null;
+  }, [locationState.route, locationState.slug]);
 
   const isNotFound =
     locationState.route === '/404' ||
     (locationState.route === '/properties' &&
       listingsLoaded &&
-      !activeProperty);
+      !activeProperty) ||
+    (locationState.route === '/agent-detail' && !activeAgent) ||
+    (locationState.route === '/blog-detail' && !activeBlog) ||
+    (locationState.route === '/career-detail' && !activeCareer);
 
   useEffect(() => {
     if (isNotFound) {
       document.title = 'Page Not Found | Veloras';
     } else if (locationState.route === '/properties' && activeProperty) {
       document.title = `${activeProperty.title} | Veloras`;
-    } else if (
-      locationState.route !== '/properties' &&
-      locationState.route !== '/404'
-    ) {
-      document.title = ROUTE_TITLES[locationState.route];
+    } else if (locationState.route === '/agent-detail' && activeAgent) {
+      document.title = `${activeAgent.name} | Veloras Agents`;
+    } else if (locationState.route === '/blog-detail' && activeBlog) {
+      document.title = `${activeBlog.title} | Veloras Insight`;
+    } else if (locationState.route === '/career-detail' && activeCareer) {
+      document.title = `${activeCareer.title} | Veloras Careers`;
+    } else if (locationState.route in ROUTE_TITLES) {
+      document.title = ROUTE_TITLES[locationState.route as VelorasRoute];
     }
-  }, [activeProperty, isNotFound, locationState.route]);
+  }, [
+    activeAgent,
+    activeBlog,
+    activeCareer,
+    activeProperty,
+    isNotFound,
+    locationState.route,
+  ]);
 
   const handleNavigateRoute = useCallback(
     (route: VelorasRoute, initialSearch = '') => {
@@ -205,7 +296,7 @@ export function App() {
       if (window.location.pathname !== route) {
         window.history.pushState({}, '', route);
       }
-      setLocationState({ route, propertySlug: null });
+      setLocationState({ route, slug: null });
       window.scrollTo({ top: 0, behavior: 'smooth' });
     },
     []
@@ -213,22 +304,57 @@ export function App() {
 
   const handleOpenProperty = useCallback(
     (property: VelorasProperty) => {
-      if (
-        locationState.route !== '/properties' &&
-        locationState.route !== '/404'
-      ) {
-        setPreviousRoute(locationState.route);
+      if (locationState.route in ROUTE_TITLES) {
+        setPreviousRoute(locationState.route as VelorasRoute);
       }
       setActivePropertyCache(property);
       const targetPath = `/properties/${encodeURIComponent(property.slug)}`;
       if (window.location.pathname !== targetPath) {
         window.history.pushState({}, '', targetPath);
       }
-      setLocationState({ route: '/properties', propertySlug: property.slug });
+      setLocationState({ route: '/properties', slug: property.slug });
       window.scrollTo({ top: 0, behavior: 'smooth' });
     },
     [locationState.route]
   );
+
+  const handleOpenAgent = useCallback((slug: string) => {
+    const targetPath = `/agents/${encodeURIComponent(slug)}`;
+    if (window.location.pathname !== targetPath) {
+      window.history.pushState({}, '', targetPath);
+    }
+    setLocationState({ route: '/agent-detail', slug });
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  }, []);
+
+  const handleOpenBlog = useCallback((slug: string) => {
+    const targetPath = `/blogs/${encodeURIComponent(slug)}`;
+    if (window.location.pathname !== targetPath) {
+      window.history.pushState({}, '', targetPath);
+    }
+    setLocationState({ route: '/blog-detail', slug });
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  }, []);
+
+  const handleOpenCareer = useCallback((slug: string) => {
+    const targetPath = `/career/${encodeURIComponent(slug)}`;
+    if (window.location.pathname !== targetPath) {
+      window.history.pushState({}, '', targetPath);
+    }
+    setLocationState({ route: '/career-detail', slug });
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  }, []);
+
+  const handleApplyCareer = useCallback((roleTitle: string) => {
+    setPrefilledMessage(
+      `I would like to apply for the ${roleTitle} position at Velora’s. Please share the next steps to submit my portfolio and credentials.`
+    );
+    if (window.location.pathname !== '/contact') {
+      window.history.pushState({}, '', '/contact');
+    }
+    setLocationState({ route: '/contact', slug: null });
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  }, []);
 
   const handleNavigateSection = useCallback(
     (sectionId: string, categoryFilter?: string | null) => {
@@ -256,7 +382,7 @@ export function App() {
 
       if (locationState.route !== '/') {
         window.history.pushState({}, '', '/');
-        setLocationState({ route: '/', propertySlug: null });
+        setLocationState({ route: '/', slug: null });
         window.setTimeout(() => {
           const target = document.getElementById(sectionId);
           if (target) {
@@ -346,18 +472,24 @@ export function App() {
   }, [activeProperty]);
 
   const navActiveRoute: VelorasRoute =
-    locationState.route === '/properties' || locationState.route === '/404'
-      ? '/'
-      : locationState.route;
+    locationState.route === '/agent-detail'
+      ? '/agents'
+      : locationState.route === '/blog-detail'
+        ? '/blogs'
+        : locationState.route === '/career-detail'
+          ? '/careers'
+          : locationState.route in ROUTE_TITLES
+            ? (locationState.route as VelorasRoute)
+            : '/';
 
   const ctaDefaultService =
     locationState.route === '/properties'
       ? activeProperty?.category === 'For Rent'
         ? 'Rent a Property'
         : 'Buy a Property'
-      : locationState.route === '/404'
-        ? ''
-        : ROUTE_DEFAULT_SERVICE[locationState.route];
+      : locationState.route in ROUTE_DEFAULT_SERVICE
+        ? ROUTE_DEFAULT_SERVICE[locationState.route as VelorasRoute]
+        : '';
 
   return (
     <div className="page-wrapper">
@@ -467,6 +599,50 @@ export function App() {
           }
         />
       )}
+
+      {!isNotFound && locationState.route === '/about' && <AboutPage />}
+
+      {!isNotFound && locationState.route === '/contact' && (
+        <ContactPage prefilledMessage={prefilledMessage} />
+      )}
+
+      {!isNotFound && locationState.route === '/agents' && (
+        <AgentsPage onSelectAgent={handleOpenAgent} />
+      )}
+
+      {!isNotFound && locationState.route === '/agent-detail' && activeAgent && (
+        <AgentDetailPage
+          agent={activeAgent}
+          onBackToAgents={() => handleNavigateRoute('/agents')}
+        />
+      )}
+
+      {!isNotFound && locationState.route === '/blogs' && (
+        <BlogsPage onSelectBlog={handleOpenBlog} />
+      )}
+
+      {!isNotFound && locationState.route === '/blog-detail' && activeBlog && (
+        <BlogDetailPage
+          article={activeBlog}
+          onBackToBlogs={() => handleNavigateRoute('/blogs')}
+        />
+      )}
+
+      {!isNotFound && locationState.route === '/license' && <LicensePage />}
+
+      {!isNotFound && locationState.route === '/careers' && (
+        <CareersPage onSelectCareer={handleOpenCareer} />
+      )}
+
+      {!isNotFound &&
+        locationState.route === '/career-detail' &&
+        activeCareer && (
+          <CareerDetailPage
+            career={activeCareer}
+            onApply={handleApplyCareer}
+            onBackToCareers={() => handleNavigateRoute('/careers')}
+          />
+        )}
 
       {!isNotFound && locationState.route === '/properties' && activeProperty && (
         <PropertyDetailPage

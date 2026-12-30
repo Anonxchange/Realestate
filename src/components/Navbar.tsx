@@ -16,7 +16,13 @@ export type VelorasRoute =
   | '/buy'
   | '/sell'
   | '/rent'
-  | '/new-development';
+  | '/new-development'
+  | '/about'
+  | '/contact'
+  | '/agents'
+  | '/blogs'
+  | '/license'
+  | '/careers';
 
 interface NavbarProps {
   currentRoute: VelorasRoute;
@@ -195,35 +201,55 @@ export function Navbar({
                                       Homepage
                                     </a>
                                     <a
-                                      href="#about"
-                                      className="single-nav"
-                                      onClick={(e) => handleNavClick(e, 'about')}
+                                      href="/about"
+                                      aria-current={
+                                        currentRoute === '/about'
+                                          ? 'page'
+                                          : undefined
+                                      }
+                                      className={`single-nav${
+                                        currentRoute === '/about'
+                                          ? ' w--current'
+                                          : ''
+                                      }`}
+                                      onClick={(e) =>
+                                        handleRouteClick(e, '/about')
+                                      }
                                     >
                                       About Us
                                     </a>
                                     <a
-                                      href="#results"
-                                      className="single-nav"
+                                      href="/agents"
+                                      aria-current={
+                                        currentRoute === '/agents'
+                                          ? 'page'
+                                          : undefined
+                                      }
+                                      className={`single-nav${
+                                        currentRoute === '/agents'
+                                          ? ' w--current'
+                                          : ''
+                                      }`}
                                       onClick={(e) =>
-                                        handleNavClick(e, 'results')
+                                        handleRouteClick(e, '/agents')
                                       }
                                     >
                                       Agents
                                     </a>
                                     <a
-                                      href="#testimonials"
-                                      className="single-nav"
-                                      onClick={(e) =>
-                                        handleNavClick(e, 'testimonials')
+                                      href="/blogs"
+                                      aria-current={
+                                        currentRoute === '/blogs'
+                                          ? 'page'
+                                          : undefined
                                       }
-                                    >
-                                      Agent Details
-                                    </a>
-                                    <a
-                                      href="#developments"
-                                      className="single-nav"
+                                      className={`single-nav${
+                                        currentRoute === '/blogs'
+                                          ? ' w--current'
+                                          : ''
+                                      }`}
                                       onClick={(e) =>
-                                        handleNavClick(e, 'developments')
+                                        handleRouteClick(e, '/blogs')
                                       }
                                     >
                                       Blogs
@@ -238,22 +264,22 @@ export function Navbar({
                                       Virtual Tour
                                     </a>
                                     <a
-                                      href="#contact"
-                                      className="single-nav"
+                                      href="/careers"
+                                      aria-current={
+                                        currentRoute === '/careers'
+                                          ? 'page'
+                                          : undefined
+                                      }
+                                      className={`single-nav${
+                                        currentRoute === '/careers'
+                                          ? ' w--current'
+                                          : ''
+                                      }`}
                                       onClick={(e) =>
-                                        handleNavClick(e, 'contact')
+                                        handleRouteClick(e, '/careers')
                                       }
                                     >
                                       Careers
-                                    </a>
-                                    <a
-                                      href="#contact"
-                                      className="single-nav"
-                                      onClick={(e) =>
-                                        handleNavClick(e, 'contact')
-                                      }
-                                    >
-                                      Career Details
                                     </a>
                                   </div>
 
@@ -360,10 +386,19 @@ export function Navbar({
                                       Our Regions
                                     </a>
                                     <a
-                                      href="#contact"
-                                      className="single-nav"
+                                      href="/contact"
+                                      aria-current={
+                                        currentRoute === '/contact'
+                                          ? 'page'
+                                          : undefined
+                                      }
+                                      className={`single-nav${
+                                        currentRoute === '/contact'
+                                          ? ' w--current'
+                                          : ''
+                                      }`}
                                       onClick={(e) =>
-                                        handleNavClick(e, 'contact')
+                                        handleRouteClick(e, '/contact')
                                       }
                                     >
                                       Contact Us
@@ -410,10 +445,19 @@ export function Navbar({
                                       Terms &amp; Conditions
                                     </a>
                                     <a
-                                      href="#footer"
-                                      className="single-nav"
+                                      href="/license"
+                                      aria-current={
+                                        currentRoute === '/license'
+                                          ? 'page'
+                                          : undefined
+                                      }
+                                      className={`single-nav${
+                                        currentRoute === '/license'
+                                          ? ' w--current'
+                                          : ''
+                                      }`}
                                       onClick={(e) =>
-                                        handleNavClick(e, 'footer')
+                                        handleRouteClick(e, '/license')
                                       }
                                     >
                                       License
@@ -771,25 +815,58 @@ export function Navbar({
                 New Development
               </a>
               <a
-                href="#about"
-                className="single-nav"
-                onClick={(e) => handleNavClick(e, 'about')}
+                href="/about"
+                className={`single-nav${
+                  currentRoute === '/about' ? ' w--current' : ''
+                }`}
+                onClick={(e) => handleRouteClick(e, '/about')}
               >
                 About Us
               </a>
               <a
-                href="#locations"
-                className="single-nav"
-                onClick={(e) => handleNavClick(e, 'locations')}
+                href="/agents"
+                className={`single-nav${
+                  currentRoute === '/agents' ? ' w--current' : ''
+                }`}
+                onClick={(e) => handleRouteClick(e, '/agents')}
               >
-                Our Regions
+                Agents
               </a>
               <a
-                href="#virtual-tour"
-                className="single-nav"
-                onClick={(e) => handleNavClick(e, 'virtual-tour')}
+                href="/blogs"
+                className={`single-nav${
+                  currentRoute === '/blogs' ? ' w--current' : ''
+                }`}
+                onClick={(e) => handleRouteClick(e, '/blogs')}
               >
-                Virtual Tour
+                Blogs
+              </a>
+              <a
+                href="/careers"
+                className={`single-nav${
+                  currentRoute === '/careers' ? ' w--current' : ''
+                }`}
+                onClick={(e) => handleRouteClick(e, '/careers')}
+              >
+                Careers
+              </a>
+              <a
+                href="/contact"
+                className={`single-nav${
+                  currentRoute === '/contact' ? ' w--current' : ''
+                }`}
+                onClick={(e) => handleRouteClick(e, '/contact')}
+              >
+                Contact Us
+              </a>
+              <a
+                href="/license"
+                className={`single-nav${
+                  currentRoute === '/license' ? ' w--current' : ''
+                }`}
+                onClick={(e) => handleRouteClick(e, '/license')}
+              >
+                License
               </a>
               <div className="veloras-mobile-divider" />
               <a href="tel:+1(084)123-4590" className="text-link">
