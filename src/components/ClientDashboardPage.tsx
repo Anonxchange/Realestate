@@ -12,12 +12,14 @@ import {
 } from 'lucide-react';
 import { useFirebase } from '../context/FirebaseContext';
 import { VELORAS_ICONS, type VelorasProperty } from '../data/velorasData';
+import { LoginPage } from './LoginPage';
 
 interface ClientDashboardPageProps {
   onSelectProperty: (property: VelorasProperty) => void;
   onScheduleTour: (property: VelorasProperty) => void;
   onOpenAdmin: () => void;
   onBrowseProperties: () => void;
+  onBackHome: () => void;
 }
 
 type ClientTab = 'saved' | 'off_market' | 'inquiries' | 'profile';
@@ -34,6 +36,7 @@ export function ClientDashboardPage({
   onScheduleTour,
   onOpenAdmin,
   onBrowseProperties,
+  onBackHome,
 }: ClientDashboardPageProps) {
   const {
     authReady,
@@ -43,7 +46,6 @@ export function ClientDashboardPage({
     savedProperties,
     offMarketListings,
     myInquiries,
-    signIn,
     signOut,
     saveProfile,
     toggleSavedProperty,
@@ -51,8 +53,6 @@ export function ClientDashboardPage({
   } = useFirebase();
 
   const [activeTab, setActiveTab] = useState<ClientTab>('saved');
-  const [signingIn, setSigningIn] = useState(false);
-  const [authError, setAuthError] = useState('');
 
   // Profile form state
   const [displayName, setDisplayName] = useState('');
@@ -74,18 +74,6 @@ export function ClientDashboardPage({
       setBudgetRange(profile.budgetRange || '');
     }
   }, [profile]);
-
-  async function handleGoogleSignIn() {
-    setSigningIn(true);
-    setAuthError('');
-    try {
-      await signIn();
-    } catch {
-      setAuthError('Sign-in was cancelled or blocked. Please try again.');
-    } finally {
-      setSigningIn(false);
-    }
-  }
 
   async function handleProfileSubmit(e: React.FormEvent) {
     e.preventDefault();
@@ -127,53 +115,13 @@ export function ClientDashboardPage({
 
   if (!user) {
     return (
-      <section className="veloras-portal-section section-padding">
-        <div className="w-layout-blockcontainer container w-container">
-          <div className="veloras-portal-gate-card">
-            <p className="section-label">Private Client Portal</p>
-            <h1 className="hero-title veloras-portal-title">
-              Your Private Real Estate Sanctuary
-            </h1>
-            <p className="section-subtitle veloras-portal-subtitle">
-              Sign in with Google to synchronize saved estates across devices,
-              unlock discreet off-market listings, and track private showing
-              requests directly with Velora&apos;s advisors.
-            </p>
-
-            <div className="veloras-portal-perks">
-              <div className="veloras-portal-perk">
-                <Bookmark size={18} />
-                <span>Cloud-synced luxury shortlist</span>
-              </div>
-              <div className="veloras-portal-perk">
-                <KeyRound size={18} />
-                <span>Private off-market collection</span>
-              </div>
-              <div className="veloras-portal-perk">
-                <CalendarClock size={18} />
-                <span>Live tour &amp; advisor status updates</span>
-              </div>
-            </div>
-
-            {authError && (
-              <p className="veloras-portal-error" role="alert">
-                {authError}
-              </p>
-            )}
-
-            <button
-              type="button"
-              className="veloras-google-signin-btn"
-              disabled={signingIn}
-              onClick={handleGoogleSignIn}
-            >
-              <span>
-                {signingIn ? 'Signing in...' : 'Continue with Google'}
-              </span>
-            </button>
-          </div>
-        </div>
-      </section>
+      <LoginPage
+        mode="client"
+        onBackHome={onBackHome}
+        onSwitchMode={(next) => {
+          if (next === 'admin') onOpenAdmin();
+        }}
+      />
     );
   }
 

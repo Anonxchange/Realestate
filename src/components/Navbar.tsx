@@ -24,6 +24,7 @@ export type VelorasRoute =
   | '/blogs'
   | '/license'
   | '/careers'
+  | '/login'
   | '/dashboard'
   | '/admin';
 
@@ -411,22 +412,27 @@ export function Navbar({
 
                                   <div className="nav-list">
                                     <a
-                                      href="/dashboard"
+                                      href={user ? '/dashboard' : '/login'}
                                       aria-current={
-                                        currentRoute === '/dashboard'
+                                        currentRoute === '/dashboard' ||
+                                        currentRoute === '/login'
                                           ? 'page'
                                           : undefined
                                       }
                                       className={`single-nav${
-                                        currentRoute === '/dashboard'
+                                        currentRoute === '/dashboard' ||
+                                        currentRoute === '/login'
                                           ? ' w--current'
                                           : ''
                                       }`}
                                       onClick={(e) =>
-                                        handleRouteClick(e, '/dashboard')
+                                        handleRouteClick(
+                                          e,
+                                          user ? '/dashboard' : '/login'
+                                        )
                                       }
                                     >
-                                      {user ? 'Client Portal' : 'Private Sign In'}
+                                      {user ? 'Client Portal' : 'Sign in'}
                                     </a>
                                     {isAdmin && (
                                       <a
@@ -575,6 +581,26 @@ export function Navbar({
                     </div>
 
                     <div className="nav-bottom-right">
+                      <a
+                        href={user ? '/dashboard' : '/login'}
+                        aria-current={
+                          currentRoute === '/dashboard' ||
+                          currentRoute === '/login'
+                            ? 'page'
+                            : undefined
+                        }
+                        className={`single-nav style-02${
+                          currentRoute === '/dashboard' ||
+                          currentRoute === '/login'
+                            ? ' w--current'
+                            : ''
+                        }`}
+                        onClick={(e) =>
+                          handleRouteClick(e, user ? '/dashboard' : '/login')
+                        }
+                      >
+                        {user ? 'Client Portal' : 'Sign in'}
+                      </a>
                       <a href="tel:+1(084)123-4590" className="text-link">
                         +1(084) 123 - 4590
                       </a>
@@ -912,13 +938,17 @@ export function Navbar({
               </a>
               <div className="veloras-mobile-divider" />
               <a
-                href="/dashboard"
+                href={user ? '/dashboard' : '/login'}
                 className={`single-nav${
-                  currentRoute === '/dashboard' ? ' w--current' : ''
+                  currentRoute === '/dashboard' || currentRoute === '/login'
+                    ? ' w--current'
+                    : ''
                 }`}
-                onClick={(e) => handleRouteClick(e, '/dashboard')}
+                onClick={(e) =>
+                  handleRouteClick(e, user ? '/dashboard' : '/login')
+                }
               >
-                {user ? 'Private Client Portal' : 'Client Sign In'}
+                {user ? 'Private Client Portal' : 'Sign in'}
               </a>
               {isAdmin && (
                 <a

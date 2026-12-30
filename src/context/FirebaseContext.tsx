@@ -100,7 +100,7 @@ interface FirebaseContextValue {
   allAdminListings: AdminListingRecord[];
   myInquiries: ClientInquiryRecord[];
   allAdminInquiries: ClientInquiryRecord[];
-  signIn: () => Promise<void>;
+  signIn: (loginHint?: string) => Promise<void>;
   signOut: () => Promise<void>;
   saveProfile: (updates: {
     displayName: string;
@@ -502,8 +502,8 @@ export function FirebaseProvider({ children }: { children: React.ReactNode }) {
     };
   }, [authReady, adminCheckDone, isAdmin, uid]);
 
-  const signIn = useCallback(async () => {
-    await signInWithGoogle();
+  const signIn = useCallback(async (loginHint?: string) => {
+    await signInWithGoogle(loginHint);
   }, []);
 
   const signOut = useCallback(async () => {

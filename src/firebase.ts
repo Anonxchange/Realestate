@@ -68,8 +68,15 @@ export function handleFirestoreError(
   throw new Error(JSON.stringify(errInfo));
 }
 
-export async function signInWithGoogle() {
-  return signInWithPopup(auth, googleProvider);
+export async function signInWithGoogle(loginHint?: string) {
+  const provider = new GoogleAuthProvider();
+  const params: Record<string, string> = { prompt: 'select_account' };
+  const trimmed = loginHint?.trim();
+  if (trimmed) {
+    params.login_hint = trimmed;
+  }
+  provider.setCustomParameters(params);
+  return signInWithPopup(auth, provider);
 }
 
 export async function signOutUser() {

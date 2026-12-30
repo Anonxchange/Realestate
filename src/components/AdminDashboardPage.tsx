@@ -18,10 +18,12 @@ import {
   type ListingVisibility,
 } from '../context/FirebaseContext';
 import { VELORAS_IMAGES, type VelorasProperty } from '../data/velorasData';
+import { LoginPage } from './LoginPage';
 
 interface AdminDashboardPageProps {
   onSelectProperty: (property: VelorasProperty) => void;
   onOpenClientPortal: () => void;
+  onBackHome: () => void;
 }
 
 type AdminTab = 'listings' | 'inquiries';
@@ -79,6 +81,7 @@ const EMPTY_FORM: AdminListingInput = {
 export function AdminDashboardPage({
   onSelectProperty,
   onOpenClientPortal,
+  onBackHome,
 }: AdminDashboardPageProps) {
   const {
     authReady,
@@ -87,7 +90,6 @@ export function AdminDashboardPage({
     adminCheckDone,
     allAdminListings,
     allAdminInquiries,
-    signIn,
     signOut,
     createListing,
     updateListing,
@@ -265,28 +267,13 @@ export function AdminDashboardPage({
 
   if (!user) {
     return (
-      <section className="veloras-portal-section section-padding">
-        <div className="w-layout-blockcontainer container w-container">
-          <div className="veloras-portal-gate-card">
-            <p className="section-label">Brokerage Administration</p>
-            <h1 className="hero-title veloras-portal-title">
-              Admin Listing Studio
-            </h1>
-            <p className="section-subtitle veloras-portal-subtitle">
-              Sign in with your authorized brokerage Google account to publish
-              luxury properties, manage off-market inventory, and coordinate
-              private client tours.
-            </p>
-            <button
-              type="button"
-              className="veloras-google-signin-btn"
-              onClick={() => void signIn()}
-            >
-              Continue with Google
-            </button>
-          </div>
-        </div>
-      </section>
+      <LoginPage
+        mode="admin"
+        onBackHome={onBackHome}
+        onSwitchMode={(next) => {
+          if (next === 'client') onOpenClientPortal();
+        }}
+      />
     );
   }
 

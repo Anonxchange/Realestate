@@ -2317,6 +2317,368 @@ body {
   }
 }
 
+/* =========================================================================
+   Zillow-Style Split-Screen Sign-In Page (/login, signed-out /dashboard & /admin)
+   ========================================================================= */
+
+.veloras-zlogin-shell {
+  display: grid;
+  grid-template-columns: minmax(440px, 44%) 1fr;
+  min-height: 100vh;
+  background-color: #ffffff;
+}
+
+.veloras-zlogin-left {
+  display: flex;
+  flex-direction: column;
+  background-color: #ffffff;
+  min-height: 100vh;
+  padding: 24px 36px 40px;
+}
+
+.veloras-zlogin-topbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+}
+
+.veloras-zlogin-logo-link {
+  display: inline-flex;
+  align-items: center;
+  text-decoration: none;
+}
+
+.veloras-zlogin-logo {
+  height: 28px;
+  width: auto;
+  display: block;
+}
+
+.veloras-zlogin-back-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 8px 12px;
+  border-radius: 8px;
+  border: 1px solid transparent;
+  background-color: transparent;
+  color: #161b4c;
+  font-family: var(--font-family--body-font);
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background-color 0.16s ease, color 0.16s ease;
+}
+
+.veloras-zlogin-back-btn:hover {
+  background-color: #f4f5f7;
+  color: #111eb2;
+}
+
+.veloras-zlogin-body {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 36px 0 24px;
+}
+
+.veloras-zlogin-form-wrap {
+  width: 100%;
+  max-width: 388px;
+}
+
+.veloras-zlogin-heading {
+  font-family: var(--font-family--heading-font);
+  font-size: 32px;
+  font-weight: 700;
+  line-height: 1.18;
+  letter-spacing: -0.02em;
+  color: #161b4c;
+  margin: 0 0 10px;
+}
+
+.veloras-zlogin-subtitle {
+  font-family: var(--font-family--body-font);
+  font-size: 15px;
+  line-height: 1.55;
+  color: #545b6e;
+  margin: 0 0 28px;
+}
+
+.veloras-zlogin-form {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.veloras-zlogin-field {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+}
+
+.veloras-zlogin-label {
+  font-family: var(--font-family--body-font);
+  font-size: 14px;
+  font-weight: 700;
+  color: #161b4c;
+  margin: 0;
+}
+
+.veloras-zlogin-req {
+  color: #b91c1c;
+}
+
+.veloras-zlogin-input {
+  width: 100%;
+  height: 48px;
+  padding: 0 14px;
+  border-radius: 8px;
+  border: 1px solid #cbd2df;
+  background-color: #f8f9fb;
+  color: #161b4c;
+  font-family: var(--font-family--body-font);
+  font-size: 15px;
+  line-height: 1.4;
+  outline: none;
+  transition: border-color 0.16s ease, box-shadow 0.16s ease,
+    background-color 0.16s ease;
+}
+
+.veloras-zlogin-input::placeholder {
+  color: #7c8599;
+}
+
+.veloras-zlogin-input:hover {
+  border-color: #9ca6bb;
+}
+
+.veloras-zlogin-input:focus {
+  background-color: #ffffff;
+  border-color: #111eb2;
+  box-shadow: 0 0 0 3px rgba(17, 30, 178, 0.14);
+}
+
+.veloras-zlogin-input.has-error {
+  border-color: #b91c1c;
+  background-color: #fffafa;
+}
+
+.veloras-zlogin-field-error {
+  margin: 0;
+  font-family: var(--font-family--body-font);
+  font-size: 13px;
+  font-weight: 500;
+  color: #b91c1c;
+}
+
+.veloras-zlogin-primary-btn {
+  width: 100%;
+  height: 48px;
+  border-radius: 8px;
+  border: 1px solid #111eb2;
+  background-color: #111eb2;
+  color: #ffffff;
+  font-family: var(--font-family--body-font);
+  font-size: 15px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: background-color 0.16s ease, border-color 0.16s ease,
+    transform 0.16s ease;
+}
+
+.veloras-zlogin-primary-btn:hover:not(:disabled) {
+  background-color: #0c168c;
+  border-color: #0c168c;
+}
+
+.veloras-zlogin-primary-btn:focus-visible,
+.veloras-zlogin-social-btn:focus-visible,
+.veloras-zlogin-back-btn:focus-visible {
+  outline: 2px solid #111eb2;
+  outline-offset: 2px;
+}
+
+.veloras-zlogin-primary-btn:disabled,
+.veloras-zlogin-social-btn:disabled {
+  opacity: 0.65;
+  cursor: not-allowed;
+}
+
+.veloras-zlogin-divider {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  margin: 22px 0;
+  color: #6b7280;
+  font-family: var(--font-family--body-font);
+  font-size: 13px;
+  font-weight: 500;
+}
+
+.veloras-zlogin-divider::before,
+.veloras-zlogin-divider::after {
+  content: '';
+  flex: 1;
+  height: 1px;
+  background-color: #e2e6ef;
+}
+
+.veloras-zlogin-auth-error {
+  margin: 0 0 14px;
+  padding: 11px 14px;
+  border-radius: 8px;
+  border: 1px solid rgba(185, 28, 28, 0.25);
+  background-color: #fef2f2;
+  color: #991b1b;
+  font-family: var(--font-family--body-font);
+  font-size: 13px;
+  font-weight: 500;
+  line-height: 1.45;
+}
+
+.veloras-zlogin-social-btn {
+  width: 100%;
+  height: 48px;
+  padding: 0 16px;
+  border-radius: 8px;
+  border: 1px solid #cbd2df;
+  background-color: #ffffff;
+  color: #161b4c;
+  font-family: var(--font-family--body-font);
+  font-size: 15px;
+  font-weight: 600;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  cursor: pointer;
+  transition: background-color 0.16s ease, border-color 0.16s ease;
+}
+
+.veloras-zlogin-social-btn:hover:not(:disabled) {
+  background-color: #f6f7fb;
+  border-color: #8f9bb3;
+}
+
+.veloras-zlogin-google-svg {
+  flex-shrink: 0;
+}
+
+.veloras-zlogin-switch-row {
+  margin-top: 22px;
+  text-align: center;
+}
+
+.veloras-zlogin-text-link {
+  background: none;
+  border: none;
+  padding: 4px 2px;
+  color: #111eb2;
+  font-family: var(--font-family--body-font);
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+  text-decoration: none;
+}
+
+.veloras-zlogin-text-link:hover {
+  text-decoration: underline;
+}
+
+.veloras-zlogin-legal {
+  margin: 26px 0 0;
+  padding-top: 20px;
+  border-top: 1px solid #edf0f5;
+  text-align: center;
+  font-family: var(--font-family--body-font);
+  font-size: 12px;
+  line-height: 1.55;
+  color: #6b7280;
+}
+
+.veloras-zlogin-legal a {
+  color: #111eb2;
+  font-weight: 600;
+  text-decoration: underline;
+}
+
+.veloras-zlogin-right {
+  position: relative;
+  overflow: hidden;
+  background-color: #161b4c;
+  min-height: 100vh;
+}
+
+.veloras-zlogin-hero-img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+.veloras-zlogin-scrim {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(
+    to top,
+    rgba(13, 18, 48, 0.78) 0%,
+    rgba(13, 18, 48, 0.24) 36%,
+    rgba(13, 18, 48, 0.04) 70%
+  );
+  pointer-events: none;
+}
+
+.veloras-zlogin-caption {
+  position: absolute;
+  left: 40px;
+  right: 40px;
+  bottom: 36px;
+  color: #ffffff;
+}
+
+.veloras-zlogin-caption-title {
+  font-family: var(--font-family--heading-font);
+  font-size: 24px;
+  font-weight: 600;
+  line-height: 1.25;
+  margin: 0 0 6px;
+  color: #ffffff;
+}
+
+.veloras-zlogin-caption-meta {
+  font-family: var(--font-family--body-font);
+  font-size: 14px;
+  line-height: 1.45;
+  margin: 0;
+  color: rgba(255, 255, 255, 0.84);
+}
+
+@media screen and (max-width: 991px) {
+  .veloras-zlogin-shell {
+    grid-template-columns: 1fr;
+  }
+
+  .veloras-zlogin-right {
+    display: none;
+  }
+
+  .veloras-zlogin-left {
+    padding: 18px 20px 36px;
+  }
+
+  .veloras-zlogin-body {
+    align-items: flex-start;
+    padding-top: 40px;
+  }
+
+  .veloras-zlogin-heading {
+    font-size: 28px;
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after {
     animation-duration: 0.01ms !important;

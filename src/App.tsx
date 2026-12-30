@@ -34,6 +34,7 @@ import {
 } from './components/VirtualTourAndTestimonials';
 import { AdminDashboardPage } from './components/AdminDashboardPage';
 import { ClientDashboardPage } from './components/ClientDashboardPage';
+import { LoginPage } from './components/LoginPage';
 import { useFirebase } from './context/FirebaseContext';
 import {
   BUY_PAGE_PROPERTIES,
@@ -86,6 +87,7 @@ function parsePathname(pathname: string): ParsedLocation {
   if (lower === '/blogs') return { route: '/blogs', slug: null };
   if (lower === '/license') return { route: '/license', slug: null };
   if (lower === '/careers') return { route: '/careers', slug: null };
+  if (lower === '/login') return { route: '/login', slug: null };
   if (lower === '/dashboard') return { route: '/dashboard', slug: null };
   if (lower === '/admin') return { route: '/admin', slug: null };
 
@@ -124,6 +126,7 @@ const ROUTE_TITLES: Record<VelorasRoute, string> = {
   '/blogs': 'Insight & Blogs | Veloras - Luxury Real Estate',
   '/license': 'License | Veloras - Luxury Real Estate',
   '/careers': 'Careers | Veloras - Luxury Real Estate',
+  '/login': 'Sign in | Veloras - Luxury Real Estate',
   '/dashboard': 'Private Client Portal | Veloras',
   '/admin': 'Admin Listing Studio | Veloras',
 };
@@ -140,12 +143,14 @@ const ROUTE_DEFAULT_SERVICE: Record<VelorasRoute, string> = {
   '/blogs': '',
   '/license': '',
   '/careers': '',
+  '/login': '',
   '/dashboard': '',
   '/admin': '',
 };
 
 export function App() {
   const {
+    authReady,
     user,
     savedProperties,
     publicListings,
@@ -193,6 +198,13 @@ export function App() {
     window.addEventListener('popstate', onPopState);
     return () => window.removeEventListener('popstate', onPopState);
   }, []);
+
+  useEffect(() => {
+    if (authReady && user && locationState.route === '/login') {
+      window.history.replaceState({}, '', '/dashboard');
+      setLocationState({ route: '/dashboard', slug: null });
+    }
+  }, [authReady, user, locationState.route]);
 
   useEffect(() => {
     let cancelled = false;
@@ -556,6 +568,14 @@ export function App() {
         ? ROUTE_DEFAULT_SERVICE[locationState.route as VelorasRoute]
         : '';
 
+  const isFullScreenLogin =
+    !isNotFound &&
+    authReady &&
+    !user &&
+    (locationState.route === '/login' ||
+      locationState.route === '/dashboard' ||
+      locationState.route === '/admin');
+
   return (
     <div className="page-wrapper">
       {mapsQuotaExceeded && (
@@ -574,16 +594,18 @@ export function App() {
         </div>
       )}
 
-      <Navbar
-        currentRoute={navActiveRoute}
-        cartItems={cartItems}
-        onRemoveCartItem={handleRemoveCartItem}
-        onClearCart={handleClearCart}
-        onNavigateRoute={handleNavigateRoute}
-        onNavigateSection={handleNavigateSection}
-        onOpenProperty={handleOpenProperty}
-        firstProperty={PREMIUM_PROPERTIES[2] || FEATURED_PROPERTIES[0]}
-      />
+      {!isFullScreenLogin && (
+        <Navbar
+          currentRoute={navActiveRoute}
+          cartItems={cartItems}
+          onRemoveCartItem={handleRemoveCartItem}
+          onClearCart={handleClearCart}
+          onNavigateRoute={handleNavigateRoute}
+          onNavigateSection={handleNavigateSection}
+          onOpenProperty={handleOpenProperty}
+          firstProperty={PREMIUM_PROPERTIES[2] || FEATURED_PROPERTIES[0]}
+        />
+      )}
 
       {isNotFound && (
         <NotFoundPage onGoHome={() => handleNavigateRoute('/')} />
@@ -709,12 +731,23 @@ export function App() {
           />
         )}
 
+      {!isNotFound && locationState.route === '/login' && (
+        <LoginPage
+          mode="client"
+          onBackHome={() => handleNavigateRoute('/')}
+          onSwitchMode={(next) =>
+            handleNavigateRoute(next === 'admin' ? '/admin' : '/login')
+          }
+        />
+      )}
+
       {!isNotFound && locationState.route === '/dashboard' && (
         <ClientDashboardPage
           onSelectProperty={handleOpenProperty}
           onScheduleTour={handleScheduleTour}
           onOpenAdmin={() => handleNavigateRoute('/admin')}
           onBrowseProperties={() => handleNavigateRoute('/buy')}
+          onBackHome={() => handleNavigateRoute('/')}
         />
       )}
 
@@ -722,6 +755,7 @@ export function App() {
         <AdminDashboardPage
           onSelectProperty={handleOpenProperty}
           onOpenClientPortal={() => handleNavigateRoute('/dashboard')}
+          onBackHome={() => handleNavigateRoute('/')}
         />
       )}
 
@@ -742,6 +776,8 @@ export function App() {
       )}
 
       {!isNotFound &&
+        !isFullScreenLogin &&
+        locationState.route !== '/login' &&
         locationState.route !== '/dashboard' &&
         locationState.route !== '/admin' && (
           <CtaSection
@@ -750,10 +786,12 @@ export function App() {
           />
         )}
 
-      <FooterSection
-        onNavigateRoute={handleNavigateRoute}
-        onNavigateSection={handleNavigateSection}
-      />
+      {!isFullScreenLogin && (
+        <FooterSection
+          onNavigateRoute={handleNavigateRoute}
+          onNavigateSection={handleNavigateSection}
+        />
+      )}
     </div>
   );
 }
