@@ -36,10 +36,17 @@ interface PropertyDetailPageProps {
 function inferResidenceType(title: string): string {
   const lower = title.toLowerCase();
   if (lower.includes('penthouse')) return 'Luxury Penthouse';
+  if (lower.includes('townhouse') || lower.includes('brownstone')) {
+    return 'Heritage Townhouse';
+  }
+  if (lower.includes('manor') || lower.includes('rectory')) {
+    return 'Country Manor Estate';
+  }
+  if (lower.includes('mansion')) return 'Private Mansion';
   if (lower.includes('villa')) return 'Architectural Villa';
   if (lower.includes('loft')) return 'Designer Loft';
   if (lower.includes('beach')) return 'Oceanfront Estate';
-  if (lower.includes('cabin') || lower.includes('lodge')) {
+  if (lower.includes('cabin') || lower.includes('lodge') || lower.includes('chalet')) {
     return 'Alpine Mountain Lodge';
   }
   if (lower.includes('cottage')) return 'Private Cottage Estate';
@@ -52,23 +59,45 @@ function inferResidenceType(title: string): string {
 function inferSpecialTags(property: VelorasProperty): string[] {
   const combined = `${property.title} ${property.description}`.toLowerCase();
   const tags: string[] = [];
-  if (combined.includes('ocean') || combined.includes('beach') || combined.includes('waterfront')) {
-    tags.push('Waterfront & Ocean Views');
-  } else if (combined.includes('mountain') || combined.includes('aspen') || combined.includes('ridge')) {
+  if (
+    combined.includes('ocean') ||
+    combined.includes('beach') ||
+    combined.includes('waterfront') ||
+    combined.includes('thames')
+  ) {
+    tags.push('Waterfront & Prime Views');
+  } else if (
+    combined.includes('mountain') ||
+    combined.includes('aspen') ||
+    combined.includes('ridge') ||
+    combined.includes('teton')
+  ) {
     tags.push('Panoramic Alpine Views');
   } else {
-    tags.push('Panoramic City & Architectural Views');
+    tags.push('Panoramic City & Garden Views');
   }
   if (combined.includes('pool')) tags.push('Resort Pool Pavilion');
-  if (combined.includes('terrace') || combined.includes('deck') || combined.includes('courtyard')) {
-    tags.push('Private Outdoor Setup');
+  if (
+    combined.includes('terrace') ||
+    combined.includes('deck') ||
+    combined.includes('courtyard') ||
+    combined.includes('garden')
+  ) {
+    tags.push('Private Landscaped Grounds');
   } else {
-    tags.push('Landscaped Private Grounds');
+    tags.push('Private Outdoor Setup');
   }
-  tags.push('Gated Motor Court & Driveway');
-  tags.push('Floor-to-Ceiling Glass');
-  tags.push('Smart Home Integrated');
+  if (combined.includes('grade ii') || combined.includes('georgian') || combined.includes('listed')) {
+    tags.push('Heritage Listed Architecture');
+  } else {
+    tags.push('Gated Motor Court & Driveway');
+  }
+  tags.push('Private Concierge & Security');
   return tags.slice(0, 5);
+}
+
+function getCurrencySymbol(price: string): '£' | '$' {
+  return price.trim().startsWith('£') ? '£' : '$';
 }
 
 function computeMonthlyEstimate(property: VelorasProperty): string {
@@ -77,6 +106,7 @@ function computeMonthlyEstimate(property: VelorasProperty): string {
       ? property.price
       : `${property.price}/mo`;
   }
+  const symbol = getCurrencySymbol(property.price);
   // 20% down, 30-year fixed at 6.25% + ~1.1% annual property tax/insurance estimate
   const principal = property.numericPrice * 0.8;
   const r = 0.0625 / 12;
@@ -84,7 +114,7 @@ function computeMonthlyEstimate(property: VelorasProperty): string {
   const pi = (principal * (r * Math.pow(1 + r, n))) / (Math.pow(1 + r, n) - 1);
   const taxIns = (property.numericPrice * 0.011) / 12;
   const total = Math.round(pi + taxIns);
-  return `$${total.toLocaleString()}/mo`;
+  return `${symbol}${total.toLocaleString()}/mo`;
 }
 
 function computePricePerSqft(property: VelorasProperty): string {
@@ -95,8 +125,9 @@ function computePricePerSqft(property: VelorasProperty): string {
   if (!Number.isFinite(sqftNum) || sqftNum <= 0 || property.numericPrice <= 0) {
     return 'Upon Request';
   }
+  const symbol = getCurrencySymbol(property.price);
   const ppsf = Math.round(property.numericPrice / sqftNum);
-  return `$${ppsf.toLocaleString()}/sqft`;
+  return `${symbol}${ppsf.toLocaleString()}/sqft`;
 }
 
 export function PropertyDetailPage({
@@ -113,7 +144,6 @@ export function PropertyDetailPage({
   const [heroIndex, setHeroIndex] = useState(0);
   const [lightboxIndex, setLightboxIndex] = useState<number | null>(null);
   const [copiedLink, setCopiedLink] = useState(false);
-  const [rentCastEstimate, setRentCastEstimate] = useState<number | null>(null);
   const carouselRef = useRef<HTMLDivElement | null>(null);
   const scrollRafRef = useRef<number | null>(null);
 
@@ -191,31 +221,6 @@ export function PropertyDetailPage({
   }, [property.id]);
 
   useEffect(() => {
-    let cancelled = false;
-    setRentCastEstimate(null);
-    const queryAddr = property.location?.trim();
-    if (!queryAddr) return;
-    fetch(`/api/valuation?address=${encodeURIComponent(queryAddr)}`)
-      .then((res) => (res.ok ? res.json() : null))
-      .then(
-        (
-          data: {
-            configured?: boolean;
-            priceEstimate?: number | null;
-          } | null
-        ) => {
-          if (!cancelled && data?.configured && data.priceEstimate) {
-            setRentCastEstimate(data.priceEstimate);
-          }
-        }
-      )
-      .catch(() => {});
-    return () => {
-      cancelled = true;
-    };
-  }, [property.id, property.location]);
-
-  useEffect(() => {
     if (lightboxIndex === null) return;
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
@@ -272,9 +277,7 @@ export function PropertyDetailPage({
     },
     {
       icon: TrendingUp,
-      label: rentCastEstimate
-        ? `$${rentCastEstimate.toLocaleString()} Market Est.`
-        : `${property.price} Veloras Est.`,
+      label: `${property.price} Veloras Est.`,
     },
     {
       icon: Ruler,

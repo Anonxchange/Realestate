@@ -8,7 +8,6 @@ import { handleAdminSendEmail } from './api/lib/adminEmail.js';
 import {
   cleanString,
   getAggregatedLuxuryListings,
-  getRentCastValuation,
 } from './api/lib/luxuryProviders.js';
 
 dotenv.config();
@@ -41,14 +40,9 @@ async function startServer() {
 
   app.get('/api/listings', async (req, res) => {
     const city = typeof req.query.city === 'string' ? req.query.city : '';
-    const result = await getAggregatedLuxuryListings(city);
-    return res.json(result);
-  });
-
-  app.get('/api/valuation', async (req, res) => {
-    const address =
-      typeof req.query.address === 'string' ? req.query.address : '';
-    const result = await getRentCastValuation(address);
+    const forceRefresh =
+      req.query.refresh === '1' || req.query.refresh === 'true';
+    const result = await getAggregatedLuxuryListings(city, { forceRefresh });
     return res.json(result);
   });
 

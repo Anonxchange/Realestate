@@ -28,7 +28,7 @@ export function LocationsSection({ onSelectRegion }: LocationsSectionProps) {
             {LOCATIONS_LIST.map((loc) => (
               <a
                 key={loc.id}
-                href={`#properties-${loc.id}`}
+                href={`/buy?region=${encodeURIComponent(loc.name)}`}
                 className="single-location w-inline-block"
                 onClick={(e: React.MouseEvent<HTMLAnchorElement>) => {
                   e.preventDefault();

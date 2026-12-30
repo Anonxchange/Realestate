@@ -7,6 +7,7 @@ import {
   Mail,
   Pencil,
   Plus,
+  RefreshCw,
   Send,
   Shield,
   Star,
@@ -20,6 +21,7 @@ import {
   type ListingVisibility,
 } from '../context/FirebaseContext';
 import { VELORAS_IMAGES, type VelorasProperty } from '../data/velorasData';
+import { GLOBAL_LUXURY_CATALOG } from '../data/globalLuxuryCatalog';
 import { LoginPage } from './LoginPage';
 
 interface AdminDashboardPageProps {
@@ -94,6 +96,7 @@ export function AdminDashboardPage({
     allAdminInquiries,
     signOut,
     createListing,
+    importListingsBatch,
     updateListing,
     deleteListing,
     updateInquiryAdmin,
@@ -109,6 +112,8 @@ export function AdminDashboardPage({
   const [saving, setSaving] = useState(false);
   const [feedback, setFeedback] = useState('');
   const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
+  const [formCurrency, setFormCurrency] = useState<'$' | '£'>('$');
+  const [syncingCatalog, setSyncingCatalog] = useState(false);
 
   // Per-inquiry draft state for advisor responses
   const [noteDrafts, setNoteDrafts] = useState<Record<string, string>>({});
@@ -132,6 +137,7 @@ export function AdminDashboardPage({
   function openNewListingForm() {
     setEditingListing(null);
     setForm(EMPTY_FORM);
+    setFormCurrency('$');
     setGalleryText(EMPTY_FORM.gallery.join('\n'));
     setFeedback('');
     setFormOpen(true);
@@ -156,18 +162,26 @@ export function AdminDashboardPage({
       mlsNumber: item.mlsNumber || '',
     };
     setForm(nextForm);
+    setFormCurrency(item.price.trim().startsWith('£') ? '£' : '$');
     setGalleryText((item.gallery || [item.image]).join('\n'));
     setFeedback('');
     setFormOpen(true);
     window.scrollTo({ top: 0, behavior: 'smooth' });
   }
 
+  function formatAdminPrice(
+    amount: number,
+    category: VelorasProperty['category'],
+    currency: '$' | '£'
+  ): string {
+    return category === 'For Rent'
+      ? `${currency}${amount.toLocaleString()}/mo`
+      : `${currency}${amount.toLocaleString()}`;
+  }
+
   function handleNumericPriceChange(rawValue: string) {
     const cleaned = Number(rawValue.replace(/[^0-9]/g, '')) || 0;
-    const formatted =
-      form.category === 'For Rent'
-        ? `$${cleaned.toLocaleString()}/mo`
-        : `$${cleaned.toLocaleString()}`;
+    const formatted = formatAdminPrice(cleaned, form.category, formCurrency);
     setForm((prev) => ({
       ...prev,
       numericPrice: cleaned,
@@ -175,11 +189,16 @@ export function AdminDashboardPage({
     }));
   }
 
+  function handleCurrencyChange(nextCurrency: '$' | '£') {
+    setFormCurrency(nextCurrency);
+    setForm((prev) => ({
+      ...prev,
+      price: formatAdminPrice(prev.numericPrice, prev.category, nextCurrency),
+    }));
+  }
+
   function handleCategoryChange(nextCat: VelorasProperty['category']) {
-    const formatted =
-      nextCat === 'For Rent'
-        ? `$${form.numericPrice.toLocaleString()}/mo`
-        : `$${form.numericPrice.toLocaleString()}`;
+    const formatted = formatAdminPrice(form.numericPrice, nextCat, formCurrency);
     setForm((prev) => ({
       ...prev,
       category: nextCat,
@@ -250,6 +269,27 @@ export function AdminDashboardPage({
       },
       item
     );
+  }
+
+  async function handleSaveGlobalPortfolio() {
+    setSyncingCatalog(true);
+    setFeedback('');
+    try {
+      const { imported, skipped } = await importListingsBatch(
+        GLOBAL_LUXURY_CATALOG
+      );
+      setFeedback(
+        `Saved ${imported} luxury US ($) & UK (£) properties permanently to Firebase Firestore (${skipped} already in database).`
+      );
+    } catch (err) {
+      setFeedback(
+        err instanceof Error
+          ? err.message
+          : 'Failed to save portfolio into Firestore.'
+      );
+    } finally {
+      setSyncingCatalog(false);
+    }
   }
 
   async function handleSaveInquiryReview(
@@ -523,7 +563,24 @@ export function AdminDashboardPage({
               </div>
 
               <div className="single-field-wrapper">
-                <label htmlFor="adm-price">Offering Price (USD) *</label>
+                <label htmlFor="adm-currency">Currency</label>
+                <select
+                  id="adm-currency"
+                  className="form-field w-select"
+                  value={formCurrency}
+                  onChange={(e) =>
+                    handleCurrencyChange(e.target.value === '£' ? '£' : '$')
+                  }
+                >
+                  <option value="$">USD ($) — United States</option>
+                  <option value="£">GBP (£) — United Kingdom</option>
+                </select>
+              </div>
+
+              <div className="single-field-wrapper">
+                <label htmlFor="adm-price">
+                  Offering Price ({formCurrency === '£' ? 'GBP £' : 'USD $'}) *
+                </label>
                 <input
                   id="adm-price"
                   type="number"
@@ -768,6 +825,42 @@ export function AdminDashboardPage({
 
         {activeTab === 'listings' && (
           <div className="veloras-portal-panel">
+            <div
+              style={{
+                display: 'flex',
+                flexWrap: 'wrap',
+                alignItems: 'center',
+                justifyContent: 'space-between',
+                gap: 12,
+                padding: '16px 20px',
+                marginBottom: 20,
+                borderRadius: 12,
+                border: '1px solid #e5e7eb',
+                background: '#fafafa',
+              }}
+            >
+              <div style={{ flex: '1 1 260px' }}>
+                <strong style={{ display: 'block', fontSize: 15, color: '#111' }}>
+                  Global Luxury Portfolio ({GLOBAL_LUXURY_CATALOG.length} US $ &amp; UK £ Properties)
+                </strong>
+                <span style={{ fontSize: 13, color: '#555' }}>
+                  All {GLOBAL_LUXURY_CATALOG.length} US &amp; UK properties are live across Buy, Sell &amp; Rent. Save them into Firestore to edit or customize any property in your Admin Studio.
+                </span>
+              </div>
+              <button
+                type="button"
+                className="veloras-portal-primary-btn"
+                disabled={syncingCatalog}
+                onClick={() => void handleSaveGlobalPortfolio()}
+              >
+                <RefreshCw size={15} />
+                <span>
+                  {syncingCatalog
+                    ? 'Saving to Firestore...'
+                    : `Save ${GLOBAL_LUXURY_CATALOG.length} to Firestore`}
+                </span>
+              </button>
+            </div>
             {allAdminListings.length === 0 ? (
               <div className="veloras-portal-empty">
                 <h3>No custom brokerage listings published yet</h3>

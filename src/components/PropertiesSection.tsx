@@ -56,8 +56,7 @@ export function FeaturedPropertiesSection({
           {activeFilter && (
             <div className="veloras-filter-banner">
               <span>
-                Showing luxury listings for: <strong>{activeFilter}</strong> (
-                {finalProperties.length})
+                Showing luxury listings for: <strong>{activeFilter}</strong>
               </span>
               <button
                 type="button"

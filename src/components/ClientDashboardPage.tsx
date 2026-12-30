@@ -206,29 +206,9 @@ export function ClientDashboardPage({
     if (!cleaned) return;
     setClaimingHome(true);
     try {
-      let estimatedValue = estimateFallbackValuation(cleaned);
-      let rentEstimate: number | null = Math.round(estimatedValue * 0.0042);
-      let source = 'Velora’s Market Estimate';
-
-      try {
-        const res = await fetch(
-          `/api/valuation?address=${encodeURIComponent(cleaned)}`
-        );
-        if (res.ok) {
-          const data = (await res.json()) as {
-            configured?: boolean;
-            priceEstimate?: number | null;
-            rentEstimate?: number | null;
-          };
-          if (data.configured && data.priceEstimate) {
-            estimatedValue = data.priceEstimate;
-            rentEstimate = data.rentEstimate ?? rentEstimate;
-            source = 'Live Market Estimate';
-          }
-        }
-      } catch {
-        // Use fallback estimate cleanly
-      }
+      const estimatedValue = estimateFallbackValuation(cleaned);
+      const rentEstimate: number | null = Math.round(estimatedValue * 0.0042);
+      const source = 'Velora’s Market Estimate';
 
       const record: ClaimedHome = {
         address: cleaned,

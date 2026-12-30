@@ -20,6 +20,7 @@ import {
   setDoc,
   updateDoc,
   where,
+  writeBatch,
   type Timestamp,
 } from 'firebase/firestore';
 import {
@@ -120,6 +121,9 @@ interface FirebaseContextValue {
   }) => Promise<void>;
   updateMyInquiryMessage: (id: string, message: string) => Promise<void>;
   createListing: (input: AdminListingInput) => Promise<string>;
+  importListingsBatch: (
+    properties: VelorasProperty[]
+  ) => Promise<{ imported: number; skipped: number }>;
   updateListing: (
     listingId: string,
     input: AdminListingInput,
@@ -254,7 +258,7 @@ export function FirebaseProvider({ children }: { children: React.ReactNode }) {
       const q = query(
         collection(db, path),
         where('visibility', '==', 'public'),
-        limit(40)
+        limit(500)
       );
       const snap = await getDocs(q);
       const rows = snap.docs.map((d) =>
@@ -461,7 +465,7 @@ export function FirebaseProvider({ children }: { children: React.ReactNode }) {
     if (!authReady || !adminCheckDone || !isAdmin || !uid) return;
     const listingsPath = 'listings';
     const unsubListings = onSnapshot(
-      query(collection(db, listingsPath), limit(80)),
+      query(collection(db, listingsPath), limit(500)),
       (snap) => {
         const all = snap.docs.map((d) =>
           mapDocToAdminListing(d.id, d.data() as Record<string, unknown>)
@@ -710,6 +714,111 @@ export function FirebaseProvider({ children }: { children: React.ReactNode }) {
     [uid, isAdmin]
   );
 
+  const importListingsBatch = useCallback(
+    async (
+      properties: VelorasProperty[]
+    ): Promise<{ imported: number; skipped: number }> => {
+      if (!uid || !isAdmin) {
+        throw new Error('Administrator access required.');
+      }
+
+      const existingIds = new Set(allAdminListings.map((l) => l.id));
+      const fallbackImg = VELORAS_IMAGES.propertyGalleryDefaults[0];
+      const toCreate: Array<{ id: string; payload: Record<string, unknown> }> = [];
+      let skipped = 0;
+
+      for (const prop of properties.slice(0, 220)) {
+        const safeId = sanitizeId(prop.id || prop.slug || prop.title);
+        if (!safeId || existingIds.has(safeId)) {
+          skipped++;
+          continue;
+        }
+        existingIds.add(safeId);
+
+        const safeSlug = (
+          prop.slug ||
+          `${prop.title}-${safeId}`
+        )
+          .toLowerCase()
+          .replace(/[^a-z0-9]+/g, '-')
+          .replace(/(^-|-$)/g, '')
+          .slice(0, 180) || safeId.toLowerCase().replace(/[^a-z0-9-]+/g, '-');
+
+        const safeTitle = (prop.title || 'Luxury Residence').trim().slice(0, 180);
+        const safePrice = (prop.price || '$1,000,000').trim().slice(0, 40);
+        const safeLocation = (prop.location || 'United States').trim().slice(0, 160);
+        const rawDesc = (
+          prop.description ||
+          `Luxury residence in ${safeLocation}.`
+        ).trim();
+        const safeDesc = (
+          rawDesc.length >= 5 ? rawDesc : `Luxury residence in ${safeLocation}.`
+        ).slice(0, 2000);
+        const safeImage = sanitizeUrl(prop.image || '', fallbackImg);
+        const safeGallery = (prop.gallery || [safeImage])
+          .map((g) => sanitizeUrl(g, ''))
+          .filter(Boolean)
+          .slice(0, 10);
+        if (safeGallery.length === 0) {
+          safeGallery.push(safeImage);
+        }
+
+        const safeCategory: VelorasProperty['category'] =
+          prop.category === 'For Rent' ||
+          prop.category === 'New Arrival' ||
+          prop.category === 'Active'
+            ? prop.category
+            : 'For Sale';
+
+        const payload: Record<string, unknown> = {
+          slug: safeSlug,
+          title: safeTitle.length >= 2 ? safeTitle : 'Luxury Residence',
+          price: safePrice.length >= 2 ? safePrice : '$1,000,000',
+          numericPrice: Math.max(
+            0,
+            Math.min(1000000000, Math.round(Number(prop.numericPrice) || 0))
+          ),
+          category: safeCategory,
+          visibility: 'public',
+          featured: false,
+          beds: (prop.beds || '4 Beds').trim().slice(0, 40),
+          baths: (prop.baths || '3 Full Baths').trim().slice(0, 40),
+          sqft: (prop.sqft || '3,800 sq.ft').trim().slice(0, 40),
+          image: safeImage,
+          gallery: safeGallery,
+          location: safeLocation.length >= 2 ? safeLocation : 'United States',
+          description: safeDesc,
+          createdBy: uid,
+          createdAt: serverTimestamp(),
+          updatedAt: serverTimestamp(),
+        };
+        if (prop.mlsNumber?.trim()) {
+          payload.mlsNumber = prop.mlsNumber.trim().slice(0, 40);
+        }
+        toCreate.push({ id: safeId, payload });
+      }
+
+      let imported = 0;
+      const CHUNK_SIZE = 40;
+      for (let i = 0; i < toCreate.length; i += CHUNK_SIZE) {
+        const chunk = toCreate.slice(i, i + CHUNK_SIZE);
+        const batch = writeBatch(db);
+        for (const item of chunk) {
+          batch.set(doc(db, 'listings', item.id), item.payload);
+        }
+        try {
+          await batch.commit();
+          imported += chunk.length;
+        } catch (error) {
+          handleFirestoreError(error, OperationType.WRITE, 'listings');
+        }
+      }
+
+      return { imported, skipped };
+    },
+    [uid, isAdmin, allAdminListings]
+  );
+
   const updateListing = useCallback(
     async (
       listingId: string,
@@ -838,6 +947,7 @@ export function FirebaseProvider({ children }: { children: React.ReactNode }) {
       createClientInquiry,
       updateMyInquiryMessage,
       createListing,
+      importListingsBatch,
       updateListing,
       deleteListing,
       updateInquiryAdmin,
@@ -863,6 +973,7 @@ export function FirebaseProvider({ children }: { children: React.ReactNode }) {
       createClientInquiry,
       updateMyInquiryMessage,
       createListing,
+      importListingsBatch,
       updateListing,
       deleteListing,
       updateInquiryAdmin,

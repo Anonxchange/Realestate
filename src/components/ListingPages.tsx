@@ -43,12 +43,96 @@ const PAGE_CONFIG: Record<ListingPageVariant, ListingPageConfig> = {
   },
 };
 
-const ITEMS_PER_PAGE = 6;
+const ITEMS_PER_PAGE = 9;
+
+type MarketFilter = 'all' | 'us' | 'uk';
+
+function isUkProperty(prop: VelorasProperty): boolean {
+  const loc = prop.location.toLowerCase();
+  return (
+    prop.price.trim().startsWith('£') ||
+    loc.includes('united kingdom') ||
+    loc.includes('london') ||
+    loc.includes('surrey') ||
+    loc.includes('cotswolds') ||
+    loc.includes('edinburgh') ||
+    loc.includes('oxfordshire') ||
+    loc.includes('berkshire') ||
+    loc.includes('somerset') ||
+    loc.includes('dorset') ||
+    loc.includes('bath') ||
+    loc.includes('sandbanks')
+  );
+}
+
+function detectMarketFromQuery(query: string): MarketFilter {
+  const q = query.trim().toLowerCase();
+  if (!q) return 'all';
+  if (
+    q.includes('united kingdom') ||
+    q === 'uk' ||
+    q === 'gbp' ||
+    q === '£' ||
+    q.includes('london') ||
+    q.includes('mayfair') ||
+    q.includes('knightsbridge') ||
+    q.includes('belgravia') ||
+    q.includes('kensington') ||
+    q.includes('chelsea') ||
+    q.includes('hampstead') ||
+    q.includes('marylebone') ||
+    q.includes('richmond') ||
+    q.includes('wimbledon') ||
+    q.includes('surrey') ||
+    q.includes('cotswolds') ||
+    q.includes('edinburgh') ||
+    q.includes('berkshire') ||
+    q.includes('ascot') ||
+    q.includes('henley') ||
+    q.includes('bath') ||
+    q.includes('sandbanks')
+  ) {
+    return 'uk';
+  }
+  if (
+    q.includes('united states') ||
+    q === 'us' ||
+    q === 'usa' ||
+    q === 'usd' ||
+    q === '$' ||
+    q.includes('new york') ||
+    q.includes('california') ||
+    q.includes('chicago') ||
+    q.includes('houston') ||
+    q.includes('arizona') ||
+    q.includes('pennsylvania') ||
+    q.includes('san antonio') ||
+    q.includes('san diego') ||
+    q.includes('dallas') ||
+    q.includes('miami') ||
+    q.includes('austin') ||
+    q.includes('seattle') ||
+    q.includes('tampa') ||
+    q.includes('aspen') ||
+    q.includes('boston') ||
+    q.includes('malibu') ||
+    q.includes('beverly hills') ||
+    q.includes('san francisco') ||
+    q.includes('santa monica') ||
+    q.includes('new orleans') ||
+    q.includes('minneapolis') ||
+    q.includes('oklahoma')
+  ) {
+    return 'us';
+  }
+  return 'all';
+}
 
 interface ListingPageViewProps {
   variant: ListingPageVariant;
   curatedProperties: VelorasProperty[];
   liveProperties: VelorasProperty[];
+  onSearchLiveCity?: (city: string) => void;
   initialSearch?: string;
   onSelectProperty: (property: VelorasProperty) => void;
 }
@@ -57,23 +141,32 @@ export function ListingPageView({
   variant,
   curatedProperties,
   liveProperties,
+  onSearchLiveCity,
   initialSearch = '',
   onSelectProperty,
 }: ListingPageViewProps) {
   const [searchQuery, setSearchQuery] = useState(initialSearch);
+  const [marketFilter, setMarketFilter] = useState<MarketFilter>(() =>
+    detectMarketFromQuery(initialSearch)
+  );
   const [currentPage, setCurrentPage] = useState(1);
 
   const config = PAGE_CONFIG[variant];
 
   useEffect(() => {
     setSearchQuery(initialSearch);
+    setMarketFilter(detectMarketFromQuery(initialSearch));
     setCurrentPage(1);
-  }, [variant, initialSearch]);
+    if (initialSearch.trim() && onSearchLiveCity) {
+      onSearchLiveCity(initialSearch.trim());
+    }
+  }, [variant, initialSearch, onSearchLiveCity]);
 
   const combinedProperties = useMemo(() => {
+    const sourceList = [...liveProperties, ...curatedProperties];
     const seen = new Set<string>();
     const list: VelorasProperty[] = [];
-    for (const item of [...curatedProperties, ...liveProperties]) {
+    for (const item of sourceList) {
       if (!seen.has(item.id)) {
         seen.add(item.id);
         list.push(item);
@@ -83,17 +176,28 @@ export function ListingPageView({
   }, [curatedProperties, liveProperties]);
 
   const filteredProperties = useMemo(() => {
+    const byMarket =
+      marketFilter === 'all'
+        ? combinedProperties
+        : marketFilter === 'uk'
+          ? combinedProperties.filter(isUkProperty)
+          : combinedProperties.filter((p) => !isUkProperty(p));
+
     const q = searchQuery.trim().toLowerCase();
-    if (!q) return combinedProperties;
-    return combinedProperties.filter(
-      (prop) =>
+    if (!q) return byMarket;
+    return byMarket.filter((prop) => {
+      const uk = isUkProperty(prop);
+      if (q === 'uk' || q === 'gbp' || q === '£') return uk;
+      if (q === 'us' || q === 'usa' || q === 'usd' || q === '$') return !uk;
+      return (
         prop.title.toLowerCase().includes(q) ||
         prop.category.toLowerCase().includes(q) ||
         prop.price.toLowerCase().includes(q) ||
         prop.location.toLowerCase().includes(q) ||
         prop.beds.toLowerCase().includes(q)
-    );
-  }, [combinedProperties, searchQuery]);
+      );
+    });
+  }, [combinedProperties, marketFilter, searchQuery]);
 
   const totalPages = Math.max(
     1,
@@ -120,10 +224,26 @@ export function ListingPageView({
 
   function handleSelectRegion(regionName: string) {
     setSearchQuery(regionName);
+    setMarketFilter(detectMarketFromQuery(regionName));
     setCurrentPage(1);
+    const nextUrl = `/${variant}?region=${encodeURIComponent(regionName)}`;
+    if (`${window.location.pathname}${window.location.search}` !== nextUrl) {
+      window.history.replaceState({}, '', nextUrl);
+    }
+    if (onSearchLiveCity) {
+      onSearchLiveCity(regionName);
+    }
     const el = document.getElementById('listing-top');
     if (el) {
       el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }
+  }
+
+  function handleClearSearch() {
+    setSearchQuery('');
+    setCurrentPage(1);
+    if (window.location.search) {
+      window.history.replaceState({}, '', `/${variant}`);
     }
   }
 
@@ -145,7 +265,12 @@ export function ListingPageView({
                     name="wf-form-Search-Form"
                     id="wf-form-Search-Form"
                     className="search-form"
-                    onSubmit={(e) => e.preventDefault()}
+                    onSubmit={(e) => {
+                      e.preventDefault();
+                      if (searchQuery.trim() && onSearchLiveCity) {
+                        onSearchLiveCity(searchQuery.trim());
+                      }
+                    }}
                   >
                     <input
                       className="search-form-field w-input"
@@ -157,7 +282,12 @@ export function ListingPageView({
                       id="Search-Field"
                       value={searchQuery}
                       onChange={(e) => {
-                        setSearchQuery(e.target.value);
+                        const val = e.target.value;
+                        setSearchQuery(val);
+                        const detected = detectMarketFromQuery(val);
+                        if (detected !== 'all') {
+                          setMarketFilter(detected);
+                        }
                         setCurrentPage(1);
                       }}
                     />
@@ -172,22 +302,81 @@ export function ListingPageView({
                 </div>
               </div>
 
+              <div
+                role="tablist"
+                aria-label="Filter by region and currency"
+                style={{
+                  display: 'flex',
+                  flexWrap: 'wrap',
+                  justifyContent: 'center',
+                  gap: 24,
+                  marginTop: -8,
+                  marginBottom: 8,
+                  borderBottom: '1px solid rgba(17, 17, 17, 0.08)',
+                  paddingBottom: 10,
+                }}
+              >
+                {(
+                  [
+                    { key: 'all', label: 'All Global' },
+                    { key: 'us', label: 'United States · $' },
+                    { key: 'uk', label: 'United Kingdom · £' },
+                  ] as const
+                ).map((tab) => {
+                  const active = marketFilter === tab.key;
+                  return (
+                    <button
+                      key={tab.key}
+                      type="button"
+                      role="tab"
+                      aria-selected={active}
+                      onClick={() => {
+                        setMarketFilter(tab.key);
+                        const currentQueryMarket =
+                          detectMarketFromQuery(searchQuery);
+                        if (
+                          currentQueryMarket !== 'all' &&
+                          (tab.key === 'all' || currentQueryMarket !== tab.key)
+                        ) {
+                          setSearchQuery('');
+                          if (window.location.search) {
+                            window.history.replaceState({}, '', `/${variant}`);
+                          }
+                        }
+                        setCurrentPage(1);
+                      }}
+                      style={{
+                        background: 'transparent',
+                        border: 'none',
+                        borderBottom: active
+                          ? '2px solid #0b0b0c'
+                          : '2px solid transparent',
+                        padding: '6px 4px',
+                        fontSize: 15,
+                        fontWeight: active ? 600 : 400,
+                        color: active ? '#0b0b0c' : '#64666b',
+                        cursor: 'pointer',
+                        transition: 'color 0.2s ease, border-color 0.2s ease',
+                      }}
+                    >
+                      {tab.label}
+                    </button>
+                  );
+                })}
+              </div>
+
               {searchQuery.trim() && (
                 <div className="veloras-filter-banner" style={{ marginBottom: 0 }}>
                   <span>
-                    Showing {filteredProperties.length}{' '}
-                    {filteredProperties.length === 1 ? 'listing' : 'listings'}{' '}
-                    for <strong>{searchQuery.trim()}</strong>
+                    Showing luxury residences in{' '}
+                    <strong>{searchQuery.trim()}</strong>
                   </span>
                   <button
                     type="button"
                     className="veloras-filter-reset"
-                    onClick={() => {
-                      setSearchQuery('');
-                      setCurrentPage(1);
-                    }}
+                    onClick={handleClearSearch}
                   >
-                    Clear Search
+                    Clear Region
                   </button>
                 </div>
               )}

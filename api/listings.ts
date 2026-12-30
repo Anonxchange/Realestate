@@ -22,7 +22,16 @@ export default async function handler(
   const cityParam = Array.isArray(req.query?.city)
     ? req.query?.city[0]
     : req.query?.city;
-  const result = await getAggregatedLuxuryListings(cityParam || '');
-  res.setHeader('Cache-Control', 's-maxage=1800, stale-while-revalidate=3600');
+  const refreshParam = Array.isArray(req.query?.refresh)
+    ? req.query?.refresh[0]
+    : req.query?.refresh;
+  const forceRefresh = refreshParam === '1' || refreshParam === 'true';
+  const result = await getAggregatedLuxuryListings(cityParam || '', {
+    forceRefresh,
+  });
+  res.setHeader(
+    'Cache-Control',
+    forceRefresh ? 'no-store' : 's-maxage=1800, stale-while-revalidate=3600'
+  );
   return res.status(200).json(result);
 }

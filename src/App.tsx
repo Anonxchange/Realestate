@@ -47,6 +47,7 @@ import {
   SELL_PAGE_PROPERTIES,
   type VelorasProperty,
 } from './data/velorasData';
+import { GLOBAL_LUXURY_CATALOG } from './data/globalLuxuryCatalog';
 import {
   VELORAS_AGENTS,
   VELORAS_BLOGS,
@@ -55,8 +56,10 @@ import {
 
 interface ListingsApiResponse {
   configured: boolean;
+  primarySource?: 'rapidapi' | 'none';
   featured: VelorasProperty[];
   premium: VelorasProperty[];
+  all?: VelorasProperty[];
 }
 
 type AppRouteKey =
@@ -168,9 +171,17 @@ export function App() {
     parsePathname(window.location.pathname)
   );
   const [previousRoute, setPreviousRoute] = useState<VelorasRoute>('/buy');
-  const [buyInitialSearch, setBuyInitialSearch] = useState<string>('');
+  const [buyInitialSearch, setBuyInitialSearch] = useState<string>(() => {
+    try {
+      const params = new URLSearchParams(window.location.search);
+      return params.get('region') || '';
+    } catch {
+      return '';
+    }
+  });
   const [liveFeatured, setLiveFeatured] = useState<VelorasProperty[]>([]);
   const [livePremium, setLivePremium] = useState<VelorasProperty[]>([]);
+  const [liveAllApi, setLiveAllApi] = useState<VelorasProperty[]>([]);
   const [listingsLoaded, setListingsLoaded] = useState(false);
   const [activeFilter, setActiveFilter] = useState<string | null>(null);
   const [activePropertyCache, setActivePropertyCache] =
@@ -211,6 +222,12 @@ export function App() {
   useEffect(() => {
     const onPopState = () => {
       setLocationState(parsePathname(window.location.pathname));
+      try {
+        const params = new URLSearchParams(window.location.search);
+        setBuyInitialSearch(params.get('region') || '');
+      } catch {
+        setBuyInitialSearch('');
+      }
       window.scrollTo({ top: 0, behavior: 'smooth' });
     };
     window.addEventListener('popstate', onPopState);
@@ -240,6 +257,10 @@ export function App() {
         if (Array.isArray(data.premium) && data.premium.length > 0) {
           setLivePremium(data.premium);
         }
+
+        if (Array.isArray(data.all) && data.all.length > 0) {
+          setLiveAllApi(data.all);
+        }
       } catch {
         // Keep curated Veloras luxury residences seamlessly if API is unavailable
       } finally {
@@ -255,17 +276,54 @@ export function App() {
     };
   }, []);
 
+  const handleSearchLiveCity = useCallback(async (cityQuery: string) => {
+    const cleaned = cityQuery.trim();
+    if (!cleaned) return;
+    try {
+      const res = await fetch(
+        `/api/listings?city=${encodeURIComponent(cleaned)}`
+      );
+      if (!res.ok) return;
+      const data = (await res.json()) as ListingsApiResponse;
+      if (!data.configured) return;
+      const incoming = Array.isArray(data.all)
+        ? data.all
+        : [...(data.featured || []), ...(data.premium || [])];
+      if (incoming.length > 0) {
+        setLiveAllApi((prev) => {
+          const seen = new Set<string>();
+          const merged: VelorasProperty[] = [];
+          for (const item of [...incoming, ...prev]) {
+            if (!seen.has(item.id)) {
+              seen.add(item.id);
+              merged.push(item);
+            }
+          }
+          return merged;
+        });
+      }
+    } catch {
+      // Keep current catalog if city query fails
+    }
+  }, []);
+
   const allLiveLuxury = useMemo(() => {
     const seen = new Set<string>();
     const merged: VelorasProperty[] = [];
-    for (const item of [...publicListings, ...liveFeatured, ...livePremium]) {
+    for (const item of [
+      ...publicListings,
+      ...liveAllApi,
+      ...liveFeatured,
+      ...livePremium,
+      ...GLOBAL_LUXURY_CATALOG,
+    ]) {
       if (!seen.has(item.id)) {
         seen.add(item.id);
         merged.push(item);
       }
     }
     return merged;
-  }, [publicListings, liveFeatured, livePremium]);
+  }, [publicListings, liveAllApi, liveFeatured, livePremium]);
 
   const allKnownProperties = useMemo(() => {
     const seen = new Set<string>();
@@ -359,9 +417,17 @@ export function App() {
   const handleNavigateRoute = useCallback(
     (route: VelorasRoute, initialSearch = '') => {
       setActiveFilter(null);
-      setBuyInitialSearch(route === '/buy' ? initialSearch : '');
-      if (window.location.pathname !== route) {
-        window.history.pushState({}, '', route);
+      const regionParam =
+        (route === '/buy' || route === '/rent' || route === '/sell') &&
+        initialSearch.trim()
+          ? initialSearch.trim()
+          : '';
+      setBuyInitialSearch(regionParam);
+      const nextUrl = regionParam
+        ? `${route}?region=${encodeURIComponent(regionParam)}`
+        : route;
+      if (`${window.location.pathname}${window.location.search}` !== nextUrl) {
+        window.history.pushState({}, '', nextUrl);
       }
       setLocationState({ route, slug: null });
       window.scrollTo({ top: 0, behavior: 'smooth' });
@@ -496,13 +562,12 @@ export function App() {
     [cartItems, isNotFound, locationState.route, prefilledMessage]
   );
 
-  const handleSelectRegion = useCallback((regionName: string) => {
-    setActiveFilter(regionName);
-    const el = document.getElementById('properties');
-    if (el) {
-      el.scrollIntoView({ behavior: 'smooth', block: 'start' });
-    }
-  }, []);
+  const handleSelectRegion = useCallback(
+    (regionName: string) => {
+      handleNavigateRoute('/buy', regionName);
+    },
+    [handleNavigateRoute]
+  );
 
   const handleToggleCart = useCallback(
     (property: VelorasProperty) => {
@@ -709,6 +774,7 @@ export function App() {
           variant="buy"
           curatedProperties={BUY_PAGE_PROPERTIES}
           liveProperties={liveSaleLuxury}
+          onSearchLiveCity={handleSearchLiveCity}
           initialSearch={buyInitialSearch}
           onSelectProperty={handleOpenProperty}
         />
@@ -719,6 +785,7 @@ export function App() {
           variant="sell"
           curatedProperties={SELL_PAGE_PROPERTIES}
           liveProperties={allLiveLuxury}
+          onSearchLiveCity={handleSearchLiveCity}
           onSelectProperty={handleOpenProperty}
         />
       )}
@@ -728,6 +795,8 @@ export function App() {
           variant="rent"
           curatedProperties={RENT_PAGE_PROPERTIES}
           liveProperties={liveRentLuxury}
+          onSearchLiveCity={handleSearchLiveCity}
+          initialSearch={buyInitialSearch}
           onSelectProperty={handleOpenProperty}
         />
       )}
