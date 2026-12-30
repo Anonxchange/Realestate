@@ -631,8 +631,8 @@ export function Navbar({
                           Sign in
                         </a>
                       )}
-                      <a href="tel:+1(084)123-4590" className="text-link">
-                        +1(084) 123 - 4590
+                      <a href="tel:+16452191559" className="text-link">
+                        +1 645 219 1559
                       </a>
                       <VelorasButton
                         label="Book a Private Inquiry"
@@ -1129,8 +1129,8 @@ export function Navbar({
                 </a>
               )}
               <div className="veloras-mobile-divider" />
-              <a href="tel:+1(084)123-4590" className="text-link">
-                +1(084) 123 - 4590
+              <a href="tel:+16452191559" className="text-link">
+                +1 645 219 1559
               </a>
               <div style={{ marginTop: '4px', display: 'flex' }}>
                 <VelorasButton

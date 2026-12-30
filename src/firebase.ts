@@ -1,8 +1,10 @@
 import { initializeApp } from 'firebase/app';
 import {
   getAuth,
+  getRedirectResult,
   GoogleAuthProvider,
   signInWithPopup,
+  signInWithRedirect,
   signOut,
 } from 'firebase/auth';
 import { doc, getDocFromServer, getFirestore } from 'firebase/firestore';
@@ -68,7 +70,7 @@ export function handleFirestoreError(
   throw new Error(JSON.stringify(errInfo));
 }
 
-export async function signInWithGoogle(loginHint?: string) {
+function buildGoogleProvider(loginHint?: string): GoogleAuthProvider {
   const provider = new GoogleAuthProvider();
   const params: Record<string, string> = { prompt: 'select_account' };
   const trimmed = loginHint?.trim();
@@ -76,7 +78,38 @@ export async function signInWithGoogle(loginHint?: string) {
     params.login_hint = trimmed;
   }
   provider.setCustomParameters(params);
-  return signInWithPopup(auth, provider);
+  return provider;
+}
+
+export async function signInWithGoogle(loginHint?: string) {
+  const provider = buildGoogleProvider(loginHint);
+  try {
+    return await signInWithPopup(auth, provider);
+  } catch (error) {
+    const code =
+      typeof error === 'object' && error !== null && 'code' in error
+        ? String((error as { code?: unknown }).code || '')
+        : '';
+
+    // Automatically fall back to redirect sign-in when the browser blocks popups
+    if (
+      code === 'auth/popup-blocked' ||
+      code === 'auth/operation-not-supported-in-this-environment'
+    ) {
+      await signInWithRedirect(auth, provider);
+      return null;
+    }
+    throw error;
+  }
+}
+
+export async function signInWithGoogleRedirect(loginHint?: string) {
+  const provider = buildGoogleProvider(loginHint);
+  await signInWithRedirect(auth, provider);
+}
+
+export async function completeGoogleRedirectSignIn() {
+  return getRedirectResult(auth);
 }
 
 export async function signOutUser() {

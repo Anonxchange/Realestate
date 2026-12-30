@@ -26,10 +26,12 @@ import {
 import {
   auth,
   BOOTSTRAPPED_ADMIN_EMAIL,
+  completeGoogleRedirectSignIn,
   db,
   handleFirestoreError,
   OperationType,
   signInWithGoogle,
+  signInWithGoogleRedirect,
   signOutUser,
 } from '../firebase';
 import { VELORAS_IMAGES, type VelorasProperty } from '../data/velorasData';
@@ -101,7 +103,9 @@ interface FirebaseContextValue {
   allAdminListings: AdminListingRecord[];
   myInquiries: ClientInquiryRecord[];
   allAdminInquiries: ClientInquiryRecord[];
+  authRedirectError: string;
   signIn: (loginHint?: string) => Promise<void>;
+  signInWithRedirect: (loginHint?: string) => Promise<void>;
   signOut: () => Promise<void>;
   saveProfile: (updates: {
     displayName: string;
@@ -242,13 +246,39 @@ export function FirebaseProvider({ children }: { children: React.ReactNode }) {
     ClientInquiryRecord[]
   >([]);
 
-  // Subscribe to Auth State
+  const [authRedirectError, setAuthRedirectError] = useState('');
+
+  // Complete any pending redirect sign-in and subscribe to Auth State
   useEffect(() => {
+    let active = true;
+    void completeGoogleRedirectSignIn().catch((error: unknown) => {
+      if (!active) return;
+      const code =
+        typeof error === 'object' && error !== null && 'code' in error
+          ? String((error as { code?: unknown }).code || '')
+          : '';
+      if (code === 'auth/unauthorized-domain') {
+        setAuthRedirectError(
+          `This domain (${window.location.hostname}) is not authorized in Firebase Authentication yet. Add it under Firebase Console → Authentication → Settings → Authorized domains.`
+        );
+      } else if (code && code !== 'auth/no-auth-event') {
+        setAuthRedirectError(
+          `Google sign-in could not complete (${code.replace('auth/', '')}). Please try again.`
+        );
+      }
+    });
+
     const unsubscribe = onAuthStateChanged(auth, (nextUser) => {
       setUser(nextUser);
+      if (nextUser) {
+        setAuthRedirectError('');
+      }
       setAuthReady(true);
     });
-    return unsubscribe;
+    return () => {
+      active = false;
+      unsubscribe();
+    };
   }, []);
 
   // Load public listings once on mount (strictly bounded with limit)
@@ -507,7 +537,13 @@ export function FirebaseProvider({ children }: { children: React.ReactNode }) {
   }, [authReady, adminCheckDone, isAdmin, uid]);
 
   const signIn = useCallback(async (loginHint?: string) => {
+    setAuthRedirectError('');
     await signInWithGoogle(loginHint);
+  }, []);
+
+  const signInWithRedirect = useCallback(async (loginHint?: string) => {
+    setAuthRedirectError('');
+    await signInWithGoogleRedirect(loginHint);
   }, []);
 
   const signOut = useCallback(async () => {
@@ -940,7 +976,9 @@ export function FirebaseProvider({ children }: { children: React.ReactNode }) {
       allAdminListings,
       myInquiries,
       allAdminInquiries,
+      authRedirectError,
       signIn,
+      signInWithRedirect,
       signOut,
       saveProfile,
       toggleSavedProperty,
@@ -966,7 +1004,9 @@ export function FirebaseProvider({ children }: { children: React.ReactNode }) {
       allAdminListings,
       myInquiries,
       allAdminInquiries,
+      authRedirectError,
       signIn,
+      signInWithRedirect,
       signOut,
       saveProfile,
       toggleSavedProperty,

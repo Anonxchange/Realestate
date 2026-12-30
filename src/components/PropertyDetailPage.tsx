@@ -693,10 +693,10 @@ export function PropertyDetailPage({
                       <div className="agent-card-contact-links">
                         <a
                           aria-label="Phone Number"
-                          href="tel:+3280421878484"
+                          href="tel:+16452191559"
                           className="agent-contact-card-link"
                         >
-                          +328 042 187 8484
+                          +1 645 219 1559
                         </a>
                         <a
                           aria-label="Email Sofia Delgado"

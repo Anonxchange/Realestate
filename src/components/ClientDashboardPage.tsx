@@ -886,7 +886,7 @@ export function ClientDashboardPage({
                       id="client-phone"
                       type="tel"
                       className="form-field w-input"
-                      placeholder="+1 (310) 555-0190"
+                      placeholder="+1 645 219 1559"
                       value={phone}
                       onChange={(e) => setPhone(e.target.value)}
                     />

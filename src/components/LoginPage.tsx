@@ -45,7 +45,7 @@ export function LoginPage({
   onBackHome,
   onOpenTerms,
 }: LoginPageProps) {
-  const { signIn } = useFirebase();
+  const { signIn, signInWithRedirect, authRedirectError } = useFirebase();
   const isAdminMode = mode === 'admin';
   const [view, setView] = useState<'signin' | 'signup'>(
     isAdminMode ? 'signin' : initialView
@@ -54,14 +54,66 @@ export function LoginPage({
   const [isProfessional, setIsProfessional] = useState(false);
   const [emailError, setEmailError] = useState('');
   const [authError, setAuthError] = useState('');
+  const [showRedirectOption, setShowRedirectOption] = useState(false);
   const [submitting, setSubmitting] = useState(false);
 
   // Admin portal is strictly sign-in only (no account creation toggle)
   const isSignUp = !isAdminMode && view === 'signup';
   const hasEmail = email.trim().length > 0;
+  const activeError = authError || authRedirectError;
 
-  async function triggerGoogleSignIn(hint?: string) {
+  function formatAuthError(error: unknown): {
+    message: string;
+    offerRedirect: boolean;
+  } {
+    const code =
+      typeof error === 'object' && error !== null && 'code' in error
+        ? String((error as { code?: unknown }).code || '')
+        : '';
+
+    if (code === 'auth/cancelled-popup-request') {
+      return { message: '', offerRedirect: false };
+    }
+    if (code === 'auth/unauthorized-domain') {
+      return {
+        message: `This domain (${window.location.hostname}) is not authorized for Google Sign-In yet. Add it in Firebase Console → Authentication → Settings → Authorized domains.`,
+        offerRedirect: false,
+      };
+    }
+    if (
+      code === 'auth/popup-closed-by-user' ||
+      code === 'auth/popup-blocked'
+    ) {
+      return {
+        message:
+          'Google sign-in popup was closed or blocked by your browser. You can try again or use full-page sign-in below.',
+        offerRedirect: true,
+      };
+    }
+    if (code === 'auth/network-request-failed') {
+      return {
+        message:
+          'Network error while connecting to Google Sign-In. Please check your connection and try again.',
+        offerRedirect: false,
+      };
+    }
+    if (code === 'auth/operation-not-allowed') {
+      return {
+        message:
+          'Google Sign-In is not enabled on this Firebase project. Enable Google under Firebase Console → Authentication → Sign-in method.',
+        offerRedirect: false,
+      };
+    }
+    return {
+      message:
+        'Could not complete Google Sign-In with a popup. Try full-page sign-in below or refresh and try again.',
+      offerRedirect: true,
+    };
+  }
+
+  function triggerGoogleSignIn(hint?: string) {
     setAuthError('');
+    setShowRedirectOption(false);
     setSubmitting(true);
     try {
       if (!isAdminMode && isProfessional) {
@@ -69,17 +121,39 @@ export function LoginPage({
       } else {
         window.sessionStorage.removeItem('veloras_professional_signup');
       }
-      await signIn(hint);
     } catch {
+      // Ignore storage restriction in private/embedded contexts
+    }
+
+    // Invoke signIn synchronously from user click to avoid iOS/Safari popup blocking
+    void signIn(hint)
+      .catch((error: unknown) => {
+        const parsed = formatAuthError(error);
+        if (parsed.message) {
+          setAuthError(parsed.message);
+        }
+        setShowRedirectOption(parsed.offerRedirect);
+      })
+      .finally(() => {
+        setSubmitting(false);
+      });
+  }
+
+  async function triggerRedirectSignIn() {
+    setAuthError('');
+    setSubmitting(true);
+    try {
+      await signInWithRedirect(email.trim() || undefined);
+    } catch (error: unknown) {
+      const parsed = formatAuthError(error);
       setAuthError(
-        'Sign-in window was closed or blocked. Please allow popups and try again.'
+        parsed.message || 'Unable to start redirect sign-in. Please try again.'
       );
-    } finally {
       setSubmitting(false);
     }
   }
 
-  async function handleSubmit(e: React.FormEvent<HTMLFormElement>) {
+  function handleSubmit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
     const cleaned = email.trim();
     if (!cleaned) {
@@ -91,7 +165,7 @@ export function LoginPage({
       return;
     }
     setEmailError('');
-    await triggerGoogleSignIn(cleaned);
+    triggerGoogleSignIn(cleaned);
   }
 
   return (
@@ -225,10 +299,25 @@ export function LoginPage({
           <span>OR</span>
         </div>
 
-        {authError && (
-          <p className="veloras-zauth-error" role="alert">
-            {authError}
-          </p>
+        {activeError && (
+          <div className="veloras-zauth-error" role="alert">
+            <p style={{ margin: 0 }}>{activeError}</p>
+            {showRedirectOption && (
+              <button
+                type="button"
+                className="veloras-zauth-switch-btn"
+                style={{
+                  marginTop: 8,
+                  display: 'inline-block',
+                  fontWeight: 600,
+                }}
+                disabled={submitting}
+                onClick={() => void triggerRedirectSignIn()}
+              >
+                Use full-page Google sign-in instead
+              </button>
+            )}
+          </div>
         )}
 
         <div className="veloras-zauth-providers">
@@ -236,7 +325,7 @@ export function LoginPage({
             type="button"
             className="veloras-zauth-provider-btn"
             disabled={submitting}
-            onClick={() => void triggerGoogleSignIn()}
+            onClick={() => triggerGoogleSignIn(email.trim() || undefined)}
           >
             <GoogleMark />
             <span>Continue with Google</span>

@@ -128,8 +128,8 @@ export function CtaSection({
 
             <div className="cta-contact-wrapper">
               <p className="cta-contact-title">Prefer to speak directly?</p>
-              <a href="tel:+1(084)1234590" className="cta-contact-link">
-                Call: +1 (084) 123 4590
+              <a href="tel:+16452191559" className="cta-contact-link">
+                Call: +1 645 219 1559
               </a>
             </div>
           </div>

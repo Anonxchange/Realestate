@@ -125,7 +125,7 @@ export const VELORAS_AGENTS: VelorasAgent[] = [
     image:
       '/assets/veloras/images/6a4b68dfb6065a6e6d06583a_Agent-Image-3-.png',
     email: 'lucasbennett@gmail.com',
-    phone: '+328 042 187 8080',
+    phone: '+1 645 219 1559',
     experience: '6 Years',
     rating: '5.0',
     bio: 'Lucas advises private clients, family offices, and international buyers across prime London townhouses, Mayfair residences, and architectural trophy estates. Known for discreet off-market access and data-backed negotiations, he guides every acquisition from first briefing to seamless closing.',
@@ -137,7 +137,7 @@ export const VELORAS_AGENTS: VelorasAgent[] = [
     image:
       '/assets/veloras/images/6a4b6abd4a5615d988ce8b9d_Agent-Image-4-.png',
     email: 'sofia-delgado@gmail.com',
-    phone: '+328 042 187 8484',
+    phone: '+1 645 219 1559',
     experience: '5 Years',
     rating: '4.5',
     bio: "Leading Velora's European Riviera advisory, Sofia curates coastal villas, sea-view estates, and contemporary retreats from Monaco to Saint-Tropez and Malibu. Her multilingual background and private collector network deliver extraordinary outcomes for buyers and sellers alike.",
@@ -149,7 +149,7 @@ export const VELORAS_AGENTS: VelorasAgent[] = [
     image:
       '/assets/veloras/images/6a4b6b03b5fb2b1ee370823e_Agent-Image-5-.png',
     email: 'james-whitman@gmail.com',
-    phone: '+328 042 187 8282',
+    phone: '+1 645 219 1559',
     experience: '6 Years',
     rating: '4.8',
     bio: 'James specializes in resort residences, branded beachfront developments, and architectural vacation estates across Los Cabos, Punta Mita, and Mexico City. He pairs deep cross-border legal fluency with bespoke portfolio strategy.',
@@ -161,7 +161,7 @@ export const VELORAS_AGENTS: VelorasAgent[] = [
     image:
       '/assets/veloras/images/6a4b6b54f7cd81ccec2cd5a6_Agent-Image-6-.png',
     email: 'linden-park@gmail.com',
-    phone: '+328 042 187 8585',
+    phone: '+1 645 219 1559',
     experience: '4 Years',
     rating: '4.5',
     bio: 'Linden represents premier penthouses, new-development towers, and modern architectural compounds across New York, Miami, and Beverly Hills. His editorial marketing approach elevates landmark residences before an international audience.',
@@ -173,7 +173,7 @@ export const VELORAS_AGENTS: VelorasAgent[] = [
     image:
       '/assets/veloras/images/6a4b6e16996cc82175750e3b_Agent-Image-7-.png',
     email: 'victoria-hughes@gmail.com',
-    phone: '+328 042 187 7575',
+    phone: '+1 645 219 1559',
     experience: '5 Years',
     rating: '5.0',
     bio: 'Victoria oversees private client relations and luxury residential communities across Vancouver, Toronto, and Whistler. She ensures every homeowner and incoming buyer receives concierge-level stewardship before and after closing.',
@@ -185,7 +185,7 @@ export const VELORAS_AGENTS: VelorasAgent[] = [
     image:
       '/assets/veloras/images/6a4b6e3a933c441ad3ab5504_Agent-Image-8-.png',
     email: 'zoe-bennett@gmail.com',
-    phone: '+328 042 187 6060',
+    phone: '+1 645 219 1559',
     experience: '6 Years',
     rating: '4.5',
     bio: 'Zoe leads luxury real estate valuation research, prime yield modeling, and neighborhood capital-appreciation forecasting across Europe and North America, equipping Velora’s clients with institutional-grade clarity.',
