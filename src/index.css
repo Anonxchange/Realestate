@@ -2318,364 +2318,756 @@ body {
 }
 
 /* =========================================================================
-   Zillow-Style Split-Screen Sign-In Page (/login, signed-out /dashboard & /admin)
+   Zillow-Style Identity Auth Page (/login, signed-out /dashboard & /admin)
    ========================================================================= */
 
-.veloras-zlogin-shell {
-  display: grid;
-  grid-template-columns: minmax(440px, 44%) 1fr;
+.veloras-zauth-page {
   min-height: 100vh;
   background-color: #ffffff;
-}
-
-.veloras-zlogin-left {
   display: flex;
-  flex-direction: column;
-  background-color: #ffffff;
-  min-height: 100vh;
-  padding: 24px 36px 40px;
+  justify-content: center;
+  padding: 56px 24px 64px;
 }
 
-.veloras-zlogin-topbar {
+.veloras-zauth-container {
+  width: 100%;
+  max-width: 400px;
+}
+
+.veloras-zauth-header {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 16px;
+  margin-bottom: 34px;
 }
 
-.veloras-zlogin-logo-link {
+.veloras-zauth-logo-link {
   display: inline-flex;
   align-items: center;
   text-decoration: none;
 }
 
-.veloras-zlogin-logo {
-  height: 28px;
+.veloras-zauth-logo {
+  height: 30px;
   width: auto;
   display: block;
 }
 
-.veloras-zlogin-back-btn {
+.veloras-zauth-back {
+  width: 38px;
+  height: 38px;
+  border-radius: 50%;
+  border: 1px solid #e2e6ef;
+  background-color: #ffffff;
+  color: #161b4c;
   display: inline-flex;
   align-items: center;
-  gap: 6px;
-  padding: 8px 12px;
-  border-radius: 8px;
-  border: 1px solid transparent;
-  background-color: transparent;
-  color: #161b4c;
+  justify-content: center;
+  cursor: pointer;
+  transition: background-color 0.16s ease, border-color 0.16s ease;
+}
+
+.veloras-zauth-back:hover {
+  background-color: #f4f6fa;
+  border-color: #c5cde0;
+}
+
+.veloras-zauth-title {
+  font-family: var(--font-family--heading-font);
+  font-size: 28px;
+  font-weight: 700;
+  line-height: 1.22;
+  letter-spacing: -0.02em;
+  color: #111827;
+  margin: 0 0 26px;
+}
+
+.veloras-zauth-admin-note {
   font-family: var(--font-family--body-font);
   font-size: 14px;
-  font-weight: 600;
-  cursor: pointer;
-  transition: background-color 0.16s ease, color 0.16s ease;
+  line-height: 1.5;
+  color: #4b5563;
+  margin: -14px 0 22px;
 }
 
-.veloras-zlogin-back-btn:hover {
-  background-color: #f4f5f7;
-  color: #111eb2;
+.veloras-admin-email-quickpick {
+  margin-bottom: 20px;
 }
 
-.veloras-zlogin-body {
-  flex: 1;
+.veloras-admin-email-pills {
   display: flex;
-  align-items: center;
-  justify-content: center;
-  padding: 36px 0 24px;
+  flex-wrap: wrap;
+  gap: 8px;
 }
 
-.veloras-zlogin-form-wrap {
-  width: 100%;
-  max-width: 388px;
+.veloras-zauth-form {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
 }
 
-.veloras-zlogin-heading {
-  font-family: var(--font-family--heading-font);
-  font-size: 32px;
-  font-weight: 700;
-  line-height: 1.18;
-  letter-spacing: -0.02em;
-  color: #161b4c;
-  margin: 0 0 10px;
+.veloras-zauth-field {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
 }
 
-.veloras-zlogin-subtitle {
+.veloras-zauth-label {
   font-family: var(--font-family--body-font);
   font-size: 15px;
-  line-height: 1.55;
-  color: #545b6e;
-  margin: 0 0 28px;
-}
-
-.veloras-zlogin-form {
-  display: flex;
-  flex-direction: column;
-  gap: 16px;
-}
-
-.veloras-zlogin-field {
-  display: flex;
-  flex-direction: column;
-  gap: 7px;
-}
-
-.veloras-zlogin-label {
-  font-family: var(--font-family--body-font);
-  font-size: 14px;
   font-weight: 700;
-  color: #161b4c;
+  color: #111827;
   margin: 0;
 }
 
-.veloras-zlogin-req {
-  color: #b91c1c;
+.veloras-zauth-req {
+  color: #d92d20;
 }
 
-.veloras-zlogin-input {
+.veloras-zauth-input {
   width: 100%;
-  height: 48px;
+  height: 52px;
   padding: 0 14px;
-  border-radius: 8px;
-  border: 1px solid #cbd2df;
-  background-color: #f8f9fb;
-  color: #161b4c;
-  font-family: var(--font-family--body-font);
-  font-size: 15px;
-  line-height: 1.4;
-  outline: none;
-  transition: border-color 0.16s ease, box-shadow 0.16s ease,
-    background-color 0.16s ease;
-}
-
-.veloras-zlogin-input::placeholder {
-  color: #7c8599;
-}
-
-.veloras-zlogin-input:hover {
-  border-color: #9ca6bb;
-}
-
-.veloras-zlogin-input:focus {
+  border-radius: 10px;
+  border: 1px solid #9ca3af;
   background-color: #ffffff;
+  color: #111827;
+  font-family: var(--font-family--body-font);
+  font-size: 16px;
+  outline: none;
+  transition: border-color 0.16s ease, box-shadow 0.16s ease;
+}
+
+.veloras-zauth-input:focus {
   border-color: #111eb2;
   box-shadow: 0 0 0 3px rgba(17, 30, 178, 0.14);
 }
 
-.veloras-zlogin-input.has-error {
-  border-color: #b91c1c;
-  background-color: #fffafa;
+.veloras-zauth-input.has-error {
+  border-color: #d92d20;
 }
 
-.veloras-zlogin-field-error {
+.veloras-zauth-field-error {
   margin: 0;
   font-family: var(--font-family--body-font);
   font-size: 13px;
-  font-weight: 500;
-  color: #b91c1c;
+  color: #d92d20;
 }
 
-.veloras-zlogin-primary-btn {
+.veloras-zauth-checkbox {
+  display: inline-flex;
+  align-items: center;
+  gap: 12px;
+  font-family: var(--font-family--body-font);
+  font-size: 16px;
+  color: #111827;
+  cursor: pointer;
+  user-select: none;
+}
+
+.veloras-zauth-checkbox input[type='checkbox'] {
+  width: 22px;
+  height: 22px;
+  border-radius: 5px;
+  accent-color: #111eb2;
+  cursor: pointer;
+}
+
+.veloras-zauth-continue-btn {
   width: 100%;
+  height: 52px;
+  border-radius: 10px;
+  border: none;
+  background-color: #93aef0;
+  color: #ffffff;
+  font-family: var(--font-family--body-font);
+  font-size: 16px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: background-color 0.18s ease, transform 0.16s ease;
+}
+
+.veloras-zauth-continue-btn.is-ready,
+.veloras-zauth-continue-btn:hover:not(:disabled) {
+  background-color: #111eb2;
+}
+
+.veloras-zauth-continue-btn:disabled {
+  opacity: 0.7;
+  cursor: not-allowed;
+}
+
+.veloras-zauth-switch {
+  margin: 22px 0 0;
+  font-family: var(--font-family--body-font);
+  font-size: 15px;
+  color: #111827;
+}
+
+.veloras-zauth-switch-btn {
+  background: none;
+  border: none;
+  padding: 0;
+  color: #111eb2;
+  font-family: var(--font-family--body-font);
+  font-size: 15px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.veloras-zauth-switch-btn:hover {
+  text-decoration: underline;
+}
+
+.veloras-zauth-divider {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  margin: 34px 0 28px;
+  color: #6b7280;
+  font-family: var(--font-family--body-font);
+  font-size: 14px;
+  font-weight: 500;
+  letter-spacing: 0.04em;
+}
+
+.veloras-zauth-divider::before,
+.veloras-zauth-divider::after {
+  content: '';
+  flex: 1;
+  height: 1px;
+  background-color: #9ca3af;
+}
+
+.veloras-zauth-error {
+  margin: 0 0 14px;
+  padding: 12px 14px;
+  border-radius: 10px;
+  background-color: #fef2f2;
+  border: 1px solid rgba(217, 45, 32, 0.25);
+  color: #991b1b;
+  font-family: var(--font-family--body-font);
+  font-size: 13px;
+  line-height: 1.45;
+}
+
+.veloras-zauth-providers {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.veloras-zauth-provider-btn {
+  width: 100%;
+  height: 52px;
+  padding: 0 20px;
+  border-radius: 10px;
+  border: 1px solid #8c95a6;
+  background-color: #ffffff;
+  color: #111827;
+  font-family: var(--font-family--body-font);
+  font-size: 16px;
+  font-weight: 500;
+  display: inline-flex;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 14px;
+  cursor: pointer;
+  transition: background-color 0.16s ease, border-color 0.16s ease;
+}
+
+.veloras-zauth-provider-btn:hover:not(:disabled) {
+  background-color: #f8fafc;
+  border-color: #161b4c;
+}
+
+.veloras-zauth-legal {
+  margin: 28px 0 0;
+  font-family: var(--font-family--body-font);
+  font-size: 14px;
+  color: #111827;
+  line-height: 1.5;
+}
+
+.veloras-zauth-legal a {
+  color: #111eb2;
+  font-weight: 700;
+  text-decoration: none;
+}
+
+.veloras-zauth-legal a:hover {
+  text-decoration: underline;
+}
+
+/* =========================================================================
+   Navbar Circular Initials Avatar & Zillow-Style Profile Dropdown
+   ========================================================================= */
+
+.veloras-nav-right-controls {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  flex-shrink: 0;
+}
+
+.veloras-profile-anchor {
+  position: relative;
+}
+
+.veloras-avatar-trigger {
+  width: 38px;
+  height: 38px;
+  border-radius: 50%;
+  border: 2px solid rgba(255, 255, 255, 0.85);
+  background-color: #0d4b52;
+  color: #ffffff;
+  font-family: var(--font-family--body-font);
+  font-size: 14px;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  transition: transform 0.15s ease, box-shadow 0.15s ease;
+}
+
+.veloras-avatar-trigger:hover {
+  transform: scale(1.04);
+  box-shadow: 0 4px 12px rgba(13, 75, 82, 0.28);
+}
+
+.veloras-profile-dropdown {
+  position: absolute;
+  top: calc(100% + 12px);
+  right: 0;
+  width: 288px;
+  background-color: #ffffff;
+  border-radius: 16px;
+  border: 1px solid rgba(22, 27, 76, 0.08);
+  box-shadow: 0 20px 48px rgba(15, 23, 42, 0.18);
+  padding: 10px 0;
+  z-index: 1200;
+}
+
+.veloras-profile-group {
+  display: flex;
+  flex-direction: column;
+  padding: 4px 0;
+}
+
+.veloras-profile-divider {
+  height: 1px;
+  background-color: #e5e7eb;
+  margin: 6px 0;
+}
+
+.veloras-profile-item {
+  width: 100%;
+  text-align: left;
+  background: none;
+  border: none;
+  padding: 13px 22px;
+  font-family: var(--font-family--body-font);
+  font-size: 16px;
+  font-weight: 700;
+  color: #111827;
+  cursor: pointer;
+  transition: background-color 0.14s ease, color 0.14s ease;
+}
+
+.veloras-profile-item:hover {
+  background-color: #f4f6fb;
+  color: #111eb2;
+}
+
+.veloras-profile-item.is-accent {
+  color: #111eb2;
+}
+
+/* =========================================================================
+   Zillow-Style Client Dashboard ("Your home", Team, Recently viewed, Bottom Nav)
+   ========================================================================= */
+
+.veloras-zdash-section {
+  background-color: #f8f9fa;
+  min-height: 82vh;
+  padding-top: 96px;
+  padding-bottom: 96px;
+}
+
+.veloras-zdash-subnav {
+  background-color: #ffffff;
+  border-bottom: 1px solid #e5e7eb;
+}
+
+.veloras-zdash-subnav-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  overflow-x: auto;
+  scrollbar-width: none;
+  padding: 4px 0;
+}
+
+.veloras-zdash-subnav-row::-webkit-scrollbar {
+  display: none;
+}
+
+.veloras-zdash-subtab {
+  background: none;
+  border: none;
+  border-bottom: 2px solid transparent;
+  padding: 14px 14px;
+  font-family: var(--font-family--body-font);
+  font-size: 14px;
+  font-weight: 600;
+  color: #4b5563;
+  white-space: nowrap;
+  flex-shrink: 0;
+  cursor: pointer;
+  transition: color 0.16s ease, border-color 0.16s ease;
+}
+
+.veloras-zdash-subtab:hover {
+  color: #111eb2;
+}
+
+.veloras-zdash-subtab.is-active {
+  color: #111eb2;
+  border-bottom-color: #111eb2;
+}
+
+.veloras-zdash-admin-pill {
+  margin-left: auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 8px 14px;
+  border-radius: 999px;
+  border: 1px solid rgba(17, 30, 178, 0.25);
+  background-color: rgba(17, 30, 178, 0.06);
+  color: #111eb2;
+  font-family: var(--font-family--body-font);
+  font-size: 13px;
+  font-weight: 700;
+  white-space: nowrap;
+  flex-shrink: 0;
+  cursor: pointer;
+}
+
+.veloras-zdash-body {
+  padding-top: 28px;
+}
+
+.veloras-zdash-title-row {
+  margin-bottom: 24px;
+}
+
+.veloras-zdash-page-title {
+  font-family: var(--font-family--heading-font);
+  font-size: 28px;
+  font-weight: 700;
+  color: #111827;
+  margin: 0;
+}
+
+.veloras-zhome-stage {
+  background-color: #ffffff;
+  border-radius: 20px;
+  border: 1px solid #e5e7eb;
+  padding: 48px 24px 56px;
+}
+
+.veloras-zhome-hero {
+  max-width: 540px;
+  margin: 0 auto;
+  text-align: center;
+}
+
+.veloras-zhome-illustration {
+  width: 100%;
+  max-width: 310px;
+  height: auto;
+  margin: 0 auto 24px;
+  display: block;
+}
+
+.veloras-zhome-headline {
+  font-family: Georgia, 'Times New Roman', serif;
+  font-size: clamp(38px, 6vw, 54px);
+  font-weight: 700;
+  line-height: 1.08;
+  letter-spacing: -0.02em;
+  color: #181a1f;
+  margin: 0 0 18px;
+}
+
+.veloras-zhome-copy {
+  font-family: var(--font-family--body-font);
+  font-size: 17px;
+  line-height: 1.55;
+  color: #2c313c;
+  margin: 0 auto 28px;
+  max-width: 480px;
+}
+
+.veloras-zhome-claim-form {
+  display: flex;
+  gap: 10px;
+  max-width: 500px;
+  margin: 0 auto;
+}
+
+.veloras-zhome-address-input {
+  flex: 1;
   height: 48px;
-  border-radius: 8px;
-  border: 1px solid #111eb2;
+  padding: 0 14px;
+  border-radius: 10px;
+  border: 1px solid #cbd2df;
+  background-color: #f9fafb;
+  color: #111827;
+  font-family: var(--font-family--body-font);
+  font-size: 15px;
+  outline: none;
+}
+
+.veloras-zhome-address-input:focus {
+  border-color: #111eb2;
+  background-color: #ffffff;
+}
+
+.veloras-zhome-claim-btn {
+  height: 48px;
+  padding: 0 22px;
+  border-radius: 10px;
+  border: none;
   background-color: #111eb2;
   color: #ffffff;
   font-family: var(--font-family--body-font);
   font-size: 15px;
   font-weight: 700;
+  white-space: nowrap;
   cursor: pointer;
-  transition: background-color 0.16s ease, border-color 0.16s ease,
-    transform 0.16s ease;
 }
 
-.veloras-zlogin-primary-btn:hover:not(:disabled) {
+.veloras-zhome-claim-btn:hover:not(:disabled) {
   background-color: #0c168c;
-  border-color: #0c168c;
 }
 
-.veloras-zlogin-primary-btn:focus-visible,
-.veloras-zlogin-social-btn:focus-visible,
-.veloras-zlogin-back-btn:focus-visible {
-  outline: 2px solid #111eb2;
-  outline-offset: 2px;
+.veloras-zhome-claimed-card {
+  max-width: 720px;
+  margin: 0 auto;
 }
 
-.veloras-zlogin-primary-btn:disabled,
-.veloras-zlogin-social-btn:disabled {
-  opacity: 0.65;
-  cursor: not-allowed;
-}
-
-.veloras-zlogin-divider {
+.veloras-zhome-claimed-top {
   display: flex;
-  align-items: center;
-  gap: 14px;
-  margin: 22px 0;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 16px;
+  flex-wrap: wrap;
+  margin-bottom: 24px;
+}
+
+.veloras-zhome-kicker {
+  font-family: var(--font-family--body-font);
+  font-size: 13px;
   color: #6b7280;
-  font-family: var(--font-family--body-font);
-  font-size: 13px;
-  font-weight: 500;
+  margin: 0 0 6px;
 }
 
-.veloras-zlogin-divider::before,
-.veloras-zlogin-divider::after {
-  content: '';
-  flex: 1;
-  height: 1px;
-  background-color: #e2e6ef;
-}
-
-.veloras-zlogin-auth-error {
-  margin: 0 0 14px;
-  padding: 11px 14px;
-  border-radius: 8px;
-  border: 1px solid rgba(185, 28, 28, 0.25);
-  background-color: #fef2f2;
-  color: #991b1b;
-  font-family: var(--font-family--body-font);
-  font-size: 13px;
-  font-weight: 500;
-  line-height: 1.45;
-}
-
-.veloras-zlogin-social-btn {
-  width: 100%;
-  height: 48px;
-  padding: 0 16px;
-  border-radius: 8px;
-  border: 1px solid #cbd2df;
-  background-color: #ffffff;
+.veloras-zhome-claimed-address {
+  font-family: var(--font-family--heading-font);
+  font-size: 26px;
   color: #161b4c;
-  font-family: var(--font-family--body-font);
-  font-size: 15px;
-  font-weight: 600;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 12px;
-  cursor: pointer;
-  transition: background-color 0.16s ease, border-color 0.16s ease;
+  margin: 0;
 }
 
-.veloras-zlogin-social-btn:hover:not(:disabled) {
-  background-color: #f6f7fb;
-  border-color: #8f9bb3;
+.veloras-zhome-metrics {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 14px;
+  margin-bottom: 24px;
 }
 
-.veloras-zlogin-google-svg {
-  flex-shrink: 0;
+.veloras-zhome-metric {
+  background-color: #f8f9fa;
+  border: 1px solid #e5e7eb;
+  border-radius: 14px;
+  padding: 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
 }
 
-.veloras-zlogin-switch-row {
-  margin-top: 22px;
-  text-align: center;
-}
-
-.veloras-zlogin-text-link {
-  background: none;
-  border: none;
-  padding: 4px 2px;
-  color: #111eb2;
-  font-family: var(--font-family--body-font);
-  font-size: 14px;
-  font-weight: 600;
-  cursor: pointer;
-  text-decoration: none;
-}
-
-.veloras-zlogin-text-link:hover {
-  text-decoration: underline;
-}
-
-.veloras-zlogin-legal {
-  margin: 26px 0 0;
-  padding-top: 20px;
-  border-top: 1px solid #edf0f5;
-  text-align: center;
-  font-family: var(--font-family--body-font);
-  font-size: 12px;
-  line-height: 1.55;
+.veloras-zhome-metric span {
+  font-size: 13px;
   color: #6b7280;
 }
 
-.veloras-zlogin-legal a {
-  color: #111eb2;
-  font-weight: 600;
-  text-decoration: underline;
-}
-
-.veloras-zlogin-right {
-  position: relative;
-  overflow: hidden;
-  background-color: #161b4c;
-  min-height: 100vh;
-}
-
-.veloras-zlogin-hero-img {
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
-  display: block;
-}
-
-.veloras-zlogin-scrim {
-  position: absolute;
-  inset: 0;
-  background: linear-gradient(
-    to top,
-    rgba(13, 18, 48, 0.78) 0%,
-    rgba(13, 18, 48, 0.24) 36%,
-    rgba(13, 18, 48, 0.04) 70%
-  );
-  pointer-events: none;
-}
-
-.veloras-zlogin-caption {
-  position: absolute;
-  left: 40px;
-  right: 40px;
-  bottom: 36px;
-  color: #ffffff;
-}
-
-.veloras-zlogin-caption-title {
+.veloras-zhome-metric strong {
   font-family: var(--font-family--heading-font);
   font-size: 24px;
-  font-weight: 600;
-  line-height: 1.25;
-  margin: 0 0 6px;
-  color: #ffffff;
+  color: #161b4c;
+  font-variant-numeric: tabular-nums;
 }
 
-.veloras-zlogin-caption-meta {
+.veloras-zhome-actions {
+  display: flex;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.veloras-zteam-intro {
+  font-family: var(--font-family--body-font);
+  font-size: 15px;
+  color: #4b5563;
+  margin: 0 0 20px;
+}
+
+.veloras-zteam-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 18px;
+}
+
+.veloras-zteam-card {
+  background-color: #ffffff;
+  border: 1px solid #e5e7eb;
+  border-radius: 16px;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+}
+
+.veloras-zteam-photo {
+  width: 100%;
+  height: 220px;
+  object-fit: cover;
+  object-position: top;
+}
+
+.veloras-zteam-info {
+  padding: 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.veloras-zteam-name {
+  font-family: var(--font-family--heading-font);
+  font-size: 18px;
+  color: #161b4c;
+  margin: 0;
+}
+
+.veloras-zteam-role {
+  font-size: 13px;
+  color: #6b7280;
+  margin: 0;
+}
+
+.veloras-zteam-contact {
+  font-size: 13px;
+  font-weight: 600;
+  color: #161b4c;
+  margin: 0 0 8px;
+}
+
+.veloras-zsettings-header {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  color: #161b4c;
+  margin-bottom: 6px;
+}
+
+.veloras-zsettings-email {
   font-family: var(--font-family--body-font);
   font-size: 14px;
-  line-height: 1.45;
-  margin: 0;
-  color: rgba(255, 255, 255, 0.84);
+  color: #6b7280;
+  margin: 0 0 22px;
+}
+
+.veloras-zbottom-nav {
+  display: none;
 }
 
 @media screen and (max-width: 991px) {
-  .veloras-zlogin-shell {
-    grid-template-columns: 1fr;
+  .veloras-zteam-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 
-  .veloras-zlogin-right {
+  .veloras-profile-dropdown {
+    position: fixed;
+    top: 70px;
+    left: 12px;
+    right: 12px;
+    width: auto;
+    max-height: calc(100vh - 96px);
+    overflow-y: auto;
+  }
+}
+
+@media screen and (max-width: 767px) {
+  .veloras-zdash-section {
+    padding-top: 78px;
+    padding-bottom: 92px;
+  }
+
+  .veloras-zdash-subnav {
     display: none;
   }
 
-  .veloras-zlogin-left {
-    padding: 18px 20px 36px;
+  .veloras-zhome-stage {
+    padding: 32px 18px 40px;
   }
 
-  .veloras-zlogin-body {
-    align-items: flex-start;
-    padding-top: 40px;
+  .veloras-zhome-claim-form {
+    flex-direction: column;
   }
 
-  .veloras-zlogin-heading {
-    font-size: 28px;
+  .veloras-zhome-metrics {
+    grid-template-columns: 1fr;
+  }
+
+  .veloras-zteam-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .veloras-zbottom-nav {
+    position: fixed;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    z-index: 1050;
+    display: grid;
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+    background-color: #ffffff;
+    border-top: 1px solid #e5e7eb;
+    padding: 8px 4px calc(8px + env(safe-area-inset-bottom, 0px));
+    box-shadow: 0 -4px 16px rgba(15, 23, 42, 0.06);
+  }
+
+  .veloras-zbottom-item {
+    background: none;
+    border: none;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 3px;
+    padding: 4px 2px;
+    color: #525866;
+    font-family: var(--font-family--body-font);
+    font-size: 11px;
+    font-weight: 500;
+    cursor: pointer;
+  }
+
+  .veloras-zbottom-item.is-active {
+    color: #111eb2;
+    font-weight: 700;
   }
 }
 

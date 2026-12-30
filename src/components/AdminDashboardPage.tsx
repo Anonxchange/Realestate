@@ -4,8 +4,10 @@ import {
   Eye,
   Inbox,
   LogOut,
+  Mail,
   Pencil,
   Plus,
+  Send,
   Shield,
   Star,
   Trash2,
@@ -26,7 +28,7 @@ interface AdminDashboardPageProps {
   onBackHome: () => void;
 }
 
-type AdminTab = 'listings' | 'inquiries';
+type AdminTab = 'listings' | 'inquiries' | 'email';
 
 const PHOTO_PRESETS = [
   {
@@ -114,6 +116,18 @@ export function AdminDashboardPage({
     Record<string, InquiryStatus>
   >({});
   const [savingInquiryId, setSavingInquiryId] = useState<string | null>(null);
+
+  // Admin-only outbound email composer state
+  const [emailTo, setEmailTo] = useState('');
+  const [emailRecipientName, setEmailRecipientName] = useState('');
+  const [emailPropertyTitle, setEmailPropertyTitle] = useState('');
+  const [emailSubject, setEmailSubject] = useState('');
+  const [emailBody, setEmailBody] = useState('');
+  const [sendingEmail, setSendingEmail] = useState(false);
+  const [emailStatus, setEmailStatus] = useState<{
+    type: 'success' | 'error';
+    text: string;
+  } | null>(null);
 
   function openNewListingForm() {
     setEditingListing(null);
@@ -252,6 +266,73 @@ export function AdminDashboardPage({
     }
   }
 
+  function openEmailForInquiry(inq: (typeof allAdminInquiries)[number]) {
+    setEmailTo(inq.email);
+    setEmailRecipientName(inq.fullName);
+    setEmailPropertyTitle(inq.propertyTitle || '');
+    setEmailSubject(
+      inq.propertyTitle
+        ? `Private Showing Update: ${inq.propertyTitle}`
+        : `Velora's Advisory Response: ${inq.service || 'Your Inquiry'}`
+    );
+    setEmailBody(
+      `Thank you for reaching out to Velora's regarding ${
+        inq.propertyTitle || inq.service || 'your real estate search'
+      }.\n\nWe would be delighted to arrange a private viewing at your earliest convenience. Please reply with two preferred times and our senior advisor will confirm immediately.`
+    );
+    setEmailStatus(null);
+    setActiveTab('email');
+  }
+
+  async function handleSendAdminEmail(e: React.FormEvent<HTMLFormElement>) {
+    e.preventDefault();
+    if (!user) return;
+    setSendingEmail(true);
+    setEmailStatus(null);
+    try {
+      const idToken = await user.getIdToken();
+      const response = await fetch('/api/admin/send-email', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${idToken}`,
+        },
+        body: JSON.stringify({
+          to: emailTo.trim(),
+          recipientName: emailRecipientName.trim(),
+          propertyTitle: emailPropertyTitle.trim(),
+          subject: emailSubject.trim(),
+          message: emailBody.trim(),
+        }),
+      });
+      const data = (await response.json().catch(() => ({}))) as {
+        sent?: boolean;
+        to?: string;
+        error?: string;
+      };
+      if (!response.ok || !data.sent) {
+        setEmailStatus({
+          type: 'error',
+          text: data.error || 'Unable to send email. Please check settings.',
+        });
+        return;
+      }
+      setEmailStatus({
+        type: 'success',
+        text: `Email delivered to ${data.to || emailTo.trim()}.`,
+      });
+      setEmailSubject('');
+      setEmailBody('');
+    } catch {
+      setEmailStatus({
+        type: 'error',
+        text: 'Network error while attempting to send email.',
+      });
+    } finally {
+      setSendingEmail(false);
+    }
+  }
+
   if (!authReady || !adminCheckDone) {
     return (
       <section className="veloras-portal-section section-padding">
@@ -270,9 +351,6 @@ export function AdminDashboardPage({
       <LoginPage
         mode="admin"
         onBackHome={onBackHome}
-        onSwitchMode={(next) => {
-          if (next === 'client') onOpenClientPortal();
-        }}
       />
     );
   }
@@ -674,6 +752,18 @@ export function AdminDashboardPage({
             <Inbox size={16} />
             <span>Client Inquiries ({allAdminInquiries.length})</span>
           </button>
+          <button
+            type="button"
+            role="tab"
+            aria-selected={activeTab === 'email'}
+            className={`veloras-portal-tab${
+              activeTab === 'email' ? ' is-active' : ''
+            }`}
+            onClick={() => setActiveTab('email')}
+          >
+            <Mail size={16} />
+            <span>Send Email</span>
+          </button>
         </div>
 
         {activeTab === 'listings' && (
@@ -825,13 +915,23 @@ export function AdminDashboardPage({
                           {inq.location ? ` · ${inq.location}` : ''}
                         </p>
                       </div>
-                      <button
-                        type="button"
-                        className="veloras-portal-danger-btn sm"
-                        onClick={() => void deleteInquiryAdmin(inq.id)}
-                      >
-                        <Trash2 size={14} />
-                      </button>
+                      <div className="veloras-admin-row-actions">
+                        <button
+                          type="button"
+                          className="veloras-portal-outline-btn sm"
+                          onClick={() => openEmailForInquiry(inq)}
+                        >
+                          <Mail size={14} />
+                          <span>Email Client</span>
+                        </button>
+                        <button
+                          type="button"
+                          className="veloras-portal-danger-btn sm"
+                          onClick={() => void deleteInquiryAdmin(inq.id)}
+                        >
+                          <Trash2 size={14} />
+                        </button>
+                      </div>
                     </div>
 
                     <p className="veloras-inquiry-message">{inq.message}</p>
@@ -881,6 +981,133 @@ export function AdminDashboardPage({
                 ))}
               </div>
             )}
+          </div>
+        )}
+
+        {activeTab === 'email' && (
+          <div className="veloras-portal-panel">
+            <form
+              className="veloras-portal-form-card"
+              onSubmit={handleSendAdminEmail}
+            >
+              <h2 className="veloras-form-heading">
+                Send Direct Advisory Email
+              </h2>
+
+              {allAdminInquiries.length > 0 && (
+                <div className="veloras-admin-email-quickpick">
+                  <p className="veloras-preset-label">
+                    Quick-fill from recent client inquiries:
+                  </p>
+                  <div className="veloras-admin-email-pills">
+                    {allAdminInquiries.slice(0, 5).map((inq) => (
+                      <button
+                        key={inq.id}
+                        type="button"
+                        className="veloras-portal-outline-btn sm"
+                        onClick={() => openEmailForInquiry(inq)}
+                      >
+                        {inq.fullName} ({inq.email})
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              )}
+
+              <div className="veloras-admin-form-grid">
+                <div className="single-field-wrapper">
+                  <label htmlFor="admin-email-to">Recipient Email *</label>
+                  <input
+                    id="admin-email-to"
+                    type="email"
+                    className="form-field w-input"
+                    placeholder="client@example.com"
+                    required
+                    value={emailTo}
+                    onChange={(e) => setEmailTo(e.target.value)}
+                  />
+                </div>
+                <div className="single-field-wrapper">
+                  <label htmlFor="admin-email-name">Client Name</label>
+                  <input
+                    id="admin-email-name"
+                    type="text"
+                    className="form-field w-input"
+                    placeholder="Alex Morgan"
+                    value={emailRecipientName}
+                    onChange={(e) => setEmailRecipientName(e.target.value)}
+                  />
+                </div>
+                <div className="single-field-wrapper">
+                  <label htmlFor="admin-email-subject">Subject *</label>
+                  <input
+                    id="admin-email-subject"
+                    type="text"
+                    className="form-field w-input"
+                    placeholder="Private Showing Confirmation — Sunset Blvd Estate"
+                    required
+                    maxLength={180}
+                    value={emailSubject}
+                    onChange={(e) => setEmailSubject(e.target.value)}
+                  />
+                </div>
+                <div className="single-field-wrapper">
+                  <label htmlFor="admin-email-property">
+                    Property Reference (optional)
+                  </label>
+                  <input
+                    id="admin-email-property"
+                    type="text"
+                    className="form-field w-input"
+                    placeholder="Beach House in Malibu"
+                    maxLength={160}
+                    value={emailPropertyTitle}
+                    onChange={(e) => setEmailPropertyTitle(e.target.value)}
+                  />
+                </div>
+                <div className="single-field-wrapper full">
+                  <label htmlFor="admin-email-body">Message *</label>
+                  <textarea
+                    id="admin-email-body"
+                    rows={6}
+                    className="form-field message w-input"
+                    placeholder="Write your personalized message, viewing details, or private off-market dossier notes..."
+                    required
+                    maxLength={5000}
+                    value={emailBody}
+                    onChange={(e) => setEmailBody(e.target.value)}
+                  />
+                </div>
+              </div>
+
+              {emailStatus && (
+                <p
+                  className={
+                    emailStatus.type === 'error'
+                      ? 'veloras-portal-error'
+                      : 'veloras-saved-notice'
+                  }
+                  style={{ marginTop: 14, maxWidth: 'none' }}
+                  role="status"
+                >
+                  {emailStatus.text}
+                </p>
+              )}
+
+              <div className="veloras-form-footer-row">
+                <button
+                  type="submit"
+                  className="veloras-portal-primary-btn"
+                  disabled={sendingEmail}
+                >
+                  <Send size={15} />
+                  <span>{sendingEmail ? 'Sending Email...' : 'Send Email'}</span>
+                </button>
+                <span className="veloras-portal-email">
+                  Verified sender: {user.email} (Admin-only)
+                </span>
+              </div>
+            </form>
           </div>
         )}
       </div>

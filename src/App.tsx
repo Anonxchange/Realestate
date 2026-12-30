@@ -33,7 +33,10 @@ import {
   VirtualTourSection,
 } from './components/VirtualTourAndTestimonials';
 import { AdminDashboardPage } from './components/AdminDashboardPage';
-import { ClientDashboardPage } from './components/ClientDashboardPage';
+import {
+  ClientDashboardPage,
+  type DashboardSectionKey,
+} from './components/ClientDashboardPage';
 import { LoginPage } from './components/LoginPage';
 import { useFirebase } from './context/FirebaseContext';
 import {
@@ -89,7 +92,9 @@ function parsePathname(pathname: string): ParsedLocation {
   if (lower === '/careers') return { route: '/careers', slug: null };
   if (lower === '/login') return { route: '/login', slug: null };
   if (lower === '/dashboard') return { route: '/dashboard', slug: null };
-  if (lower === '/admin') return { route: '/admin', slug: null };
+  if (lower === '/admin' || lower === '/admin/login') {
+    return { route: '/admin', slug: null };
+  }
 
   if (lower.startsWith('/properties/')) {
     const slug = decodeURIComponent(clean.slice('/properties/'.length));
@@ -173,6 +178,19 @@ export function App() {
   const [guestCartItems, setGuestCartItems] = useState<CartItem[]>([]);
   const [prefilledMessage, setPrefilledMessage] = useState<string>('');
   const [mapsQuotaExceeded, setMapsQuotaExceeded] = useState(false);
+  const [dashboardSection, setDashboardSection] =
+    useState<DashboardSectionKey>('your-home');
+  const [recentlyViewedIds, setRecentlyViewedIds] = useState<string[]>(() => {
+    try {
+      const raw = window.localStorage.getItem('veloras_recently_viewed');
+      const parsed = raw ? (JSON.parse(raw) as unknown) : [];
+      return Array.isArray(parsed)
+        ? parsed.filter((x): x is string => typeof x === 'string').slice(0, 18)
+        : [];
+    } catch {
+      return [];
+    }
+  });
 
   const isSignedInClient = Boolean(user?.emailVerified);
 
@@ -357,6 +375,21 @@ export function App() {
         setPreviousRoute(locationState.route as VelorasRoute);
       }
       setActivePropertyCache(property);
+      setRecentlyViewedIds((prev) => {
+        const next = [
+          property.id,
+          ...prev.filter((id) => id !== property.id),
+        ].slice(0, 18);
+        try {
+          window.localStorage.setItem(
+            'veloras_recently_viewed',
+            JSON.stringify(next)
+          );
+        } catch {
+          // Ignore storage errors
+        }
+        return next;
+      });
       const targetPath = `/properties/${encodeURIComponent(property.slug)}`;
       if (window.location.pathname !== targetPath) {
         window.history.pushState({}, '', targetPath);
@@ -365,6 +398,18 @@ export function App() {
       window.scrollTo({ top: 0, behavior: 'smooth' });
     },
     [locationState.route]
+  );
+
+  const handleOpenDashboardSection = useCallback(
+    (section: DashboardSectionKey) => {
+      setDashboardSection(section);
+      if (window.location.pathname !== '/dashboard') {
+        window.history.pushState({}, '', '/dashboard');
+      }
+      setLocationState({ route: '/dashboard', slug: null });
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    },
+    []
   );
 
   const handleOpenAgent = useCallback((slug: string) => {
@@ -540,6 +585,13 @@ export function App() {
     return [...rentals, ...rest];
   }, [allLiveLuxury]);
 
+  const recentlyViewedProperties = useMemo(() => {
+    const byId = new Map(allKnownProperties.map((p) => [p.id, p]));
+    return recentlyViewedIds
+      .map((id) => byId.get(id))
+      .filter((p): p is VelorasProperty => Boolean(p));
+  }, [allKnownProperties, recentlyViewedIds]);
+
   const relatedProperties = useMemo(() => {
     if (!activeProperty) return FEATURED_PROPERTIES.slice(0, 3);
     return FEATURED_PROPERTIES.filter((p) => p.id !== activeProperty.id).slice(
@@ -602,6 +654,7 @@ export function App() {
           onClearCart={handleClearCart}
           onNavigateRoute={handleNavigateRoute}
           onNavigateSection={handleNavigateSection}
+          onOpenDashboardSection={handleOpenDashboardSection}
           onOpenProperty={handleOpenProperty}
           firstProperty={PREMIUM_PROPERTIES[2] || FEATURED_PROPERTIES[0]}
         />
@@ -735,19 +788,22 @@ export function App() {
         <LoginPage
           mode="client"
           onBackHome={() => handleNavigateRoute('/')}
-          onSwitchMode={(next) =>
-            handleNavigateRoute(next === 'admin' ? '/admin' : '/login')
-          }
+          onOpenTerms={() => handleNavigateRoute('/license')}
         />
       )}
 
       {!isNotFound && locationState.route === '/dashboard' && (
         <ClientDashboardPage
+          activeSection={dashboardSection}
+          onChangeSection={setDashboardSection}
+          recentlyViewed={recentlyViewedProperties}
           onSelectProperty={handleOpenProperty}
           onScheduleTour={handleScheduleTour}
           onOpenAdmin={() => handleNavigateRoute('/admin')}
           onBrowseProperties={() => handleNavigateRoute('/buy')}
+          onOpenAgent={handleOpenAgent}
           onBackHome={() => handleNavigateRoute('/')}
+          onOpenTerms={() => handleNavigateRoute('/license')}
         />
       )}
 

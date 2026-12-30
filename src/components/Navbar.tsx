@@ -5,6 +5,7 @@ import {
   VELORAS_IMAGES,
   type VelorasProperty,
 } from '../data/velorasData';
+import type { DashboardSectionKey } from './ClientDashboardPage';
 import { VelorasButton } from './VelorasButton';
 
 export interface CartItem {
@@ -35,8 +36,22 @@ interface NavbarProps {
   onClearCart: () => void;
   onNavigateRoute: (route: VelorasRoute) => void;
   onNavigateSection: (sectionId: string, categoryFilter?: string | null) => void;
+  onOpenDashboardSection: (section: DashboardSectionKey) => void;
   onOpenProperty: (property: VelorasProperty) => void;
   firstProperty: VelorasProperty;
+}
+
+function getUserInitials(name?: string | null, email?: string | null): string {
+  const source = (name || '').trim();
+  if (source) {
+    const parts = source.split(/\s+/).filter(Boolean);
+    if (parts.length >= 2) {
+      return `${parts[0][0]}${parts[parts.length - 1][0]}`.toUpperCase();
+    }
+    return source.slice(0, 2).toUpperCase();
+  }
+  const mail = (email || '').trim();
+  return mail ? mail.slice(0, 2).toUpperCase() : 'VC';
 }
 
 export function Navbar({
@@ -46,15 +61,23 @@ export function Navbar({
   onClearCart,
   onNavigateRoute,
   onNavigateSection,
+  onOpenDashboardSection,
   onOpenProperty,
   firstProperty,
 }: NavbarProps) {
-  const { user, isAdmin } = useFirebase();
+  const { user, isAdmin, profile, signOut } = useFirebase();
   const [dropdownOpen, setDropdownOpen] = useState(false);
+  const [profileMenuOpen, setProfileMenuOpen] = useState(false);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [cartOpen, setCartOpen] = useState(false);
   const [checkoutNotice, setCheckoutNotice] = useState(false);
   const dropdownRef = useRef<HTMLDivElement | null>(null);
+  const profileMenuRef = useRef<HTMLDivElement | null>(null);
+
+  const initials = getUserInitials(
+    profile?.displayName || user?.displayName,
+    user?.email
+  );
 
   const totalCount = cartItems.reduce((sum, item) => sum + item.quantity, 0);
   const subtotal = cartItems.reduce(
@@ -66,6 +89,7 @@ export function Navbar({
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
         setDropdownOpen(false);
+        setProfileMenuOpen(false);
         setMobileMenuOpen(false);
         setCartOpen(false);
       }
@@ -76,6 +100,12 @@ export function Navbar({
         !dropdownRef.current.contains(e.target as Node)
       ) {
         setDropdownOpen(false);
+      }
+      if (
+        profileMenuRef.current &&
+        !profileMenuRef.current.contains(e.target as Node)
+      ) {
+        setProfileMenuOpen(false);
       }
     };
     const onResize = () => {
@@ -92,6 +122,12 @@ export function Navbar({
       window.removeEventListener('resize', onResize);
     };
   }, []);
+
+  function handleProfileSectionClick(section: DashboardSectionKey) {
+    setProfileMenuOpen(false);
+    setMobileMenuOpen(false);
+    onOpenDashboardSection(section);
+  }
 
   function handleNavClick(
     e: React.MouseEvent<HTMLAnchorElement>,
@@ -581,26 +617,20 @@ export function Navbar({
                     </div>
 
                     <div className="nav-bottom-right">
-                      <a
-                        href={user ? '/dashboard' : '/login'}
-                        aria-current={
-                          currentRoute === '/dashboard' ||
-                          currentRoute === '/login'
-                            ? 'page'
-                            : undefined
-                        }
-                        className={`single-nav style-02${
-                          currentRoute === '/dashboard' ||
-                          currentRoute === '/login'
-                            ? ' w--current'
-                            : ''
-                        }`}
-                        onClick={(e) =>
-                          handleRouteClick(e, user ? '/dashboard' : '/login')
-                        }
-                      >
-                        {user ? 'Client Portal' : 'Sign in'}
-                      </a>
+                      {!user && (
+                        <a
+                          href="/login"
+                          aria-current={
+                            currentRoute === '/login' ? 'page' : undefined
+                          }
+                          className={`single-nav style-02${
+                            currentRoute === '/login' ? ' w--current' : ''
+                          }`}
+                          onClick={(e) => handleRouteClick(e, '/login')}
+                        >
+                          Sign in
+                        </a>
+                      )}
                       <a href="tel:+1(084)123-4590" className="text-link">
                         +1(084) 123 - 4590
                       </a>
@@ -616,28 +646,165 @@ export function Navbar({
               </nav>
             </div>
 
-            <div
-              className={`nav-trigger w-nav-button${
-                mobileMenuOpen ? ' w--open' : ''
-              }`}
-              aria-label="menu"
-              role="button"
-              tabIndex={0}
-              aria-expanded={mobileMenuOpen}
-              onClick={() => setMobileMenuOpen((prev) => !prev)}
-              onKeyDown={(e) => {
-                if (e.key === 'Enter' || e.key === ' ') {
-                  e.preventDefault();
-                  setMobileMenuOpen((prev) => !prev);
-                }
-              }}
-            >
-              <img
-                src={VELORAS_ICONS.menuTrigger}
-                loading="lazy"
-                alt=""
-                className="menu-icon"
-              />
+            <div className="veloras-nav-right-controls">
+              {user && (
+                <div ref={profileMenuRef} className="veloras-profile-anchor">
+                  <button
+                    type="button"
+                    className="veloras-avatar-trigger"
+                    aria-label="Account menu"
+                    aria-haspopup="menu"
+                    aria-expanded={profileMenuOpen}
+                    onClick={() => setProfileMenuOpen((prev) => !prev)}
+                  >
+                    {initials}
+                  </button>
+
+                  {profileMenuOpen && (
+                    <div
+                      className="veloras-profile-dropdown"
+                      role="menu"
+                      aria-label="Account menu"
+                    >
+                      <div className="veloras-profile-group">
+                        <button
+                          type="button"
+                          role="menuitem"
+                          className="veloras-profile-item"
+                          onClick={() => handleProfileSectionClick('your-home')}
+                        >
+                          Your home
+                        </button>
+                        <button
+                          type="button"
+                          role="menuitem"
+                          className="veloras-profile-item"
+                          onClick={() => handleProfileSectionClick('your-team')}
+                        >
+                          Your team
+                        </button>
+                      </div>
+
+                      <div className="veloras-profile-divider" />
+
+                      <div className="veloras-profile-group">
+                        <button
+                          type="button"
+                          role="menuitem"
+                          className="veloras-profile-item"
+                          onClick={() =>
+                            handleProfileSectionClick('recently-viewed')
+                          }
+                        >
+                          Recently viewed
+                        </button>
+                        <button
+                          type="button"
+                          role="menuitem"
+                          className="veloras-profile-item"
+                          onClick={() => handleProfileSectionClick('tours')}
+                        >
+                          Tours
+                        </button>
+                      </div>
+
+                      <div className="veloras-profile-divider" />
+
+                      <div className="veloras-profile-group">
+                        <button
+                          type="button"
+                          role="menuitem"
+                          className="veloras-profile-item"
+                          onClick={() =>
+                            handleProfileSectionClick('account-settings')
+                          }
+                        >
+                          Renter profile
+                        </button>
+                        <button
+                          type="button"
+                          role="menuitem"
+                          className="veloras-profile-item"
+                          onClick={() => handleProfileSectionClick('favorites')}
+                        >
+                          Saved homes
+                        </button>
+                        <button
+                          type="button"
+                          role="menuitem"
+                          className="veloras-profile-item"
+                          onClick={() => handleProfileSectionClick('updates')}
+                        >
+                          Off-market &amp; Updates
+                        </button>
+                        {isAdmin && (
+                          <button
+                            type="button"
+                            role="menuitem"
+                            className="veloras-profile-item is-accent"
+                            onClick={() => {
+                              setProfileMenuOpen(false);
+                              onNavigateRoute('/admin');
+                            }}
+                          >
+                            Admin Listing Studio
+                          </button>
+                        )}
+                      </div>
+
+                      <div className="veloras-profile-divider" />
+
+                      <div className="veloras-profile-group">
+                        <button
+                          type="button"
+                          role="menuitem"
+                          className="veloras-profile-item"
+                          onClick={() =>
+                            handleProfileSectionClick('account-settings')
+                          }
+                        >
+                          Account settings
+                        </button>
+                        <button
+                          type="button"
+                          role="menuitem"
+                          className="veloras-profile-item"
+                          onClick={() => {
+                            setProfileMenuOpen(false);
+                            void signOut();
+                          }}
+                        >
+                          Sign out
+                        </button>
+                      </div>
+                    </div>
+                  )}
+                </div>
+              )}
+
+              <div
+                className={`nav-trigger w-nav-button${
+                  mobileMenuOpen ? ' w--open' : ''
+                }`}
+                aria-label="menu"
+                role="button"
+                tabIndex={0}
+                aria-expanded={mobileMenuOpen}
+                onClick={() => setMobileMenuOpen((prev) => !prev)}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter' || e.key === ' ') {
+                    e.preventDefault();
+                    setMobileMenuOpen((prev) => !prev);
+                  }
+                }}
+              >
+                <img
+                  src={VELORAS_ICONS.menuTrigger}
+                  loading="lazy"
+                  alt=""
+                  className="menu-icon"
+                />
+              </div>
             </div>
           </div>
 

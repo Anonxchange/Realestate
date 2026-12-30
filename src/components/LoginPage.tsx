@@ -5,8 +5,9 @@ import { VELORAS_ICONS } from '../data/velorasData';
 
 interface LoginPageProps {
   mode?: 'client' | 'admin';
+  initialView?: 'signin' | 'signup';
   onBackHome: () => void;
-  onSwitchMode?: (nextMode: 'client' | 'admin') => void;
+  onOpenTerms?: () => void;
 }
 
 function GoogleMark() {
@@ -40,24 +41,34 @@ function GoogleMark() {
 
 export function LoginPage({
   mode = 'client',
+  initialView = 'signin',
   onBackHome,
-  onSwitchMode,
+  onOpenTerms,
 }: LoginPageProps) {
   const { signIn } = useFirebase();
+  const isAdminMode = mode === 'admin';
+  const [view, setView] = useState<'signin' | 'signup'>(
+    isAdminMode ? 'signin' : initialView
+  );
   const [email, setEmail] = useState('');
+  const [isProfessional, setIsProfessional] = useState(false);
   const [emailError, setEmailError] = useState('');
   const [authError, setAuthError] = useState('');
   const [submitting, setSubmitting] = useState(false);
 
-  const isAdminMode = mode === 'admin';
-  const heroImage = isAdminMode
-    ? '/assets/veloras/images/img-016-237d8be391.webp'
-    : '/assets/veloras/images/img-014-6493545349.webp';
+  // Admin portal is strictly sign-in only (no account creation toggle)
+  const isSignUp = !isAdminMode && view === 'signup';
+  const hasEmail = email.trim().length > 0;
 
   async function triggerGoogleSignIn(hint?: string) {
     setAuthError('');
     setSubmitting(true);
     try {
+      if (!isAdminMode && isProfessional) {
+        window.sessionStorage.setItem('veloras_professional_signup', '1');
+      } else {
+        window.sessionStorage.removeItem('veloras_professional_signup');
+      }
       await signIn(hint);
     } catch {
       setAuthError(
@@ -68,7 +79,7 @@ export function LoginPage({
     }
   }
 
-  async function handleEmailSubmit(e: React.FormEvent<HTMLFormElement>) {
+  async function handleSubmit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
     const cleaned = email.trim();
     if (!cleaned) {
@@ -84,12 +95,12 @@ export function LoginPage({
   }
 
   return (
-    <main className="veloras-zlogin-shell">
-      <div className="veloras-zlogin-left">
-        <div className="veloras-zlogin-topbar">
+    <main className="veloras-zauth-page">
+      <div className="veloras-zauth-container">
+        <div className="veloras-zauth-header">
           <a
             href="/"
-            className="veloras-zlogin-logo-link"
+            className="veloras-zauth-logo-link"
             aria-label="Velora's Homepage"
             onClick={(e) => {
               e.preventDefault();
@@ -99,165 +110,156 @@ export function LoginPage({
             <img
               src={VELORAS_ICONS.siteLogo}
               alt="Veloras"
-              className="veloras-zlogin-logo"
+              className="veloras-zauth-logo"
             />
           </a>
 
           <button
             type="button"
-            className="veloras-zlogin-back-btn"
+            className="veloras-zauth-back"
             onClick={onBackHome}
+            aria-label="Back to Velora's"
           >
-            <ArrowLeft size={16} aria-hidden="true" />
-            <span>Back</span>
+            <ArrowLeft size={18} aria-hidden="true" />
           </button>
         </div>
 
-        <div className="veloras-zlogin-body">
-          <div className="veloras-zlogin-form-wrap">
-            <h1 className="veloras-zlogin-heading">
-              {isAdminMode ? 'Brokerage Sign in' : 'Sign in'}
-            </h1>
-            <p className="veloras-zlogin-subtitle">
-              {isAdminMode
-                ? 'Sign in with your authorized Velora’s advisor account to publish residences and manage client tours.'
-                : 'Sign in or create your Velora’s account to save luxury homes, view off-market estates, and track private tours.'}
-            </p>
+        <h1 className="veloras-zauth-title">
+          {isAdminMode
+            ? 'Admin sign in'
+            : isSignUp
+              ? 'Create account'
+              : 'Sign in'}
+        </h1>
 
-            <form
-              className="veloras-zlogin-form"
-              onSubmit={handleEmailSubmit}
-              noValidate
-            >
-              <div className="veloras-zlogin-field">
-                <label htmlFor="zlogin-email" className="veloras-zlogin-label">
-                  Email Address <span className="veloras-zlogin-req">*</span>
-                </label>
-                <input
-                  id="zlogin-email"
-                  name="email"
-                  type="email"
-                  autoComplete="email"
-                  placeholder="Enter email"
-                  className={`veloras-zlogin-input${
-                    emailError ? ' has-error' : ''
-                  }`}
-                  value={email}
-                  onChange={(e) => {
-                    setEmail(e.target.value);
-                    if (emailError) setEmailError('');
-                  }}
-                />
-                {emailError && (
-                  <p className="veloras-zlogin-field-error" role="alert">
-                    {emailError}
-                  </p>
-                )}
-              </div>
+        {isAdminMode && (
+          <p className="veloras-zauth-admin-note">
+            Sign in with your authorized Velora&apos;s administrator account.
+            New accounts cannot be registered here.
+          </p>
+        )}
 
-              <button
-                type="submit"
-                className="veloras-zlogin-primary-btn"
-                disabled={submitting}
-              >
-                {submitting ? 'Continuing...' : 'Continue'}
-              </button>
-            </form>
-
-            <div className="veloras-zlogin-divider" role="separator">
-              <span>or</span>
-            </div>
-
-            {authError && (
-              <p className="veloras-zlogin-auth-error" role="alert">
-                {authError}
+        <form className="veloras-zauth-form" onSubmit={handleSubmit} noValidate>
+          <div className="veloras-zauth-field">
+            <label htmlFor="veloras-auth-email" className="veloras-zauth-label">
+              Email Address <span className="veloras-zauth-req">*</span>
+            </label>
+            <input
+              id="veloras-auth-email"
+              name="email"
+              type="email"
+              autoComplete="email"
+              className={`veloras-zauth-input${emailError ? ' has-error' : ''}`}
+              value={email}
+              onChange={(e) => {
+                setEmail(e.target.value);
+                if (emailError) setEmailError('');
+              }}
+            />
+            {emailError && (
+              <p className="veloras-zauth-field-error" role="alert">
+                {emailError}
               </p>
             )}
-
-            <button
-              type="button"
-              className="veloras-zlogin-social-btn"
-              disabled={submitting}
-              onClick={() => void triggerGoogleSignIn()}
-            >
-              <GoogleMark />
-              <span>Continue with Google</span>
-            </button>
-
-            {onSwitchMode && (
-              <div className="veloras-zlogin-switch-row">
-                {isAdminMode ? (
-                  <button
-                    type="button"
-                    className="veloras-zlogin-text-link"
-                    onClick={() => onSwitchMode('client')}
-                  >
-                    Private Client? Sign in to your Client Portal
-                  </button>
-                ) : (
-                  <button
-                    type="button"
-                    className="veloras-zlogin-text-link"
-                    onClick={() => onSwitchMode('admin')}
-                  >
-                    Velora&apos;s Advisor? Sign in to Admin Listing Studio
-                  </button>
-                )}
-              </div>
-            )}
-
-            <p className="veloras-zlogin-legal">
-              By signing in, you agree to Velora&apos;s{' '}
-              <a
-                href="/license"
-                onClick={(e) => {
-                  e.preventDefault();
-                  onBackHome();
-                }}
-              >
-                Terms of Use
-              </a>{' '}
-              and{' '}
-              <a
-                href="/license"
-                onClick={(e) => {
-                  e.preventDefault();
-                  onBackHome();
-                }}
-              >
-                Privacy Policy
-              </a>
-              .
-            </p>
           </div>
-        </div>
-      </div>
 
-      <aside className="veloras-zlogin-right" aria-label="Featured residence">
-        <img
-          src={heroImage}
-          alt={
-            isAdminMode
-              ? 'Manhattan architectural penthouse overlooking the skyline'
-              : 'Sunset Boulevard oceanfront luxury estate in Malibu'
-          }
-          referrerPolicy="no-referrer"
-          className="veloras-zlogin-hero-img"
-        />
-        <div className="veloras-zlogin-scrim" />
-        <div className="veloras-zlogin-caption">
-          <p className="veloras-zlogin-caption-title">
-            {isAdminMode
-              ? 'Velora’s Listing Studio'
-              : 'Sunset Blvd Oceanfront Estate'}
+          {isSignUp && (
+            <label className="veloras-zauth-checkbox">
+              <input
+                type="checkbox"
+                checked={isProfessional}
+                onChange={(e) => setIsProfessional(e.target.checked)}
+              />
+              <span>I am a professional</span>
+            </label>
+          )}
+
+          <button
+            type="submit"
+            className={`veloras-zauth-continue-btn${
+              hasEmail ? ' is-ready' : ''
+            }`}
+            disabled={submitting}
+          >
+            {submitting ? 'Continuing...' : 'Continue'}
+          </button>
+        </form>
+
+        {!isAdminMode && (
+          <p className="veloras-zauth-switch">
+            {isSignUp ? (
+              <>
+                Have a Velora&apos;s account?{' '}
+                <button
+                  type="button"
+                  className="veloras-zauth-switch-btn"
+                  onClick={() => {
+                    setView('signin');
+                    setEmailError('');
+                    setAuthError('');
+                  }}
+                >
+                  Sign in
+                </button>
+              </>
+            ) : (
+              <>
+                New to Velora&apos;s?{' '}
+                <button
+                  type="button"
+                  className="veloras-zauth-switch-btn"
+                  onClick={() => {
+                    setView('signup');
+                    setEmailError('');
+                    setAuthError('');
+                  }}
+                >
+                  Create account
+                </button>
+              </>
+            )}
           </p>
-          <p className="veloras-zlogin-caption-meta">
-            {isAdminMode
-              ? 'Curated Inventory · Off-Market Access · Private Advisory'
-              : 'Malibu, California · Private Client Collection'}
-          </p>
+        )}
+
+        <div className="veloras-zauth-divider" role="separator">
+          <span>OR</span>
         </div>
-      </aside>
+
+        {authError && (
+          <p className="veloras-zauth-error" role="alert">
+            {authError}
+          </p>
+        )}
+
+        <div className="veloras-zauth-providers">
+          <button
+            type="button"
+            className="veloras-zauth-provider-btn"
+            disabled={submitting}
+            onClick={() => void triggerGoogleSignIn()}
+          >
+            <GoogleMark />
+            <span>Continue with Google</span>
+          </button>
+        </div>
+
+        <p className="veloras-zauth-legal">
+          By submitting, I accept Velora&apos;s{' '}
+          <a
+            href="/license"
+            onClick={(e) => {
+              e.preventDefault();
+              if (onOpenTerms) {
+                onOpenTerms();
+              } else {
+                onBackHome();
+              }
+            }}
+          >
+            terms of use
+          </a>
+        </p>
+      </div>
     </main>
   );
 }

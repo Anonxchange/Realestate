@@ -4,6 +4,7 @@ import fs from 'fs';
 import path from 'path';
 import { fileURLToPath } from 'url';
 import { createServer as createViteServer } from 'vite';
+import { handleAdminSendEmail } from './api/lib/adminEmail.js';
 import {
   cleanString,
   getAggregatedLuxuryListings,
@@ -49,6 +50,15 @@ async function startServer() {
       typeof req.query.address === 'string' ? req.query.address : '';
     const result = await getRentCastValuation(address);
     return res.json(result);
+  });
+
+  app.post('/api/admin/send-email', async (req, res) => {
+    const body = (req.body || {}) as Record<string, unknown>;
+    const result = await handleAdminSendEmail(
+      req.headers.authorization,
+      body
+    );
+    return res.status(result.status).json(result.body);
   });
 
   app.post('/api/inquiries', (req, res) => {
