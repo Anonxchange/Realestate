@@ -1,0 +1,57 @@
+/* Self-hosted Webflow fonts (Mona Sans & Montserrat full variable families + extracted TTF fallbacks) */
+@font-face {
+  font-family: 'Mona Sans';
+  font-style: normal;
+  font-weight: 200 900;
+  font-stretch: 75% 125%;
+  font-display: swap;
+  src:
+    url("/assets/veloras/fonts/mona-sans-latin-normal-2.woff2") format("woff2"),
+    url("/assets/veloras/fonts/font-003-b696dc0b88.ttf") format("truetype");
+}
+
+@font-face {
+  font-family: 'Mona Sans';
+  font-style: italic;
+  font-weight: 200 900;
+  font-stretch: 75% 125%;
+  font-display: swap;
+  src: url("/assets/veloras/fonts/mona-sans-latin-italic-1.woff2") format("woff2");
+}
+
+@font-face {
+  font-family: 'Montserrat';
+  font-style: normal;
+  font-weight: 100 900;
+  font-display: swap;
+  src:
+    url("/assets/veloras/fonts/montserrat-latin-normal-2.woff2") format("woff2"),
+    url("/assets/veloras/fonts/font-005-2f0fc3306f.ttf") format("truetype");
+}
+
+@font-face {
+  font-family: 'Montserrat';
+  font-style: italic;
+  font-weight: 100 900;
+  font-display: swap;
+  src: url("/assets/veloras/fonts/montserrat-latin-italic-1.woff2") format("woff2");
+}
+
+/* Make the downloaded Webflow fonts the global system fonts across the entire app */
+html,
+body,
+button,
+input,
+select,
+textarea {
+  font-family: 'Montserrat', sans-serif;
+}
+
+h1,
+h2,
+h3,
+h4,
+h5,
+h6 {
+  font-family: 'Mona Sans', sans-serif;
+}

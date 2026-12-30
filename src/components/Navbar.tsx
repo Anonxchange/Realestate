@@ -1,0 +1,812 @@
+import React, { useEffect, useRef, useState } from 'react';
+import {
+  VELORAS_ICONS,
+  VELORAS_IMAGES,
+  type VelorasProperty,
+} from '../data/velorasData';
+import { VelorasButton } from './VelorasButton';
+
+export interface CartItem {
+  property: VelorasProperty;
+  quantity: number;
+}
+
+export type VelorasRoute =
+  | '/'
+  | '/buy'
+  | '/sell'
+  | '/rent'
+  | '/new-development';
+
+interface NavbarProps {
+  currentRoute: VelorasRoute;
+  cartItems: CartItem[];
+  onRemoveCartItem: (propertyId: string) => void;
+  onClearCart: () => void;
+  onNavigateRoute: (route: VelorasRoute) => void;
+  onNavigateSection: (sectionId: string, categoryFilter?: string | null) => void;
+  onOpenProperty: (property: VelorasProperty) => void;
+  firstProperty: VelorasProperty;
+}
+
+export function Navbar({
+  currentRoute,
+  cartItems,
+  onRemoveCartItem,
+  onClearCart,
+  onNavigateRoute,
+  onNavigateSection,
+  onOpenProperty,
+  firstProperty,
+}: NavbarProps) {
+  const [dropdownOpen, setDropdownOpen] = useState(false);
+  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const [cartOpen, setCartOpen] = useState(false);
+  const [checkoutNotice, setCheckoutNotice] = useState(false);
+  const dropdownRef = useRef<HTMLDivElement | null>(null);
+
+  const totalCount = cartItems.reduce((sum, item) => sum + item.quantity, 0);
+  const subtotal = cartItems.reduce(
+    (sum, item) => sum + item.property.numericPrice * item.quantity,
+    0
+  );
+
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        setDropdownOpen(false);
+        setMobileMenuOpen(false);
+        setCartOpen(false);
+      }
+    };
+    const onPointerDown = (e: MouseEvent) => {
+      if (
+        dropdownRef.current &&
+        !dropdownRef.current.contains(e.target as Node)
+      ) {
+        setDropdownOpen(false);
+      }
+    };
+    const onResize = () => {
+      if (window.innerWidth > 1160) {
+        setMobileMenuOpen(false);
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    window.addEventListener('mousedown', onPointerDown);
+    window.addEventListener('resize', onResize);
+    return () => {
+      window.removeEventListener('keydown', onKeyDown);
+      window.removeEventListener('mousedown', onPointerDown);
+      window.removeEventListener('resize', onResize);
+    };
+  }, []);
+
+  function handleNavClick(
+    e: React.MouseEvent<HTMLAnchorElement>,
+    sectionId: string,
+    categoryFilter?: string | null
+  ) {
+    e.preventDefault();
+    setDropdownOpen(false);
+    setMobileMenuOpen(false);
+    onNavigateSection(sectionId, categoryFilter);
+  }
+
+  function handleRouteClick(
+    e: React.MouseEvent<HTMLAnchorElement>,
+    route: VelorasRoute
+  ) {
+    e.preventDefault();
+    setDropdownOpen(false);
+    setMobileMenuOpen(false);
+    onNavigateRoute(route);
+  }
+
+  return (
+    <div className="header">
+      <div
+        role="banner"
+        data-collapse="medium"
+        data-animation="default"
+        className="navbar-section w-nav"
+      >
+        <div className="nav-container w-container">
+          <div className="nav-wrapper">
+            <a
+              href="/"
+              aria-current={currentRoute === '/' ? 'page' : undefined}
+              className={`nav-logo w-nav-brand${
+                currentRoute === '/' ? ' w--current' : ''
+              }`}
+              aria-label="home"
+              onClick={(e) => handleRouteClick(e, '/')}
+            >
+              <img
+                loading="lazy"
+                src={VELORAS_ICONS.siteLogo}
+                alt="Veloras Logo"
+                className="primary-site-logo"
+              />
+            </a>
+
+            <div className="nav-right">
+              <nav role="navigation" className="menu-wrapper w-nav-menu">
+                <div className="menu-content-wrapper">
+                  <div className="menu-item-wrapper">
+                    <div className="menu-items">
+                      <div
+                        ref={dropdownRef}
+                        className="all-pages w-dropdown"
+                        onMouseEnter={() => setDropdownOpen(true)}
+                        onMouseLeave={() => setDropdownOpen(false)}
+                      >
+                        <div
+                          className={`dropdown-toggle w-dropdown-toggle${
+                            dropdownOpen ? ' w--open' : ''
+                          }`}
+                          id="w-dropdown-toggle-0"
+                          aria-controls="w-dropdown-list-0"
+                          aria-haspopup="menu"
+                          aria-expanded={dropdownOpen}
+                          role="button"
+                          tabIndex={0}
+                          onClick={() => setDropdownOpen((prev) => !prev)}
+                          onKeyDown={(e) => {
+                            if (e.key === 'Enter' || e.key === ' ') {
+                              e.preventDefault();
+                              setDropdownOpen((prev) => !prev);
+                            }
+                          }}
+                        >
+                          <div className="nav-dropdown-text">All Pages</div>
+                          <div
+                            className="dropdown-icon w-icon-dropdown-toggle"
+                            aria-hidden="true"
+                          />
+                        </div>
+
+                        <nav
+                          className={`dropdown-list w-dropdown-list${
+                            dropdownOpen ? ' w--open' : ''
+                          }`}
+                          id="w-dropdown-list-0"
+                          aria-labelledby="w-dropdown-toggle-0"
+                        >
+                          <div className="menu-inner">
+                            <div className="nav-list-wrapper">
+                              <div className="menu-link-wrapper">
+                                <div className="menu-left">
+                                  <div className="nav-list">
+                                    <a
+                                      href="/"
+                                      aria-current={
+                                        currentRoute === '/'
+                                          ? 'page'
+                                          : undefined
+                                      }
+                                      className={`single-nav${
+                                        currentRoute === '/'
+                                          ? ' w--current'
+                                          : ''
+                                      }`}
+                                      onClick={(e) => handleRouteClick(e, '/')}
+                                    >
+                                      Homepage
+                                    </a>
+                                    <a
+                                      href="#about"
+                                      className="single-nav"
+                                      onClick={(e) => handleNavClick(e, 'about')}
+                                    >
+                                      About Us
+                                    </a>
+                                    <a
+                                      href="#results"
+                                      className="single-nav"
+                                      onClick={(e) =>
+                                        handleNavClick(e, 'results')
+                                      }
+                                    >
+                                      Agents
+                                    </a>
+                                    <a
+                                      href="#testimonials"
+                                      className="single-nav"
+                                      onClick={(e) =>
+                                        handleNavClick(e, 'testimonials')
+                                      }
+                                    >
+                                      Agent Details
+                                    </a>
+                                    <a
+                                      href="#developments"
+                                      className="single-nav"
+                                      onClick={(e) =>
+                                        handleNavClick(e, 'developments')
+                                      }
+                                    >
+                                      Blogs
+                                    </a>
+                                    <a
+                                      href="#virtual-tour"
+                                      className="single-nav"
+                                      onClick={(e) =>
+                                        handleNavClick(e, 'virtual-tour')
+                                      }
+                                    >
+                                      Virtual Tour
+                                    </a>
+                                    <a
+                                      href="#contact"
+                                      className="single-nav"
+                                      onClick={(e) =>
+                                        handleNavClick(e, 'contact')
+                                      }
+                                    >
+                                      Careers
+                                    </a>
+                                    <a
+                                      href="#contact"
+                                      className="single-nav"
+                                      onClick={(e) =>
+                                        handleNavClick(e, 'contact')
+                                      }
+                                    >
+                                      Career Details
+                                    </a>
+                                  </div>
+
+                                  <div className="nav-list">
+                                    <a
+                                      href="/buy"
+                                      aria-current={
+                                        currentRoute === '/buy'
+                                          ? 'page'
+                                          : undefined
+                                      }
+                                      className={`single-nav${
+                                        currentRoute === '/buy'
+                                          ? ' w--current'
+                                          : ''
+                                      }`}
+                                      onClick={(e) =>
+                                        handleRouteClick(e, '/buy')
+                                      }
+                                    >
+                                      Buy Properties
+                                    </a>
+                                    <a
+                                      href="/rent"
+                                      aria-current={
+                                        currentRoute === '/rent'
+                                          ? 'page'
+                                          : undefined
+                                      }
+                                      className={`single-nav${
+                                        currentRoute === '/rent'
+                                          ? ' w--current'
+                                          : ''
+                                      }`}
+                                      onClick={(e) =>
+                                        handleRouteClick(e, '/rent')
+                                      }
+                                    >
+                                      Rent Properties
+                                    </a>
+                                    <a
+                                      href="/sell"
+                                      aria-current={
+                                        currentRoute === '/sell'
+                                          ? 'page'
+                                          : undefined
+                                      }
+                                      className={`single-nav${
+                                        currentRoute === '/sell'
+                                          ? ' w--current'
+                                          : ''
+                                      }`}
+                                      onClick={(e) =>
+                                        handleRouteClick(e, '/sell')
+                                      }
+                                    >
+                                      Sell Properties
+                                    </a>
+                                    <a
+                                      href="#premium-properties"
+                                      className="single-nav"
+                                      onClick={(e) =>
+                                        handleNavClick(e, 'premium-properties')
+                                      }
+                                    >
+                                      Coming Soon
+                                    </a>
+                                    <a
+                                      href="#properties"
+                                      className="single-nav"
+                                      onClick={(e) => {
+                                        e.preventDefault();
+                                        setDropdownOpen(false);
+                                        onOpenProperty(firstProperty);
+                                      }}
+                                    >
+                                      Property Details
+                                    </a>
+                                    <a
+                                      href="/new-development"
+                                      aria-current={
+                                        currentRoute === '/new-development'
+                                          ? 'page'
+                                          : undefined
+                                      }
+                                      className={`single-nav${
+                                        currentRoute === '/new-development'
+                                          ? ' w--current'
+                                          : ''
+                                      }`}
+                                      onClick={(e) =>
+                                        handleRouteClick(e, '/new-development')
+                                      }
+                                    >
+                                      New Development
+                                    </a>
+                                    <a
+                                      href="#locations"
+                                      className="single-nav"
+                                      onClick={(e) =>
+                                        handleNavClick(e, 'locations')
+                                      }
+                                    >
+                                      Our Regions
+                                    </a>
+                                    <a
+                                      href="#contact"
+                                      className="single-nav"
+                                      onClick={(e) =>
+                                        handleNavClick(e, 'contact')
+                                      }
+                                    >
+                                      Contact Us
+                                    </a>
+                                  </div>
+
+                                  <div className="nav-list">
+                                    <a
+                                      href="#properties"
+                                      className="single-nav"
+                                      onClick={(e) => {
+                                        e.preventDefault();
+                                        setDropdownOpen(false);
+                                        setCartOpen(true);
+                                      }}
+                                    >
+                                      Saved Inquiries
+                                    </a>
+                                    <a
+                                      href="#results"
+                                      className="single-nav"
+                                      onClick={(e) =>
+                                        handleNavClick(e, 'results')
+                                      }
+                                    >
+                                      Our Results
+                                    </a>
+                                    <a
+                                      href="#footer"
+                                      className="single-nav"
+                                      onClick={(e) =>
+                                        handleNavClick(e, 'footer')
+                                      }
+                                    >
+                                      Privacy Policy
+                                    </a>
+                                    <a
+                                      href="#footer"
+                                      className="single-nav"
+                                      onClick={(e) =>
+                                        handleNavClick(e, 'footer')
+                                      }
+                                    >
+                                      Terms &amp; Conditions
+                                    </a>
+                                    <a
+                                      href="#footer"
+                                      className="single-nav"
+                                      onClick={(e) =>
+                                        handleNavClick(e, 'footer')
+                                      }
+                                    >
+                                      License
+                                    </a>
+                                  </div>
+                                </div>
+                                <img
+                                  src={VELORAS_IMAGES.dropdownPreview}
+                                  loading="lazy"
+                                  alt="Luxury residence preview"
+                                  className="menu-image"
+                                />
+                              </div>
+                            </div>
+                          </div>
+                        </nav>
+                      </div>
+
+                      <a
+                        href="/buy"
+                        aria-current={
+                          currentRoute === '/buy' ? 'page' : undefined
+                        }
+                        className={`single-nav style-02${
+                          currentRoute === '/buy' ? ' w--current' : ''
+                        }`}
+                        onClick={(e) => handleRouteClick(e, '/buy')}
+                      >
+                        Buy
+                      </a>
+                      <a
+                        href="/rent"
+                        aria-current={
+                          currentRoute === '/rent' ? 'page' : undefined
+                        }
+                        className={`single-nav style-02${
+                          currentRoute === '/rent' ? ' w--current' : ''
+                        }`}
+                        onClick={(e) => handleRouteClick(e, '/rent')}
+                      >
+                        Rent
+                      </a>
+                      <a
+                        href="/sell"
+                        aria-current={
+                          currentRoute === '/sell' ? 'page' : undefined
+                        }
+                        className={`single-nav style-02${
+                          currentRoute === '/sell' ? ' w--current' : ''
+                        }`}
+                        onClick={(e) => handleRouteClick(e, '/sell')}
+                      >
+                        Sell
+                      </a>
+                      <a
+                        href="/new-development"
+                        aria-current={
+                          currentRoute === '/new-development'
+                            ? 'page'
+                            : undefined
+                        }
+                        className={`single-nav style-02${
+                          currentRoute === '/new-development'
+                            ? ' w--current'
+                            : ''
+                        }`}
+                        onClick={(e) =>
+                          handleRouteClick(e, '/new-development')
+                        }
+                      >
+                        New Development
+                      </a>
+                    </div>
+
+                    <div className="nav-bottom-right">
+                      <a href="tel:+1(084)123-4590" className="text-link">
+                        +1(084) 123 - 4590
+                      </a>
+                      <VelorasButton
+                        label="Book a Private Inquiry"
+                        variant="nav-button"
+                        href="#contact"
+                        onClick={(e) => handleNavClick(e, 'contact')}
+                      />
+                    </div>
+                  </div>
+                </div>
+              </nav>
+            </div>
+
+            <div
+              className={`nav-trigger w-nav-button${
+                mobileMenuOpen ? ' w--open' : ''
+              }`}
+              aria-label="menu"
+              role="button"
+              tabIndex={0}
+              aria-expanded={mobileMenuOpen}
+              onClick={() => setMobileMenuOpen((prev) => !prev)}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter' || e.key === ' ') {
+                  e.preventDefault();
+                  setMobileMenuOpen((prev) => !prev);
+                }
+              }}
+            >
+              <img
+                src={VELORAS_ICONS.menuTrigger}
+                loading="lazy"
+                alt=""
+                className="menu-icon"
+              />
+            </div>
+          </div>
+
+          <div className="nav-cart">
+            <div className="w-commerce-commercecartwrapper cart">
+              <a
+                className="w-commerce-commercecartopenlink cart-button w-inline-block"
+                role="button"
+                aria-haspopup="dialog"
+                aria-label="Open cart"
+                href="#cart"
+                onClick={(e) => {
+                  e.preventDefault();
+                  setCheckoutNotice(false);
+                  setCartOpen(true);
+                }}
+              >
+                <div className="w-commerce-commercecartopenlinkcount cart-quantity">
+                  {totalCount}
+                </div>
+                <img
+                  src={VELORAS_ICONS.cart}
+                  loading="lazy"
+                  alt=""
+                  className="cart-icon"
+                />
+              </a>
+
+              {cartOpen && (
+                <div
+                  className="w-commerce-commercecartcontainerwrapper w-commerce-commercecartcontainerwrapper--cartType-rightSidebar"
+                  onClick={() => setCartOpen(false)}
+                >
+                  <div
+                    role="dialog"
+                    aria-label="Your Cart"
+                    className="w-commerce-commercecartcontainer"
+                    onClick={(e) => e.stopPropagation()}
+                  >
+                    <div className="w-commerce-commercecartheader">
+                      <h4 className="w-commerce-commercecartheading cart-heading">
+                        Your Cart
+                      </h4>
+                      <a
+                        className="w-commerce-commercecartcloselink w-inline-block"
+                        role="button"
+                        aria-label="Close cart"
+                        href="#close-cart"
+                        onClick={(e) => {
+                          e.preventDefault();
+                          setCartOpen(false);
+                        }}
+                      >
+                        <svg
+                          className="cart-close-icon"
+                          width="16px"
+                          height="16px"
+                          viewBox="0 0 16 16"
+                        >
+                          <g
+                            stroke="none"
+                            strokeWidth="1"
+                            fill="none"
+                            fillRule="evenodd"
+                          >
+                            <g fillRule="nonzero" fill="#333333">
+                              <polygon points="6.23223305 8 0.616116524 13.6161165 2.38388348 15.3838835 8 9.76776695 13.6161165 15.3838835 15.3838835 13.6161165 9.76776695 8 15.3838835 2.38388348 13.6161165 0.616116524 8 6.23223305 2.38388348 0.616116524 0.616116524 2.38388348 6.23223305 8" />
+                            </g>
+                          </g>
+                        </svg>
+                      </a>
+                    </div>
+
+                    <div className="w-commerce-commercecartformwrapper">
+                      {cartItems.length > 0 ? (
+                        <div className="w-commerce-commercecartform">
+                          <div className="w-commerce-commercecartlist">
+                            {cartItems.map(({ property }) => (
+                              <div
+                                key={property.id}
+                                className="w-commerce-commercecartitem"
+                              >
+                                <img
+                                  src={property.image}
+                                  alt={property.title}
+                                  style={{
+                                    width: '68px',
+                                    height: '56px',
+                                    objectFit: 'cover',
+                                    borderRadius: '8px',
+                                  }}
+                                />
+                                <div className="w-commerce-commercecartiteminfo">
+                                  <div className="w-commerce-commercecartproductname">
+                                    {property.title}
+                                  </div>
+                                  <div
+                                    style={{
+                                      fontSize: '13px',
+                                      color: '#626a6e',
+                                      marginTop: '4px',
+                                    }}
+                                  >
+                                    {property.price} · {property.category}
+                                  </div>
+                                  <button
+                                    type="button"
+                                    onClick={() => onRemoveCartItem(property.id)}
+                                    style={{
+                                      marginTop: '6px',
+                                      background: 'none',
+                                      border: 'none',
+                                      padding: 0,
+                                      textAlign: 'left',
+                                      color: '#111eb2',
+                                      fontSize: '12px',
+                                      cursor: 'pointer',
+                                      textDecoration: 'underline',
+                                    }}
+                                  >
+                                    Remove
+                                  </button>
+                                </div>
+                              </div>
+                            ))}
+                          </div>
+
+                          <div className="w-commerce-commercecartfooter">
+                            <div className="w-commerce-commercecartlineitem">
+                              <div className="subtotal-title">Portfolio Total</div>
+                              <div className="w-commerce-commercecartordervalue subtotal">
+                                ${subtotal.toLocaleString()}
+                              </div>
+                            </div>
+
+                            {checkoutNotice && (
+                              <div
+                                style={{
+                                  marginBottom: '12px',
+                                  padding: '10px 12px',
+                                  borderRadius: '8px',
+                                  backgroundColor: '#f6f6f0',
+                                  color: '#161b4c',
+                                  fontSize: '13px',
+                                }}
+                              >
+                                Saved properties attached. Complete the inquiry
+                                form below to schedule a private viewing.
+                              </div>
+                            )}
+
+                            <a
+                              href="#contact"
+                              className="w-commerce-commercecartcheckoutbutton checkout-button"
+                              onClick={(e) => {
+                                e.preventDefault();
+                                setCheckoutNotice(true);
+                                setCartOpen(false);
+                                onNavigateSection('contact');
+                              }}
+                            >
+                              Request Private Dossier
+                            </a>
+
+                            <button
+                              type="button"
+                              onClick={onClearCart}
+                              style={{
+                                marginTop: '10px',
+                                background: 'transparent',
+                                color: '#626a6e',
+                                fontSize: '12px',
+                                cursor: 'pointer',
+                              }}
+                            >
+                              Clear Saved List
+                            </button>
+                          </div>
+                        </div>
+                      ) : (
+                        <div className="w-commerce-commercecartemptystate">
+                          <div aria-label="This cart is empty" aria-live="polite">
+                            No items found.
+                          </div>
+                        </div>
+                      )}
+                    </div>
+                  </div>
+                </div>
+              )}
+            </div>
+          </div>
+        </div>
+      </div>
+
+      {mobileMenuOpen && (
+        <div className="veloras-mobile-menu">
+          <div className="veloras-mobile-menu-card">
+            <div className="veloras-mobile-menu-list">
+              <a
+                href="/"
+                className={`single-nav${
+                  currentRoute === '/' ? ' w--current' : ''
+                }`}
+                onClick={(e) => handleRouteClick(e, '/')}
+              >
+                Homepage
+              </a>
+              <a
+                href="/buy"
+                className={`single-nav${
+                  currentRoute === '/buy' ? ' w--current' : ''
+                }`}
+                onClick={(e) => handleRouteClick(e, '/buy')}
+              >
+                Buy
+              </a>
+              <a
+                href="/rent"
+                className={`single-nav${
+                  currentRoute === '/rent' ? ' w--current' : ''
+                }`}
+                onClick={(e) => handleRouteClick(e, '/rent')}
+              >
+                Rent
+              </a>
+              <a
+                href="/sell"
+                className={`single-nav${
+                  currentRoute === '/sell' ? ' w--current' : ''
+                }`}
+                onClick={(e) => handleRouteClick(e, '/sell')}
+              >
+                Sell
+              </a>
+              <a
+                href="/new-development"
+                className={`single-nav${
+                  currentRoute === '/new-development' ? ' w--current' : ''
+                }`}
+                onClick={(e) => handleRouteClick(e, '/new-development')}
+              >
+                New Development
+              </a>
+              <a
+                href="#about"
+                className="single-nav"
+                onClick={(e) => handleNavClick(e, 'about')}
+              >
+                About Us
+              </a>
+              <a
+                href="#locations"
+                className="single-nav"
+                onClick={(e) => handleNavClick(e, 'locations')}
+              >
+                Our Regions
+              </a>
+              <a
+                href="#virtual-tour"
+                className="single-nav"
+                onClick={(e) => handleNavClick(e, 'virtual-tour')}
+              >
+                Virtual Tour
+              </a>
+              <div className="veloras-mobile-divider" />
+              <a href="tel:+1(084)123-4590" className="text-link">
+                +1(084) 123 - 4590
+              </a>
+              <div style={{ marginTop: '4px', display: 'flex' }}>
+                <VelorasButton
+                  label="Book a Private Inquiry"
+                  variant="nav-button"
+                  href="#contact"
+                  onClick={(e) => handleNavClick(e, 'contact')}
+                />
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}

@@ -1,0 +1,6 @@
+{
+  "name": "Meridian Realty",
+  "description": "Professional real estate platform for buying, renting, and selling properties with integrated Repliers MLS API search, market statistics, home valuation estimates, and live API testing.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

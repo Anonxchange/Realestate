@@ -1,0 +1,890 @@
+import React, { useEffect, useMemo, useRef, useState } from 'react';
+import {
+  Building2,
+  ChevronLeft,
+  ChevronRight,
+  Hammer,
+  Heart,
+  Info,
+  Maximize2,
+  Ruler,
+  Share2,
+  ShieldCheck,
+  TrendingUp,
+} from 'lucide-react';
+import {
+  FEATURED_PROPERTIES,
+  VELORAS_ICONS,
+  VELORAS_IMAGES,
+  type VelorasProperty,
+} from '../data/velorasData';
+import { PropertyMap } from './PropertyMap';
+import { VelorasButton } from './VelorasButton';
+
+interface PropertyDetailPageProps {
+  property: VelorasProperty;
+  relatedProperties: VelorasProperty[];
+  isSaved: boolean;
+  onBack: () => void;
+  onToggleSave: (property: VelorasProperty) => void;
+  onScheduleTour: (property: VelorasProperty) => void;
+  onFinancingInquiry: (property: VelorasProperty) => void;
+  onSelectProperty: (property: VelorasProperty) => void;
+  onViewMoreProperties: () => void;
+}
+
+function inferResidenceType(title: string): string {
+  const lower = title.toLowerCase();
+  if (lower.includes('penthouse')) return 'Luxury Penthouse';
+  if (lower.includes('villa')) return 'Architectural Villa';
+  if (lower.includes('loft')) return 'Designer Loft';
+  if (lower.includes('beach')) return 'Oceanfront Estate';
+  if (lower.includes('cabin') || lower.includes('lodge')) {
+    return 'Alpine Mountain Lodge';
+  }
+  if (lower.includes('cottage')) return 'Private Cottage Estate';
+  if (lower.includes('apartment') || lower.includes('condo')) {
+    return 'Luxury Sky Residence';
+  }
+  return 'Single Family Residence';
+}
+
+function inferSpecialTags(property: VelorasProperty): string[] {
+  const combined = `${property.title} ${property.description}`.toLowerCase();
+  const tags: string[] = [];
+  if (combined.includes('ocean') || combined.includes('beach') || combined.includes('waterfront')) {
+    tags.push('Waterfront & Ocean Views');
+  } else if (combined.includes('mountain') || combined.includes('aspen') || combined.includes('ridge')) {
+    tags.push('Panoramic Alpine Views');
+  } else {
+    tags.push('Panoramic City & Architectural Views');
+  }
+  if (combined.includes('pool')) tags.push('Resort Pool Pavilion');
+  if (combined.includes('terrace') || combined.includes('deck') || combined.includes('courtyard')) {
+    tags.push('Private Outdoor Setup');
+  } else {
+    tags.push('Landscaped Private Grounds');
+  }
+  tags.push('Gated Motor Court & Driveway');
+  tags.push('Floor-to-Ceiling Glass');
+  tags.push('Smart Home Integrated');
+  return tags.slice(0, 5);
+}
+
+function computeMonthlyEstimate(property: VelorasProperty): string {
+  if (property.category === 'For Rent' || property.price.includes('/mo')) {
+    return property.price.includes('/mo')
+      ? property.price
+      : `${property.price}/mo`;
+  }
+  // 20% down, 30-year fixed at 6.25% + ~1.1% annual property tax/insurance estimate
+  const principal = property.numericPrice * 0.8;
+  const r = 0.0625 / 12;
+  const n = 360;
+  const pi = (principal * (r * Math.pow(1 + r, n))) / (Math.pow(1 + r, n) - 1);
+  const taxIns = (property.numericPrice * 0.011) / 12;
+  const total = Math.round(pi + taxIns);
+  return `$${total.toLocaleString()}/mo`;
+}
+
+function computePricePerSqft(property: VelorasProperty): string {
+  if (property.category === 'For Rent' || property.price.includes('/mo')) {
+    return 'Private Lease';
+  }
+  const sqftNum = Number(property.sqft.replace(/[^0-9.]/g, ''));
+  if (!Number.isFinite(sqftNum) || sqftNum <= 0 || property.numericPrice <= 0) {
+    return 'Upon Request';
+  }
+  const ppsf = Math.round(property.numericPrice / sqftNum);
+  return `$${ppsf.toLocaleString()}/sqft`;
+}
+
+export function PropertyDetailPage({
+  property,
+  relatedProperties,
+  isSaved,
+  onBack,
+  onToggleSave,
+  onScheduleTour,
+  onFinancingInquiry,
+  onSelectProperty,
+  onViewMoreProperties,
+}: PropertyDetailPageProps) {
+  const [heroIndex, setHeroIndex] = useState(0);
+  const [lightboxIndex, setLightboxIndex] = useState<number | null>(null);
+  const [copiedLink, setCopiedLink] = useState(false);
+  const carouselRef = useRef<HTMLDivElement | null>(null);
+  const scrollRafRef = useRef<number | null>(null);
+
+  const allPhotos = useMemo(() => {
+    const raw =
+      property.gallery && property.gallery.length > 1
+        ? property.gallery
+        : [property.image, ...VELORAS_IMAGES.propertyGalleryDefaults];
+    const unique: string[] = [];
+    for (const src of raw) {
+      if (src && !unique.includes(src)) {
+        unique.push(src);
+      }
+    }
+    let fallbackIdx = 0;
+    while (
+      unique.length < 5 &&
+      fallbackIdx < VELORAS_IMAGES.propertyGalleryDefaults.length
+    ) {
+      const candidate = VELORAS_IMAGES.propertyGalleryDefaults[fallbackIdx++];
+      if (!unique.includes(candidate)) {
+        unique.push(candidate);
+      }
+    }
+    return unique;
+  }, [property.gallery, property.image]);
+
+  const sidePhotoIndices = useMemo(() => {
+    const indices: number[] = [];
+    for (let offset = 1; offset <= 4 && offset < allPhotos.length; offset++) {
+      indices.push((heroIndex + offset) % allPhotos.length);
+    }
+    return indices;
+  }, [allPhotos.length, heroIndex]);
+
+  function scrollToHeroSlide(nextIdx: number) {
+    if (allPhotos.length === 0) return;
+    const targetIdx =
+      ((nextIdx % allPhotos.length) + allPhotos.length) % allPhotos.length;
+    setHeroIndex(targetIdx);
+    const track = carouselRef.current;
+    if (track && track.clientWidth > 0) {
+      track.scrollTo({
+        left: targetIdx * track.clientWidth,
+        behavior: 'smooth',
+      });
+    }
+  }
+
+  function handleCarouselScroll() {
+    if (scrollRafRef.current !== null) return;
+    scrollRafRef.current = window.requestAnimationFrame(() => {
+      scrollRafRef.current = null;
+      const track = carouselRef.current;
+      if (!track || track.clientWidth === 0) return;
+      const rawIdx = Math.round(track.scrollLeft / track.clientWidth);
+      const clamped = Math.max(0, Math.min(allPhotos.length - 1, rawIdx));
+      setHeroIndex((prev) => (prev === clamped ? prev : clamped));
+    });
+  }
+
+  useEffect(() => {
+    setHeroIndex(0);
+    setLightboxIndex(null);
+    setCopiedLink(false);
+    if (carouselRef.current) {
+      carouselRef.current.scrollLeft = 0;
+    }
+    return () => {
+      if (scrollRafRef.current !== null) {
+        window.cancelAnimationFrame(scrollRafRef.current);
+        scrollRafRef.current = null;
+      }
+    };
+  }, [property.id]);
+
+  useEffect(() => {
+    if (lightboxIndex === null) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        setLightboxIndex(null);
+      } else if (e.key === 'ArrowRight') {
+        setLightboxIndex((prev) =>
+          prev === null ? null : (prev + 1) % allPhotos.length
+        );
+      } else if (e.key === 'ArrowLeft') {
+        setLightboxIndex((prev) =>
+          prev === null
+            ? null
+            : (prev - 1 + allPhotos.length) % allPhotos.length
+        );
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [lightboxIndex, allPhotos.length]);
+
+  async function handleShare() {
+    const shareUrl = window.location.href;
+    try {
+      if (navigator.clipboard?.writeText) {
+        await navigator.clipboard.writeText(shareUrl);
+      }
+      setCopiedLink(true);
+      window.setTimeout(() => setCopiedLink(false), 2400);
+    } catch {
+      setCopiedLink(true);
+      window.setTimeout(() => setCopiedLink(false), 2400);
+    }
+  }
+
+  const bedsCount = property.beds.replace(/[^0-9]/g, '') || '4';
+  const bathsCount = property.baths.replace(/[^0-9]/g, '') || '4';
+  const residenceType = inferResidenceType(property.title);
+  const specialTags = useMemo(() => inferSpecialTags(property), [property]);
+  const monthlyEstimate = computeMonthlyEstimate(property);
+  const pricePerSqft = computePricePerSqft(property);
+
+  const highlightTiles = [
+    {
+      icon: Building2,
+      label: residenceType,
+    },
+    {
+      icon: Hammer,
+      label: 'Architectural Luxury Build',
+    },
+    {
+      icon: Maximize2,
+      label: `${property.sqft} Living Area`,
+    },
+    {
+      icon: TrendingUp,
+      label: `${property.price} Veloras Est.`,
+    },
+    {
+      icon: Ruler,
+      label: pricePerSqft,
+    },
+    {
+      icon: ShieldCheck,
+      label: 'Private Concierge & Security',
+    },
+  ];
+
+  return (
+    <>
+      <section className="property-details-section section-padding">
+        <div className="w-layout-blockcontainer hero-container w-container">
+          <div className="property-details-content-wrapper">
+            <div className="property-top">
+              <div className="veloras-detail-topbar">
+                <button
+                  type="button"
+                  className="veloras-detail-back"
+                  onClick={onBack}
+                >
+                  <ChevronLeft size={18} />
+                  <span>Back to Listings</span>
+                </button>
+
+                <div className="veloras-detail-topbar-actions">
+                  <button
+                    type="button"
+                    className={`veloras-detail-action-btn${
+                      isSaved ? ' is-saved' : ''
+                    }`}
+                    onClick={() => onToggleSave(property)}
+                  >
+                    <Heart
+                      size={15}
+                      fill={isSaved ? 'currentColor' : 'none'}
+                    />
+                    <span>{isSaved ? 'Saved' : 'Save'}</span>
+                  </button>
+                  <button
+                    type="button"
+                    className="veloras-detail-action-btn"
+                    onClick={handleShare}
+                  >
+                    <Share2 size={15} />
+                    <span>{copiedLink ? 'Link Copied' : 'Share'}</span>
+                  </button>
+                </div>
+              </div>
+
+              <div className="single-property-thumbnail-wrapper veloras-zillow-mosaic">
+                <div className="veloras-hero-photo-slot">
+                  <div
+                    ref={carouselRef}
+                    className="veloras-hero-carousel-track"
+                    onScroll={handleCarouselScroll}
+                    aria-label={`Photos for ${property.title}`}
+                  >
+                    {allPhotos.map((photoSrc, idx) => (
+                      <div
+                        key={`${photoSrc}-hero-${idx}`}
+                        className="veloras-hero-slide"
+                      >
+                        <button
+                          type="button"
+                          className="veloras-hero-photo-trigger"
+                          aria-label={`View photo ${idx + 1} of ${allPhotos.length} for ${property.title}`}
+                          onClick={() => setLightboxIndex(idx)}
+                        >
+                          <img
+                            src={photoSrc}
+                            loading={idx === 0 ? 'eager' : 'lazy'}
+                            alt={`${property.title} photo ${idx + 1}`}
+                            className="single-property-thumbnail"
+                            onError={(e) => {
+                              e.currentTarget.src =
+                                FEATURED_PROPERTIES[0].image;
+                            }}
+                          />
+                        </button>
+                      </div>
+                    ))}
+                  </div>
+
+                  {/* Mobile Floating Controls matching Zillow luxury UX */}
+                  <div className="veloras-mobile-hero-overlay">
+                    <button
+                      type="button"
+                      className="veloras-hero-float-circle"
+                      aria-label="Back to listings"
+                      onClick={onBack}
+                    >
+                      <ChevronLeft size={20} />
+                    </button>
+                    <div className="veloras-hero-float-pill">
+                      <button
+                        type="button"
+                        className={`veloras-hero-float-icon${
+                          isSaved ? ' is-saved' : ''
+                        }`}
+                        aria-label={isSaved ? 'Remove from saved' : 'Save home'}
+                        onClick={() => onToggleSave(property)}
+                      >
+                        <Heart
+                          size={18}
+                          fill={isSaved ? 'currentColor' : 'none'}
+                        />
+                      </button>
+                      <button
+                        type="button"
+                        className="veloras-hero-float-icon"
+                        aria-label="Share residence"
+                        onClick={handleShare}
+                      >
+                        <Share2 size={18} />
+                      </button>
+                    </div>
+                  </div>
+
+                  {allPhotos.length > 1 && (
+                    <>
+                      <button
+                        type="button"
+                        className="veloras-hero-arrow prev"
+                        aria-label="Previous photo"
+                        onClick={() => scrollToHeroSlide(heroIndex - 1)}
+                      >
+                        <ChevronLeft size={20} />
+                      </button>
+                      <button
+                        type="button"
+                        className="veloras-hero-arrow next"
+                        aria-label="Next photo"
+                        onClick={() => scrollToHeroSlide(heroIndex + 1)}
+                      >
+                        <ChevronRight size={20} />
+                      </button>
+                    </>
+                  )}
+
+                  <button
+                    type="button"
+                    className="veloras-photo-counter-pill"
+                    onClick={() => setLightboxIndex(heroIndex)}
+                  >
+                    {heroIndex + 1} of {allPhotos.length}
+                  </button>
+                </div>
+
+                <div className="property-galleries w-dyn-list">
+                  <div role="list" className="property-gallery-list w-dyn-items">
+                    {sidePhotoIndices.map((photoIdx, tileIdx) => {
+                      const photoSrc = allPhotos[photoIdx];
+                      const isLastTile =
+                        tileIdx === sidePhotoIndices.length - 1;
+                      return (
+                        <div
+                          key={`${photoSrc}-${tileIdx}`}
+                          role="listitem"
+                          className="property-gallery-item w-dyn-item w-dyn-repeater-item"
+                        >
+                          <button
+                            type="button"
+                            className="property-gallery-lightbox veloras-gallery-tile-btn"
+                            aria-label={`Open photo ${photoIdx + 1} of ${allPhotos.length}`}
+                            onClick={() => setLightboxIndex(photoIdx)}
+                          >
+                            <img
+                              src={photoSrc}
+                              loading="lazy"
+                              alt={`${property.title} view ${photoIdx + 1}`}
+                              className="property-gallery-image"
+                              onError={(e) => {
+                                e.currentTarget.src =
+                                  VELORAS_IMAGES.propertyGalleryDefaults[
+                                    tileIdx %
+                                      VELORAS_IMAGES.propertyGalleryDefaults
+                                        .length
+                                  ];
+                              }}
+                            />
+                            {isLastTile && (
+                              <span className="veloras-see-all-photos-pill">
+                                See all {allPhotos.length} photos
+                              </span>
+                            )}
+                          </button>
+                        </div>
+                      );
+                    })}
+                  </div>
+                </div>
+              </div>
+
+              <div className="property-details-cta">
+                <div className="properties-content veloras-zillow-header-info">
+                  <div className="veloras-status-dot-pill">
+                    <span className="veloras-status-dot" aria-hidden="true" />
+                    <span>{property.category}</span>
+                  </div>
+
+                  <div className="properties-price-wrapper">
+                    <p className="properties-price style-02 veloras-detail-price-lg">
+                      {property.price}
+                    </p>
+                    <h1 className="properties-name style-02">
+                      {property.title}
+                    </h1>
+                    <p className="veloras-detail-address-line">
+                      {property.location}
+                      {property.mlsNumber
+                        ? ` · MLS #${property.mlsNumber}`
+                        : ''}
+                    </p>
+                  </div>
+
+                  <div className="properties-infos">
+                    <div className="properties-info">
+                      <img src={VELORAS_ICONS.bed} loading="lazy" alt="" />
+                      <p className="properties-info-text">{property.beds}</p>
+                    </div>
+                    <div className="properties-info">
+                      <img src={VELORAS_ICONS.bath} loading="lazy" alt="" />
+                      <p className="properties-info-text">{property.baths}</p>
+                    </div>
+                    <div className="properties-info">
+                      <img src={VELORAS_ICONS.area} loading="lazy" alt="" />
+                      <p className="properties-info-text">{property.sqft}</p>
+                    </div>
+                  </div>
+
+                  <div className="veloras-estimate-bar">
+                    <div className="veloras-estimate-left">
+                      <span className="veloras-estimate-label">Est.</span>
+                      <strong className="veloras-estimate-amount">
+                        {monthlyEstimate}
+                      </strong>
+                      <Info
+                        size={15}
+                        className="veloras-estimate-info-icon"
+                        aria-hidden="true"
+                      />
+                    </div>
+                    <button
+                      type="button"
+                      className="veloras-estimate-cta"
+                      onClick={() => onFinancingInquiry(property)}
+                    >
+                      Get pre-qualified
+                    </button>
+                  </div>
+                </div>
+
+                <a
+                  href="#contact"
+                  className="button w-variant-031e50b0-174e-214b-66e9-e61e6b69688c w-inline-block veloras-desktop-tour-cta"
+                  onClick={(e) => {
+                    e.preventDefault();
+                    onScheduleTour(property);
+                  }}
+                >
+                  <div className="button-content w-variant-031e50b0-174e-214b-66e9-e61e6b69688c">
+                    <p className="button-text w-variant-031e50b0-174e-214b-66e9-e61e6b69688c">
+                      Schedule a Tour
+                    </p>
+                    <div className="button-icon-box">
+                      <img
+                        loading="lazy"
+                        src={VELORAS_ICONS.calendarClock}
+                        alt=""
+                        className="button-normal-icon"
+                      />
+                      <img
+                        loading="lazy"
+                        src={VELORAS_ICONS.calendarClock}
+                        alt=""
+                        className="button-hover-icon"
+                      />
+                    </div>
+                  </div>
+                </a>
+              </div>
+            </div>
+
+            <div className="property-bottom">
+              <div className="single-properties-content w-richtext">
+                {/* Zillow-style 6-tile luxury property highlights grid */}
+                <div className="veloras-facts-grid">
+                  {highlightTiles.map((tile) => {
+                    const IconComp = tile.icon;
+                    return (
+                      <div key={tile.label} className="veloras-fact-tile">
+                        <IconComp
+                          size={20}
+                          className="veloras-fact-tile-icon"
+                          aria-hidden="true"
+                        />
+                        <span className="veloras-fact-tile-text">
+                          {tile.label}
+                        </span>
+                      </div>
+                    );
+                  })}
+                </div>
+
+                {/* Zillow-style "What's special" luxury highlight section */}
+                <div className="veloras-special-section">
+                  <h2>What&apos;s special</h2>
+                  <div className="veloras-special-tags">
+                    {specialTags.map((tag) => (
+                      <span key={tag} className="veloras-special-tag">
+                        {tag}
+                      </span>
+                    ))}
+                  </div>
+                </div>
+
+                <h2>Property Description</h2>
+                <p>{property.description}</p>
+
+                <PropertyMap property={property} />
+
+                <h2>Property Features</h2>
+                <ul role="list">
+                  <li>Panoramic architectural views and sunlit living volumes</li>
+                  <li>Contemporary craftsmanship with curated natural finishes</li>
+                  <li>Double-height grand entrance and formal entertaining rooms</li>
+                  <li>Floor-to-ceiling glass walls with indoor-outdoor flow</li>
+                  <li>Private landscaped terrace and resort-style outdoor lounge</li>
+                  <li>24/7 integrated smart security and climate control</li>
+                </ul>
+
+                <h2>Interior</h2>
+                <ul role="list">
+                  <li>
+                    Total Bedrooms: <strong>{bedsCount}</strong>
+                  </li>
+                  <li>
+                    Full Bathrooms: <strong>{bathsCount}</strong>
+                  </li>
+                  <li>
+                    Living Area: <strong>{property.sqft}</strong>
+                  </li>
+                </ul>
+
+                <h2>Exterior</h2>
+                <ul role="list">
+                  <li>
+                    Garage Spaces: <strong>3.0</strong>
+                  </li>
+                  <li>
+                    Water Source: <strong>Public</strong>
+                  </li>
+                  <li>
+                    Location: <strong>{property.location}</strong>
+                  </li>
+                </ul>
+
+                <h2>Property Details</h2>
+                <ul role="list">
+                  <li>
+                    Listing Status: <strong>{property.category}</strong>
+                  </li>
+                  <li>
+                    Offering Price: <strong>{property.price}</strong>
+                  </li>
+                  <li>
+                    Residence Type: <strong>{residenceType}</strong>
+                  </li>
+                  <li>
+                    Bedrooms: <strong>{bedsCount}</strong>
+                  </li>
+                  <li>
+                    Bathrooms: <strong>{bathsCount}</strong>
+                  </li>
+                  <li>
+                    Living Area: <strong>{property.sqft}</strong>
+                  </li>
+                  {property.mlsNumber && (
+                    <li>
+                      MLS Number: <strong>{property.mlsNumber}</strong>
+                    </li>
+                  )}
+                  <li>
+                    Parking: <strong>Private Multi-Car Garage</strong>
+                  </li>
+                  <li>
+                    Smart Home: <strong>Fully Integrated</strong>
+                  </li>
+                </ul>
+              </div>
+
+              <div className="agent-contact-card">
+                <p className="agent-contact-card-title">Are you interested?</p>
+                <div className="agent-contact-card-bottom">
+                  <p className="agent-contact-card-subtitle">Contact Agents</p>
+                  <div className="agent-contact-main-card">
+                    <img
+                      src={VELORAS_IMAGES.agentSofia}
+                      loading="lazy"
+                      alt="Sofia Delgado"
+                      className="agent-contact-card-image"
+                    />
+                    <div className="agent-contact-card-infos">
+                      <div className="agent-contact-card-info-top">
+                        <p className="agent-contact-card-name">Sofia Delgado</p>
+                        <p className="agent-contact-card-designation">
+                          Regional Director · Côte d&apos;Azur
+                        </p>
+                      </div>
+                      <div className="agent-card-contact-links">
+                        <a
+                          aria-label="Phone Number"
+                          href="tel:+3280421878484"
+                          className="agent-contact-card-link"
+                        >
+                          +328 042 187 8484
+                        </a>
+                        <a
+                          aria-label="Email Sofia Delgado"
+                          href="mailto:sofia-delgado@gmail.com"
+                          className="agent-contact-card-link"
+                        >
+                          sofia-delgado@gmail.com
+                        </a>
+                      </div>
+                    </div>
+                  </div>
+
+                  <button
+                    type="button"
+                    className="veloras-agent-tour-btn"
+                    onClick={() => onScheduleTour(property)}
+                  >
+                    Request Private Showing
+                  </button>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <section className="properties-section-02 section-padding">
+        <div className="w-layout-blockcontainer container w-container">
+          <div className="section-content-wrapper">
+            <div className="section-header property-details">
+              <div className="section-title-wrapper property-details">
+                <p className="section-label style-02">Premium Listing</p>
+                <h2 className="section-title">More Properties</h2>
+                <p className="section-subtitle">
+                  Check out some of our most exclusive houses, apartments,
+                  townhomes
+                </p>
+              </div>
+              <div className="section-header-right">
+                <VelorasButton
+                  label="View More"
+                  variant="style-02"
+                  href="/buy"
+                  onClick={(e) => {
+                    e.preventDefault();
+                    onViewMoreProperties();
+                  }}
+                />
+              </div>
+            </div>
+
+            <div className="featured-properties-area">
+              <div className="properties-wrapper w-dyn-list">
+                <div role="list" className="property-list w-dyn-items">
+                  {relatedProperties.slice(0, 3).map((item) => (
+                    <div key={item.id} role="listitem" className="w-dyn-item">
+                      <a
+                        href={`/properties/${item.slug}`}
+                        className="single-properties w-inline-block"
+                        onClick={(e: React.MouseEvent<HTMLAnchorElement>) => {
+                          e.preventDefault();
+                          onSelectProperty(item);
+                        }}
+                      >
+                        <div className="properties-thumbnail-wrapper">
+                          <img
+                            src={item.image}
+                            loading="lazy"
+                            alt={item.title}
+                            className="properties-image"
+                            onError={(e) => {
+                              e.currentTarget.src =
+                                FEATURED_PROPERTIES[0].image;
+                            }}
+                          />
+                          <p className="properties-category">{item.category}</p>
+                        </div>
+                        <div className="properties-content">
+                          <div className="properties-price-wrapper">
+                            <p className="properties-price">{item.price}</p>
+                            <p className="properties-name">{item.title}</p>
+                          </div>
+                          <div className="properties-infos">
+                            <div className="properties-info">
+                              <img
+                                src={VELORAS_ICONS.bed}
+                                loading="lazy"
+                                alt=""
+                              />
+                              <p className="properties-info-text">
+                                {item.beds}
+                              </p>
+                            </div>
+                            <div className="properties-info">
+                              <img
+                                src={VELORAS_ICONS.bath}
+                                loading="lazy"
+                                alt=""
+                              />
+                              <p className="properties-info-text">
+                                {item.baths}
+                              </p>
+                            </div>
+                            <div className="properties-info">
+                              <img
+                                src={VELORAS_ICONS.area}
+                                loading="lazy"
+                                alt=""
+                              />
+                              <p className="properties-info-text">
+                                {item.sqft}
+                              </p>
+                            </div>
+                          </div>
+                        </div>
+                      </a>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      {/* Sticky Mobile Bottom CTA Bar (Zillow Luxury Style) */}
+      <div className="veloras-mobile-sticky-bar">
+        <button
+          type="button"
+          className="veloras-mobile-bar-contact"
+          onClick={() => onFinancingInquiry(property)}
+        >
+          Contact
+        </button>
+        <button
+          type="button"
+          className="veloras-mobile-bar-tour"
+          onClick={() => onScheduleTour(property)}
+        >
+          <span className="veloras-mobile-bar-tour-title">Request a tour</span>
+          <span className="veloras-mobile-bar-tour-sub">
+            Private showing available today
+          </span>
+        </button>
+      </div>
+
+      {lightboxIndex !== null && (
+        <div
+          className="veloras-lightbox-backdrop"
+          role="dialog"
+          aria-modal="true"
+          aria-label={`Photo gallery for ${property.title}`}
+          onClick={() => setLightboxIndex(null)}
+        >
+          <div
+            className="veloras-lightbox-shell"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="veloras-lightbox-header">
+              <span className="veloras-lightbox-counter">
+                {lightboxIndex + 1} / {allPhotos.length} — {property.title}
+              </span>
+              <button
+                type="button"
+                className="veloras-lightbox-close"
+                aria-label="Close gallery"
+                onClick={() => setLightboxIndex(null)}
+              >
+                ×
+              </button>
+            </div>
+
+            <div className="veloras-lightbox-stage">
+              <button
+                type="button"
+                className="veloras-lightbox-nav prev"
+                aria-label="Previous photo"
+                onClick={() =>
+                  setLightboxIndex(
+                    (lightboxIndex - 1 + allPhotos.length) % allPhotos.length
+                  )
+                }
+              >
+                ‹
+              </button>
+              <img
+                src={allPhotos[lightboxIndex]}
+                alt={`${property.title} photo ${lightboxIndex + 1}`}
+                className="veloras-lightbox-main-img"
+              />
+              <button
+                type="button"
+                className="veloras-lightbox-nav next"
+                aria-label="Next photo"
+                onClick={() =>
+                  setLightboxIndex((lightboxIndex + 1) % allPhotos.length)
+                }
+              >
+                ›
+              </button>
+            </div>
+
+            <div className="veloras-lightbox-thumbs">
+              {allPhotos.map((src, idx) => (
+                <button
+                  key={`${src}-thumb-${idx}`}
+                  type="button"
+                  className={`veloras-lightbox-thumb-btn${
+                    idx === lightboxIndex ? ' is-active' : ''
+                  }`}
+                  onClick={() => setLightboxIndex(idx)}
+                >
+                  <img src={src} alt={`Thumbnail ${idx + 1}`} />
+                </button>
+              ))}
+            </div>
+          </div>
+        </div>
+      )}
+    </>
+  );
+}
