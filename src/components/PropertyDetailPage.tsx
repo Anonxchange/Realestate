@@ -18,6 +18,12 @@ import {
   VELORAS_IMAGES,
   type VelorasProperty,
 } from '../data/velorasData';
+import {
+  buildStyleMatchedGallery,
+  getPhotoRoomLabel,
+  inferArchitecturalTheme,
+  isPenthouseTitle,
+} from '../data/verifiedLuxuryPhotos';
 import { PropertyMap } from './PropertyMap';
 import { VelorasButton } from './VelorasButton';
 
@@ -148,28 +154,66 @@ export function PropertyDetailPage({
   const scrollRafRef = useRef<number | null>(null);
 
   const allPhotos = useMemo(() => {
+    const isBuiltIn =
+      property.id.startsWith('vlr-') ||
+      property.id.startsWith('prop-') ||
+      property.id.startsWith('prem-');
+
     const raw =
       property.gallery && property.gallery.length > 1
         ? property.gallery
-        : [property.image, ...VELORAS_IMAGES.propertyGalleryDefaults];
+        : [property.image];
+
     const unique: string[] = [];
     for (const src of raw) {
       if (src && !unique.includes(src)) {
         unique.push(src);
       }
     }
-    let fallbackIdx = 0;
-    while (
-      unique.length < 5 &&
-      fallbackIdx < VELORAS_IMAGES.propertyGalleryDefaults.length
-    ) {
-      const candidate = VELORAS_IMAGES.propertyGalleryDefaults[fallbackIdx++];
-      if (!unique.includes(candidate)) {
-        unique.push(candidate);
+
+    // Ensure every built-in residence (or single-photo listing) presents a full
+    // 10-photo room-by-room tour matched to its architectural style
+    if (unique.length < 10 && (isBuiltIn || !property.gallery || property.gallery.length <= 1)) {
+      let seedHash = 0;
+      for (let i = 0; i < property.id.length; i++) {
+        seedHash = (seedHash * 31 + property.id.charCodeAt(i)) % 997;
+      }
+      const theme = inferArchitecturalTheme(
+        property.title,
+        property.location,
+        property.description
+      );
+      const curatedTour = buildStyleMatchedGallery(
+        property.image,
+        theme,
+        isPenthouseTitle(property.title),
+        seedHash
+      );
+      for (const candidate of curatedTour) {
+        if (unique.length >= 10) break;
+        if (candidate && !unique.includes(candidate)) {
+          unique.push(candidate);
+        }
       }
     }
+
     return unique;
-  }, [property.gallery, property.image]);
+  }, [
+    property.description,
+    property.gallery,
+    property.id,
+    property.image,
+    property.location,
+    property.title,
+  ]);
+
+  const photoLabels = useMemo(
+    () =>
+      allPhotos.map((src, idx) =>
+        getPhotoRoomLabel(src, idx, property.title)
+      ),
+    [allPhotos, property.title]
+  );
 
   const sidePhotoIndices = useMemo(() => {
     const indices: number[] = [];
@@ -425,7 +469,8 @@ export function PropertyDetailPage({
                     className="veloras-photo-counter-pill"
                     onClick={() => setLightboxIndex(heroIndex)}
                   >
-                    {heroIndex + 1} of {allPhotos.length}
+                    {heroIndex + 1} / {allPhotos.length} ·{' '}
+                    {photoLabels[heroIndex] || 'Residence View'}
                   </button>
                 </div>
 
@@ -433,6 +478,8 @@ export function PropertyDetailPage({
                   <div role="list" className="property-gallery-list w-dyn-items">
                     {sidePhotoIndices.map((photoIdx, tileIdx) => {
                       const photoSrc = allPhotos[photoIdx];
+                      const roomLabel =
+                        photoLabels[photoIdx] || `View ${photoIdx + 1}`;
                       const isLastTile =
                         tileIdx === sidePhotoIndices.length - 1;
                       return (
@@ -444,13 +491,13 @@ export function PropertyDetailPage({
                           <button
                             type="button"
                             className="property-gallery-lightbox veloras-gallery-tile-btn"
-                            aria-label={`Open photo ${photoIdx + 1} of ${allPhotos.length}`}
+                            aria-label={`Open ${roomLabel} (photo ${photoIdx + 1} of ${allPhotos.length})`}
                             onClick={() => setLightboxIndex(photoIdx)}
                           >
                             <img
                               src={photoSrc}
                               loading="lazy"
-                              alt={`${property.title} view ${photoIdx + 1}`}
+                              alt={`${property.title} — ${roomLabel}`}
                               className="property-gallery-image"
                               onError={(e) => {
                                 e.currentTarget.src =
@@ -461,6 +508,11 @@ export function PropertyDetailPage({
                                   ];
                               }}
                             />
+                            {!isLastTile && (
+                              <span className="veloras-tile-room-caption">
+                                {roomLabel}
+                              </span>
+                            )}
                             {isLastTile && (
                               <span className="veloras-see-all-photos-pill">
                                 See all {allPhotos.length} photos
@@ -856,9 +908,13 @@ export function PropertyDetailPage({
             onClick={(e) => e.stopPropagation()}
           >
             <div className="veloras-lightbox-header">
-              <span className="veloras-lightbox-counter">
-                {lightboxIndex + 1} / {allPhotos.length} — {property.title}
-              </span>
+              <div className="veloras-lightbox-meta">
+                <span className="veloras-lightbox-counter">
+                  {lightboxIndex + 1} / {allPhotos.length} ·{' '}
+                  <strong>{photoLabels[lightboxIndex]}</strong>
+                </span>
+                <span className="veloras-lightbox-title">{property.title}</span>
+              </div>
               <button
                 type="button"
                 className="veloras-lightbox-close"
@@ -884,7 +940,7 @@ export function PropertyDetailPage({
               </button>
               <img
                 src={allPhotos[lightboxIndex]}
-                alt={`${property.title} photo ${lightboxIndex + 1}`}
+                alt={`${property.title} — ${photoLabels[lightboxIndex]}`}
                 className="veloras-lightbox-main-img"
               />
               <button
@@ -904,12 +960,16 @@ export function PropertyDetailPage({
                 <button
                   key={`${src}-thumb-${idx}`}
                   type="button"
+                  title={photoLabels[idx]}
                   className={`veloras-lightbox-thumb-btn${
                     idx === lightboxIndex ? ' is-active' : ''
                   }`}
                   onClick={() => setLightboxIndex(idx)}
                 >
-                  <img src={src} alt={`Thumbnail ${idx + 1}`} />
+                  <img src={src} alt={photoLabels[idx]} />
+                  <span className="veloras-lightbox-thumb-label">
+                    {photoLabels[idx]}
+                  </span>
                 </button>
               ))}
             </div>

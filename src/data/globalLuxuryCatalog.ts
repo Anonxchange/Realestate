@@ -1,10 +1,19 @@
 import type { VelorasProperty } from './velorasData';
 import {
-  LUXURY_GALLERY_INTERIORS,
-  UK_EXTERIOR_PHOTOS,
-  UK_PENTHOUSE_PHOTOS,
-  US_EXTERIOR_PHOTOS,
-  US_PENTHOUSE_PHOTOS,
+  buildStyleMatchedGallery,
+  inferArchitecturalTheme,
+  isPenthouseTitle,
+  type ArchitecturalTheme,
+  UK_EXTERIOR_CLASSIC,
+  UK_EXTERIOR_MODERN,
+  UK_PENTHOUSE_CLASSIC,
+  UK_PENTHOUSE_MODERN,
+  US_EXTERIOR_CLASSIC,
+  US_EXTERIOR_COASTAL_ALPINE,
+  US_EXTERIOR_MODERN,
+  US_PENTHOUSE_CLASSIC,
+  US_PENTHOUSE_COASTAL_ALPINE,
+  US_PENTHOUSE_MODERN,
 } from './verifiedLuxuryPhotos';
 
 interface MarketSeed {
@@ -1777,33 +1786,131 @@ function slugifyText(input: string): string {
     .slice(0, 120);
 }
 
-function isInteriorStyle(style: string): boolean {
-  return /penthouse|loft|duplex|lateral|suite|apartment|sky|tower/i.test(style);
+interface ThemedPhotoBuckets {
+  exterior: Record<ArchitecturalTheme, string[]>;
+  penthouse: Record<ArchitecturalTheme, string[]>;
 }
 
-function buildUniqueGallery(coverPhoto: string, seedIndex: number): string[] {
-  const gallery: string[] = [coverPhoto];
-  const poolLen = LUXURY_GALLERY_INTERIORS.length;
-  for (let step = 0; gallery.length < 5 && step < poolLen; step++) {
-    const candidate =
-      LUXURY_GALLERY_INTERIORS[(seedIndex * 7 + step * 11) % poolLen];
-    if (!gallery.includes(candidate)) {
-      gallery.push(candidate);
+const MODERN_FALLBACK_STYLES_US = [
+  'Contemporary Glass Villa',
+  'Architectural Modernist Estate',
+  'Glass Pavilion Residence',
+  'Modernist Sanctuary',
+];
+
+const CLASSIC_FALLBACK_STYLES_US = [
+  'Classic Limestone Estate',
+  'Heritage Architectural Manor',
+  'Georgian Revival Residence',
+  'Traditional Private Estate',
+];
+
+const COASTAL_ALPINE_FALLBACK_STYLES_US = [
+  'Architectural Coastal & Mountain Retreat',
+  'Timber & Stone Sanctuary',
+  'Scenic Bluff & Valley Estate',
+  'Private Resort Compound',
+];
+
+const MODERN_FALLBACK_STYLES_UK = [
+  'Contemporary Architectural Villa',
+  'Modernist Glass Residence',
+  'Contemporary Garden Pavilion',
+  'Architectural Modern Townhouse',
+];
+
+const CLASSIC_FALLBACK_STYLES_UK = [
+  'Period Heritage Residence',
+  'Classic Georgian Townhouse',
+  'Private Country Manor',
+  'Listed Architectural Residence',
+];
+
+function drawFromBuckets(
+  buckets: Record<ArchitecturalTheme, string[]>,
+  cursors: Record<ArchitecturalTheme, number>,
+  preferredOrder: ArchitecturalTheme[]
+): { photo: string; theme: ArchitecturalTheme } | null {
+  for (const theme of preferredOrder) {
+    const arr = buckets[theme];
+    const idx = cursors[theme];
+    if (idx < arr.length) {
+      cursors[theme] = idx + 1;
+      return { photo: arr[idx], theme };
     }
   }
-  return gallery;
+  return null;
+}
+
+function alignStyleWithTheme(
+  rawStyle: string,
+  preferredTheme: ArchitecturalTheme,
+  actualTheme: ArchitecturalTheme,
+  isPenthouseCover: boolean,
+  country: 'US' | 'UK',
+  seq: number
+): string {
+  const alreadyPenthouse = isPenthouseTitle(rawStyle);
+  if (isPenthouseCover) {
+    if (alreadyPenthouse && preferredTheme === actualTheme) {
+      return rawStyle;
+    }
+    if (country === 'UK') {
+      return actualTheme === 'modern'
+        ? 'Contemporary Lateral Penthouse'
+        : 'Heritage Lateral Residence';
+    }
+    if (actualTheme === 'classic') return 'Classic Full-Floor Penthouse Suite';
+    if (actualTheme === 'coastalAlpine') return 'Scenic Sky Penthouse Suite';
+    return 'Contemporary Sky Penthouse';
+  }
+
+  // Exterior residence
+  if (!alreadyPenthouse && preferredTheme === actualTheme) {
+    return rawStyle;
+  }
+  if (country === 'UK') {
+    const list =
+      actualTheme === 'modern'
+        ? MODERN_FALLBACK_STYLES_UK
+        : CLASSIC_FALLBACK_STYLES_UK;
+    return list[seq % list.length];
+  }
+  const list =
+    actualTheme === 'modern'
+      ? MODERN_FALLBACK_STYLES_US
+      : actualTheme === 'classic'
+        ? CLASSIC_FALLBACK_STYLES_US
+        : COASTAL_ALPINE_FALLBACK_STYLES_US;
+  return list[seq % list.length];
 }
 
 function generateUniqueMarketProperties(
   markets: MarketSeed[],
-  exteriorPhotos: string[],
-  penthousePhotos: string[],
+  photoBuckets: ThemedPhotoBuckets,
   globalOffsetStart: number
 ): VelorasProperty[] {
   const items: VelorasProperty[] = [];
-  const targetCount = exteriorPhotos.length + penthousePhotos.length;
-  let extCursor = 0;
-  let pentCursor = 0;
+  const totalExterior =
+    photoBuckets.exterior.modern.length +
+    photoBuckets.exterior.classic.length +
+    photoBuckets.exterior.coastalAlpine.length;
+  const totalPenthouse =
+    photoBuckets.penthouse.modern.length +
+    photoBuckets.penthouse.classic.length +
+    photoBuckets.penthouse.coastalAlpine.length;
+  const targetCount = totalExterior + totalPenthouse;
+
+  const extCursors: Record<ArchitecturalTheme, number> = {
+    modern: 0,
+    classic: 0,
+    coastalAlpine: 0,
+  };
+  const pentCursors: Record<ArchitecturalTheme, number> = {
+    modern: 0,
+    classic: 0,
+    coastalAlpine: 0,
+  };
   let seq = globalOffsetStart;
 
   const maxRounds = Math.max(...markets.map((m) => m.streets.length));
@@ -1821,31 +1928,101 @@ function generateUniqueMarketProperties(
       seq++;
       const street = market.streets[round];
       const rawStyle = market.styles[round % market.styles.length];
-      const highlight = market.highlights[(round + mIdx) % market.highlights.length];
+      const highlight =
+        market.highlights[(round + mIdx) % market.highlights.length];
 
-      // Assign a 1-of-1 unique cover photograph matched to residence architecture
-      const wantsPenthouse = isInteriorStyle(rawStyle);
-      let coverPhoto: string;
-      let style = rawStyle;
+      const preferredTheme = inferArchitecturalTheme(
+        rawStyle,
+        `${market.city}, ${market.region}`,
+        highlight
+      );
+      const themeFallbackOrder: ArchitecturalTheme[] =
+        preferredTheme === 'classic'
+          ? ['classic', 'coastalAlpine', 'modern']
+          : preferredTheme === 'coastalAlpine'
+            ? ['coastalAlpine', 'modern', 'classic']
+            : ['modern', 'coastalAlpine', 'classic'];
 
-      if (wantsPenthouse && pentCursor < penthousePhotos.length) {
-        coverPhoto = penthousePhotos[pentCursor++];
-      } else if (!wantsPenthouse && extCursor < exteriorPhotos.length) {
-        coverPhoto = exteriorPhotos[extCursor++];
-      } else if (extCursor < exteriorPhotos.length) {
-        coverPhoto = exteriorPhotos[extCursor++];
-        style =
-          market.country === 'UK'
-            ? 'Private Heritage Residence'
-            : 'Architectural Private Estate';
-      } else if (pentCursor < penthousePhotos.length) {
-        coverPhoto = penthousePhotos[pentCursor++];
-        style =
-          market.country === 'UK'
-            ? 'Lateral Penthouse Residence'
-            : 'Designer Penthouse Suite';
+      const wantsPenthouse = isPenthouseTitle(rawStyle);
+      let drawn: { photo: string; theme: ArchitecturalTheme } | null = null;
+      let isPenthouseCover = wantsPenthouse;
+
+      if (wantsPenthouse) {
+        drawn = drawFromBuckets(
+          photoBuckets.penthouse,
+          pentCursors,
+          themeFallbackOrder
+        );
+        if (!drawn) {
+          drawn = drawFromBuckets(
+            photoBuckets.exterior,
+            extCursors,
+            themeFallbackOrder
+          );
+          isPenthouseCover = false;
+        }
       } else {
-        break;
+        drawn = drawFromBuckets(
+          photoBuckets.exterior,
+          extCursors,
+          themeFallbackOrder
+        );
+        if (!drawn) {
+          drawn = drawFromBuckets(
+            photoBuckets.penthouse,
+            pentCursors,
+            themeFallbackOrder
+          );
+          isPenthouseCover = true;
+        }
+      }
+
+      if (!drawn) break;
+
+      const coverPhoto = drawn.photo;
+      const actualTheme = drawn.theme;
+      const style = alignStyleWithTheme(
+        rawStyle,
+        preferredTheme,
+        actualTheme,
+        isPenthouseCover,
+        market.country,
+        seq
+      );
+
+      // Keep historic UK manor/crescent street names exclusively on classic heritage exteriors
+      let resolvedStreet = street;
+      if (
+        market.country === 'UK' &&
+        !isPenthouseCover &&
+        actualTheme === 'modern' &&
+        /manor|rectory|priory|grange|hall|royal crescent|lansdown crescent|royal circus/i.test(
+          street
+        )
+      ) {
+        const modernUkStreetsByCode: Record<string, string[]> = {
+          BTH: [
+            '18 Panorama Road, Sandbanks BH13',
+            '42 Banks Road, Sandbanks BH13',
+            '21 Brudenell Avenue, Sandbanks BH13',
+          ],
+          COT: [
+            'Daylesford Glass Pavilion, GL56',
+            'Evenlode Valley Pavilion, GL56',
+          ],
+          BRK: [
+            'Remenham Reach Pavilion, Henley RG9',
+            'Wargrave Riverfront Villa, RG10',
+          ],
+          EDI: [
+            'Trinity Waterfront Pavilion, EH5',
+            'Cramond Shore Residence, EH4',
+          ],
+        };
+        const options = modernUkStreetsByCode[market.code];
+        resolvedStreet = options
+          ? options[seq % options.length]
+          : `The Glass Pavilion, ${market.city}`;
       }
 
       // ~25% luxury rentals distributed evenly across markets
@@ -1896,14 +2073,19 @@ function generateUniqueMarketProperties(
       const latOffset = (((round * 17 + mIdx * 7) % 19) - 9) * 0.0018;
       const lngOffset = (((round * 23 + mIdx * 11) % 19) - 9) * 0.0021;
 
-      const gallery = buildUniqueGallery(coverPhoto, seq);
+      const gallery = buildStyleMatchedGallery(
+        coverPhoto,
+        actualTheme,
+        isPenthouseCover,
+        seq
+      );
       const id = `vlr-${market.country.toLowerCase()}-${market.code.toLowerCase()}-${seq}`;
-      const title = `${style} — ${street}, ${market.city}`;
+      const title = `${style} — ${resolvedStreet}, ${market.city}`;
       const slug = slugifyText(`${title}-${seq}`);
       const mlsNumber = `VLR-${market.country}-${1000 + seq}`;
       const location = `${market.city}, ${market.region}`;
 
-      const description = `Positioned along ${street} in ${market.city}, this distinguished ${style.toLowerCase()} spans ${sqftNum.toLocaleString()} sq.ft with ${bedsNum} bedroom suites and ${bathsNum} full baths. Highlights include ${highlight}, complemented by ${market.vista}. Offered ${
+      const description = `Positioned along ${resolvedStreet} in ${market.city}, this distinguished ${style.toLowerCase()} spans ${sqftNum.toLocaleString()} sq.ft with ${bedsNum} bedroom suites and ${bathsNum} full baths. Highlights include ${highlight}, complemented by ${market.vista}. Offered ${
         isRent ? 'for private luxury lease' : 'for private acquisition'
       } in ${market.currency === '£' ? 'GBP (£)' : 'USD ($)'} exclusively through Velora’s.`;
 
@@ -1931,19 +2113,39 @@ function generateUniqueMarketProperties(
   return items;
 }
 
+const US_THEMED_BUCKETS: ThemedPhotoBuckets = {
+  exterior: {
+    modern: US_EXTERIOR_MODERN,
+    classic: US_EXTERIOR_CLASSIC,
+    coastalAlpine: US_EXTERIOR_COASTAL_ALPINE,
+  },
+  penthouse: {
+    modern: US_PENTHOUSE_MODERN,
+    classic: US_PENTHOUSE_CLASSIC,
+    coastalAlpine: US_PENTHOUSE_COASTAL_ALPINE,
+  },
+};
+
+const UK_THEMED_BUCKETS: ThemedPhotoBuckets = {
+  exterior: {
+    classic: UK_EXTERIOR_CLASSIC,
+    modern: UK_EXTERIOR_MODERN,
+    coastalAlpine: [],
+  },
+  penthouse: {
+    classic: UK_PENTHOUSE_CLASSIC,
+    modern: UK_PENTHOUSE_MODERN,
+    coastalAlpine: [],
+  },
+};
+
 export const US_LUXURY_PORTFOLIO: VelorasProperty[] =
-  generateUniqueMarketProperties(
-    US_MARKETS,
-    US_EXTERIOR_PHOTOS,
-    US_PENTHOUSE_PHOTOS,
-    0
-  );
+  generateUniqueMarketProperties(US_MARKETS, US_THEMED_BUCKETS, 0);
 
 export const UK_LUXURY_PORTFOLIO: VelorasProperty[] =
   generateUniqueMarketProperties(
     UK_MARKETS,
-    UK_EXTERIOR_PHOTOS,
-    UK_PENTHOUSE_PHOTOS,
+    UK_THEMED_BUCKETS,
     US_LUXURY_PORTFOLIO.length
   );
 
