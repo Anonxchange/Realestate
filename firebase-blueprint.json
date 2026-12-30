@@ -1,0 +1,327 @@
+{
+  "entities": {
+    "AdminRecord": {
+      "title": "AdminRecord",
+      "description": "Authorized brokerage administrator entry granting access to the Admin Listing Studio.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "email": {
+          "type": "string",
+          "format": "email",
+          "maxLength": 160
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["uid", "email", "createdAt"]
+    },
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Private client profile record isolated to the account owner and brokerage admins.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "displayName": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "email": {
+          "type": "string",
+          "format": "email",
+          "maxLength": 160
+        },
+        "phone": {
+          "type": "string",
+          "maxLength": 40
+        },
+        "preferredRegions": {
+          "type": "string",
+          "maxLength": 200
+        },
+        "budgetRange": {
+          "type": "string",
+          "maxLength": 60
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["uid", "displayName", "email", "createdAt", "updatedAt"]
+    },
+    "SavedProperty": {
+      "title": "SavedProperty",
+      "description": "Property bookmarked by a signed-in private client.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "propertyId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "slug": {
+          "type": "string",
+          "maxLength": 180
+        },
+        "title": {
+          "type": "string",
+          "maxLength": 180
+        },
+        "price": {
+          "type": "string",
+          "maxLength": 40
+        },
+        "numericPrice": {
+          "type": "number"
+        },
+        "category": {
+          "type": "string",
+          "enum": ["For Sale", "New Arrival", "Active", "For Rent"]
+        },
+        "image": {
+          "type": "string",
+          "maxLength": 600
+        },
+        "location": {
+          "type": "string",
+          "maxLength": 160
+        },
+        "beds": {
+          "type": "string",
+          "maxLength": 40
+        },
+        "baths": {
+          "type": "string",
+          "maxLength": 40
+        },
+        "sqft": {
+          "type": "string",
+          "maxLength": 40
+        },
+        "savedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "userId",
+        "propertyId",
+        "slug",
+        "title",
+        "price",
+        "numericPrice",
+        "category",
+        "image",
+        "location",
+        "savedAt"
+      ]
+    },
+    "Listing": {
+      "title": "Listing",
+      "description": "Luxury property listing published and managed by brokerage administrators.",
+      "type": "object",
+      "properties": {
+        "slug": {
+          "type": "string",
+          "maxLength": 180,
+          "pattern": "^[a-z0-9\\-]+$"
+        },
+        "title": {
+          "type": "string",
+          "maxLength": 180
+        },
+        "price": {
+          "type": "string",
+          "maxLength": 40
+        },
+        "numericPrice": {
+          "type": "number"
+        },
+        "category": {
+          "type": "string",
+          "enum": ["For Sale", "New Arrival", "Active", "For Rent"]
+        },
+        "visibility": {
+          "type": "string",
+          "enum": ["public", "off_market", "draft"]
+        },
+        "featured": {
+          "type": "boolean"
+        },
+        "beds": {
+          "type": "string",
+          "maxLength": 40
+        },
+        "baths": {
+          "type": "string",
+          "maxLength": 40
+        },
+        "sqft": {
+          "type": "string",
+          "maxLength": 40
+        },
+        "image": {
+          "type": "string",
+          "maxLength": 600
+        },
+        "gallery": {
+          "type": "array",
+          "description": "Up to 10 photo URLs for the residence gallery."
+        },
+        "location": {
+          "type": "string",
+          "maxLength": 160
+        },
+        "description": {
+          "type": "string",
+          "maxLength": 2000
+        },
+        "mlsNumber": {
+          "type": "string",
+          "maxLength": 40
+        },
+        "createdBy": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "slug",
+        "title",
+        "price",
+        "numericPrice",
+        "category",
+        "visibility",
+        "featured",
+        "beds",
+        "baths",
+        "sqft",
+        "image",
+        "gallery",
+        "location",
+        "description",
+        "createdBy",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "Inquiry": {
+      "title": "Inquiry",
+      "description": "Private tour request, financing pre-qualification, or brokerage consultation.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "fullName": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "email": {
+          "type": "string",
+          "format": "email",
+          "maxLength": 160
+        },
+        "service": {
+          "type": "string",
+          "maxLength": 80
+        },
+        "budget": {
+          "type": "string",
+          "maxLength": 80
+        },
+        "location": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "propertyTitle": {
+          "type": "string",
+          "maxLength": 180
+        },
+        "message": {
+          "type": "string",
+          "maxLength": 2000
+        },
+        "status": {
+          "type": "string",
+          "enum": ["new", "scheduled", "in_review", "closed"]
+        },
+        "advisorNote": {
+          "type": "string",
+          "maxLength": 1000
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "userId",
+        "fullName",
+        "email",
+        "service",
+        "message",
+        "status",
+        "createdAt",
+        "updatedAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/admins/{userId}": {
+      "schema": { "$ref": "#/entities/AdminRecord" },
+      "description": "Authorized brokerage administrators."
+    },
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Private client profile records isolated to owner and admin."
+    },
+    "/users/{userId}/saved/{savedId}": {
+      "schema": { "$ref": "#/entities/SavedProperty" },
+      "description": "Client-owned saved luxury residences synced across devices."
+    },
+    "/listings/{listingId}": {
+      "schema": { "$ref": "#/entities/Listing" },
+      "description": "Admin-managed luxury property listings (public, off-market, and draft)."
+    },
+    "/inquiries/{inquiryId}": {
+      "schema": { "$ref": "#/entities/Inquiry" },
+      "description": "Private client tour requests and brokerage inquiries."
+    }
+  }
+}

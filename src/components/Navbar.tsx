@@ -1,4 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
+import { useFirebase } from '../context/FirebaseContext';
 import {
   VELORAS_ICONS,
   VELORAS_IMAGES,
@@ -22,7 +23,9 @@ export type VelorasRoute =
   | '/agents'
   | '/blogs'
   | '/license'
-  | '/careers';
+  | '/careers'
+  | '/dashboard'
+  | '/admin';
 
 interface NavbarProps {
   currentRoute: VelorasRoute;
@@ -45,6 +48,7 @@ export function Navbar({
   onOpenProperty,
   firstProperty,
 }: NavbarProps) {
+  const { user, isAdmin } = useFirebase();
   const [dropdownOpen, setDropdownOpen] = useState(false);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [cartOpen, setCartOpen] = useState(false);
@@ -406,6 +410,44 @@ export function Navbar({
                                   </div>
 
                                   <div className="nav-list">
+                                    <a
+                                      href="/dashboard"
+                                      aria-current={
+                                        currentRoute === '/dashboard'
+                                          ? 'page'
+                                          : undefined
+                                      }
+                                      className={`single-nav${
+                                        currentRoute === '/dashboard'
+                                          ? ' w--current'
+                                          : ''
+                                      }`}
+                                      onClick={(e) =>
+                                        handleRouteClick(e, '/dashboard')
+                                      }
+                                    >
+                                      {user ? 'Client Portal' : 'Private Sign In'}
+                                    </a>
+                                    {isAdmin && (
+                                      <a
+                                        href="/admin"
+                                        aria-current={
+                                          currentRoute === '/admin'
+                                            ? 'page'
+                                            : undefined
+                                        }
+                                        className={`single-nav${
+                                          currentRoute === '/admin'
+                                            ? ' w--current'
+                                            : ''
+                                        }`}
+                                        onClick={(e) =>
+                                          handleRouteClick(e, '/admin')
+                                        }
+                                      >
+                                        Admin Studio
+                                      </a>
+                                    )}
                                     <a
                                       href="#properties"
                                       className="single-nav"
@@ -868,6 +910,27 @@ export function Navbar({
               >
                 License
               </a>
+              <div className="veloras-mobile-divider" />
+              <a
+                href="/dashboard"
+                className={`single-nav${
+                  currentRoute === '/dashboard' ? ' w--current' : ''
+                }`}
+                onClick={(e) => handleRouteClick(e, '/dashboard')}
+              >
+                {user ? 'Private Client Portal' : 'Client Sign In'}
+              </a>
+              {isAdmin && (
+                <a
+                  href="/admin"
+                  className={`single-nav${
+                    currentRoute === '/admin' ? ' w--current' : ''
+                  }`}
+                  onClick={(e) => handleRouteClick(e, '/admin')}
+                >
+                  Admin Listing Studio
+                </a>
+              )}
               <div className="veloras-mobile-divider" />
               <a href="tel:+1(084)123-4590" className="text-link">
                 +1(084) 123 - 4590

@@ -113,6 +113,7 @@ export function PropertyDetailPage({
   const [heroIndex, setHeroIndex] = useState(0);
   const [lightboxIndex, setLightboxIndex] = useState<number | null>(null);
   const [copiedLink, setCopiedLink] = useState(false);
+  const [rentCastEstimate, setRentCastEstimate] = useState<number | null>(null);
   const carouselRef = useRef<HTMLDivElement | null>(null);
   const scrollRafRef = useRef<number | null>(null);
 
@@ -190,6 +191,31 @@ export function PropertyDetailPage({
   }, [property.id]);
 
   useEffect(() => {
+    let cancelled = false;
+    setRentCastEstimate(null);
+    const queryAddr = property.location?.trim();
+    if (!queryAddr) return;
+    fetch(`/api/valuation?address=${encodeURIComponent(queryAddr)}`)
+      .then((res) => (res.ok ? res.json() : null))
+      .then(
+        (
+          data: {
+            configured?: boolean;
+            priceEstimate?: number | null;
+          } | null
+        ) => {
+          if (!cancelled && data?.configured && data.priceEstimate) {
+            setRentCastEstimate(data.priceEstimate);
+          }
+        }
+      )
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
+  }, [property.id, property.location]);
+
+  useEffect(() => {
     if (lightboxIndex === null) return;
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
@@ -246,7 +272,9 @@ export function PropertyDetailPage({
     },
     {
       icon: TrendingUp,
-      label: `${property.price} Veloras Est.`,
+      label: rentCastEstimate
+        ? `$${rentCastEstimate.toLocaleString()} Market Est.`
+        : `${property.price} Veloras Est.`,
     },
     {
       icon: Ruler,

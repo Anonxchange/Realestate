@@ -1,0 +1,887 @@
+import React, {
+  createContext,
+  useCallback,
+  useContext,
+  useEffect,
+  useMemo,
+  useState,
+} from 'react';
+import { onAuthStateChanged, type User } from 'firebase/auth';
+import {
+  collection,
+  deleteDoc,
+  doc,
+  getDoc,
+  getDocs,
+  limit,
+  onSnapshot,
+  query,
+  serverTimestamp,
+  setDoc,
+  updateDoc,
+  where,
+  type Timestamp,
+} from 'firebase/firestore';
+import {
+  auth,
+  BOOTSTRAPPED_ADMIN_EMAIL,
+  db,
+  handleFirestoreError,
+  OperationType,
+  signInWithGoogle,
+  signOutUser,
+} from '../firebase';
+import { VELORAS_IMAGES, type VelorasProperty } from '../data/velorasData';
+
+export type ListingVisibility = 'public' | 'off_market' | 'draft';
+export type InquiryStatus = 'new' | 'in_review' | 'scheduled' | 'closed';
+
+export interface UserProfileRecord {
+  uid: string;
+  displayName: string;
+  email: string;
+  phone: string;
+  preferredRegions: string;
+  budgetRange: string;
+  createdAt?: Timestamp | null;
+  updatedAt?: Timestamp | null;
+}
+
+export interface AdminListingRecord extends VelorasProperty {
+  visibility: ListingVisibility;
+  featured: boolean;
+  createdBy: string;
+  createdAt?: Timestamp | null;
+  updatedAt?: Timestamp | null;
+}
+
+export interface AdminListingInput {
+  title: string;
+  price: string;
+  numericPrice: number;
+  category: VelorasProperty['category'];
+  visibility: ListingVisibility;
+  featured: boolean;
+  beds: string;
+  baths: string;
+  sqft: string;
+  image: string;
+  gallery: string[];
+  location: string;
+  description: string;
+  mlsNumber?: string;
+}
+
+export interface ClientInquiryRecord {
+  id: string;
+  userId: string;
+  fullName: string;
+  email: string;
+  service: string;
+  budget: string;
+  location: string;
+  propertyTitle: string;
+  message: string;
+  status: InquiryStatus;
+  advisorNote: string;
+  createdAt?: Timestamp | null;
+  updatedAt?: Timestamp | null;
+}
+
+interface FirebaseContextValue {
+  authReady: boolean;
+  user: User | null;
+  isAdmin: boolean;
+  adminCheckDone: boolean;
+  profile: UserProfileRecord | null;
+  savedProperties: VelorasProperty[];
+  publicListings: AdminListingRecord[];
+  offMarketListings: AdminListingRecord[];
+  allAdminListings: AdminListingRecord[];
+  myInquiries: ClientInquiryRecord[];
+  allAdminInquiries: ClientInquiryRecord[];
+  signIn: () => Promise<void>;
+  signOut: () => Promise<void>;
+  saveProfile: (updates: {
+    displayName: string;
+    phone: string;
+    preferredRegions: string;
+    budgetRange: string;
+  }) => Promise<void>;
+  toggleSavedProperty: (property: VelorasProperty) => Promise<boolean>;
+  createClientInquiry: (payload: {
+    fullName: string;
+    email: string;
+    service: string;
+    budget?: string;
+    location?: string;
+    propertyTitle?: string;
+    message: string;
+  }) => Promise<void>;
+  updateMyInquiryMessage: (id: string, message: string) => Promise<void>;
+  createListing: (input: AdminListingInput) => Promise<string>;
+  updateListing: (
+    listingId: string,
+    input: AdminListingInput,
+    existingDoc: AdminListingRecord
+  ) => Promise<void>;
+  deleteListing: (listingId: string) => Promise<void>;
+  updateInquiryAdmin: (
+    inquiryId: string,
+    status: InquiryStatus,
+    advisorNote: string,
+    existingDoc: ClientInquiryRecord
+  ) => Promise<void>;
+  deleteInquiryAdmin: (inquiryId: string) => Promise<void>;
+  refreshPublicListings: () => Promise<void>;
+}
+
+const FirebaseContext = createContext<FirebaseContextValue | null>(null);
+
+function sanitizeId(raw: string): string {
+  const cleaned = raw.replace(/[^a-zA-Z0-9_\-]/g, '-').slice(0, 120);
+  return cleaned || `id-${Date.now()}`;
+}
+
+function sanitizeSlug(raw: string): string {
+  const cleaned = raw
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/(^-|-$)/g, '')
+    .slice(0, 140);
+  return cleaned || `estate-${Date.now()}`;
+}
+
+function sanitizeUrl(url: string, fallback: string): string {
+  const trimmed = url.trim().slice(0, 600);
+  if (trimmed.startsWith('/') || /^https?:\/\//i.test(trimmed)) {
+    return trimmed;
+  }
+  return fallback;
+}
+
+function mapDocToAdminListing(
+  id: string,
+  data: Record<string, unknown>
+): AdminListingRecord {
+  const image =
+    typeof data.image === 'string' && data.image
+      ? data.image
+      : VELORAS_IMAGES.propertyGalleryDefaults[0];
+  const gallery =
+    Array.isArray(data.gallery) && data.gallery.length > 0
+      ? data.gallery.filter((x): x is string => typeof x === 'string')
+      : [image];
+
+  return {
+    id,
+    slug: String(data.slug || id),
+    title: String(data.title || 'Luxury Residence'),
+    price: String(data.price || '$0'),
+    numericPrice: Number(data.numericPrice) || 0,
+    category: (data.category as VelorasProperty['category']) || 'For Sale',
+    visibility: (data.visibility as ListingVisibility) || 'public',
+    featured: Boolean(data.featured),
+    beds: String(data.beds || '4 Beds'),
+    baths: String(data.baths || '4 Full Baths'),
+    sqft: String(data.sqft || '4,500 sq.ft'),
+    image,
+    gallery,
+    location: String(data.location || 'Beverly Hills, CA'),
+    description: String(data.description || ''),
+    mlsNumber: data.mlsNumber ? String(data.mlsNumber) : undefined,
+    createdBy: String(data.createdBy || ''),
+    createdAt: (data.createdAt as Timestamp) || null,
+    updatedAt: (data.updatedAt as Timestamp) || null,
+  };
+}
+
+function mapDocToInquiry(
+  id: string,
+  data: Record<string, unknown>
+): ClientInquiryRecord {
+  return {
+    id,
+    userId: String(data.userId || ''),
+    fullName: String(data.fullName || 'Private Client'),
+    email: String(data.email || ''),
+    service: String(data.service || ''),
+    budget: String(data.budget || ''),
+    location: String(data.location || ''),
+    propertyTitle: String(data.propertyTitle || ''),
+    message: String(data.message || ''),
+    status: (data.status as InquiryStatus) || 'new',
+    advisorNote: String(data.advisorNote || ''),
+    createdAt: (data.createdAt as Timestamp) || null,
+    updatedAt: (data.updatedAt as Timestamp) || null,
+  };
+}
+
+export function FirebaseProvider({ children }: { children: React.ReactNode }) {
+  const [authReady, setAuthReady] = useState(false);
+  const [user, setUser] = useState<User | null>(null);
+  const [isAdmin, setIsAdmin] = useState(false);
+  const [adminCheckDone, setAdminCheckDone] = useState(false);
+  const [profile, setProfile] = useState<UserProfileRecord | null>(null);
+  const [savedProperties, setSavedProperties] = useState<VelorasProperty[]>([]);
+  const [publicListings, setPublicListings] = useState<AdminListingRecord[]>(
+    []
+  );
+  const [offMarketListings, setOffMarketListings] = useState<
+    AdminListingRecord[]
+  >([]);
+  const [allAdminListings, setAllAdminListings] = useState<
+    AdminListingRecord[]
+  >([]);
+  const [myInquiries, setMyInquiries] = useState<ClientInquiryRecord[]>([]);
+  const [allAdminInquiries, setAllAdminInquiries] = useState<
+    ClientInquiryRecord[]
+  >([]);
+
+  // Subscribe to Auth State
+  useEffect(() => {
+    const unsubscribe = onAuthStateChanged(auth, (nextUser) => {
+      setUser(nextUser);
+      setAuthReady(true);
+    });
+    return unsubscribe;
+  }, []);
+
+  // Load public listings once on mount (strictly bounded with limit)
+  const refreshPublicListings = useCallback(async () => {
+    const path = 'listings';
+    try {
+      const q = query(
+        collection(db, path),
+        where('visibility', '==', 'public'),
+        limit(40)
+      );
+      const snap = await getDocs(q);
+      const rows = snap.docs.map((d) =>
+        mapDocToAdminListing(d.id, d.data() as Record<string, unknown>)
+      );
+      setPublicListings(rows);
+    } catch (error) {
+      handleFirestoreError(error, OperationType.LIST, path);
+    }
+  }, []);
+
+  useEffect(() => {
+    void refreshPublicListings();
+  }, [refreshPublicListings]);
+
+  // Verify admin status + ensure user profile exists on sign-in
+  const uid = user?.uid ?? null;
+  const userEmail = user?.email ?? null;
+  const emailVerified = Boolean(user?.emailVerified);
+
+  useEffect(() => {
+    if (!authReady) return;
+    if (!uid || !emailVerified) {
+      setIsAdmin(false);
+      setAdminCheckDone(true);
+      setProfile(null);
+      setSavedProperties([]);
+      setOffMarketListings([]);
+      setAllAdminListings([]);
+      setMyInquiries([]);
+      setAllAdminInquiries([]);
+      return;
+    }
+
+    let cancelled = false;
+    async function initAccount() {
+      if (!uid) return;
+      // 1. Check Admin
+      const isBootstrap =
+        emailVerified &&
+        userEmail?.toLowerCase() === BOOTSTRAPPED_ADMIN_EMAIL.toLowerCase();
+      let adminFlag = isBootstrap;
+      if (!adminFlag) {
+        try {
+          const adminDoc = await getDoc(doc(db, 'admins', uid));
+          adminFlag = adminDoc.exists();
+        } catch {
+          adminFlag = false;
+        }
+      }
+      if (!cancelled) {
+        setIsAdmin(adminFlag);
+        setAdminCheckDone(true);
+      }
+
+      // 2. Load or initialize UserProfile
+      const profilePath = `users/${uid}`;
+      try {
+        const snap = await getDoc(doc(db, 'users', uid));
+        if (snap.exists()) {
+          const d = snap.data() as Record<string, unknown>;
+          if (!cancelled) {
+            setProfile({
+              uid,
+              displayName: String(d.displayName || user?.displayName || 'Client'),
+              email: String(d.email || userEmail || ''),
+              phone: String(d.phone || ''),
+              preferredRegions: String(d.preferredRegions || ''),
+              budgetRange: String(d.budgetRange || ''),
+              createdAt: (d.createdAt as Timestamp) || null,
+              updatedAt: (d.updatedAt as Timestamp) || null,
+            });
+          }
+        } else if (userEmail) {
+          const displayName = (
+            user?.displayName ||
+            userEmail.split('@')[0] ||
+            'Private Client'
+          ).slice(0, 120);
+          await setDoc(doc(db, 'users', uid), {
+            uid,
+            displayName,
+            email: userEmail.slice(0, 160),
+            phone: '',
+            preferredRegions: '',
+            budgetRange: '',
+            createdAt: serverTimestamp(),
+            updatedAt: serverTimestamp(),
+          });
+          if (!cancelled) {
+            setProfile({
+              uid,
+              displayName,
+              email: userEmail,
+              phone: '',
+              preferredRegions: '',
+              budgetRange: '',
+            });
+          }
+        }
+      } catch (error) {
+        handleFirestoreError(error, OperationType.GET, profilePath);
+      }
+    }
+
+    void initAccount();
+    return () => {
+      cancelled = true;
+    };
+  }, [authReady, uid, userEmail, emailVerified, user?.displayName]);
+
+  // Live listener: Client's Saved Properties (/users/{uid}/saved)
+  useEffect(() => {
+    if (!authReady || !uid || !emailVerified) return;
+    const savedPath = `users/${uid}/saved`;
+    const q = query(collection(db, savedPath), limit(50));
+    const unsub = onSnapshot(
+      q,
+      (snap) => {
+        const items: VelorasProperty[] = snap.docs.map((d) => {
+          const data = d.data() as Record<string, unknown>;
+          return {
+            id: String(data.propertyId || d.id),
+            slug: String(data.slug || d.id),
+            title: String(data.title || 'Luxury Residence'),
+            price: String(data.price || '$0'),
+            numericPrice: Number(data.numericPrice) || 0,
+            category:
+              (data.category as VelorasProperty['category']) || 'For Sale',
+            beds: String(data.beds || '4 Beds'),
+            baths: String(data.baths || '4 Full Baths'),
+            sqft: String(data.sqft || '4,200 sq.ft'),
+            image: String(
+              data.image || VELORAS_IMAGES.propertyGalleryDefaults[0]
+            ),
+            location: String(data.location || 'Prime Residence'),
+            description: '',
+          };
+        });
+        setSavedProperties(items);
+      },
+      (error) => {
+        handleFirestoreError(error, OperationType.LIST, savedPath);
+      }
+    );
+    return unsub;
+  }, [authReady, uid, emailVerified]);
+
+  // Live listener: Exclusive Off-Market Listings for verified signed-in clients
+  useEffect(() => {
+    if (!authReady || !uid || !emailVerified) return;
+    const path = 'listings';
+    const q = query(
+      collection(db, path),
+      where('visibility', '==', 'off_market'),
+      limit(30)
+    );
+    const unsub = onSnapshot(
+      q,
+      (snap) => {
+        setOffMarketListings(
+          snap.docs.map((d) =>
+            mapDocToAdminListing(d.id, d.data() as Record<string, unknown>)
+          )
+        );
+      },
+      (error) => {
+        handleFirestoreError(error, OperationType.LIST, path);
+      }
+    );
+    return unsub;
+  }, [authReady, uid, emailVerified]);
+
+  // Live listener: Client's own inquiries
+  useEffect(() => {
+    if (!authReady || !uid || !emailVerified) return;
+    const path = 'inquiries';
+    const q = query(
+      collection(db, path),
+      where('userId', '==', uid),
+      limit(40)
+    );
+    const unsub = onSnapshot(
+      q,
+      (snap) => {
+        const list = snap.docs.map((d) =>
+          mapDocToInquiry(d.id, d.data() as Record<string, unknown>)
+        );
+        list.sort(
+          (a, b) =>
+            (b.createdAt?.toMillis() || 0) - (a.createdAt?.toMillis() || 0)
+        );
+        setMyInquiries(list);
+      },
+      (error) => {
+        handleFirestoreError(error, OperationType.LIST, path);
+      }
+    );
+    return unsub;
+  }, [authReady, uid, emailVerified]);
+
+  // Admin-only listeners: All Listings & All Client Inquiries
+  useEffect(() => {
+    if (!authReady || !adminCheckDone || !isAdmin || !uid) return;
+    const listingsPath = 'listings';
+    const unsubListings = onSnapshot(
+      query(collection(db, listingsPath), limit(80)),
+      (snap) => {
+        const all = snap.docs.map((d) =>
+          mapDocToAdminListing(d.id, d.data() as Record<string, unknown>)
+        );
+        all.sort(
+          (a, b) =>
+            (b.updatedAt?.toMillis() || 0) - (a.updatedAt?.toMillis() || 0)
+        );
+        setAllAdminListings(all);
+        setPublicListings(all.filter((item) => item.visibility === 'public'));
+      },
+      (error) => {
+        handleFirestoreError(error, OperationType.LIST, listingsPath);
+      }
+    );
+
+    const inquiriesPath = 'inquiries';
+    const unsubInquiries = onSnapshot(
+      query(collection(db, inquiriesPath), limit(80)),
+      (snap) => {
+        const all = snap.docs.map((d) =>
+          mapDocToInquiry(d.id, d.data() as Record<string, unknown>)
+        );
+        all.sort(
+          (a, b) =>
+            (b.createdAt?.toMillis() || 0) - (a.createdAt?.toMillis() || 0)
+        );
+        setAllAdminInquiries(all);
+      },
+      (error) => {
+        handleFirestoreError(error, OperationType.LIST, inquiriesPath);
+      }
+    );
+
+    return () => {
+      unsubListings();
+      unsubInquiries();
+    };
+  }, [authReady, adminCheckDone, isAdmin, uid]);
+
+  const signIn = useCallback(async () => {
+    await signInWithGoogle();
+  }, []);
+
+  const signOut = useCallback(async () => {
+    await signOutUser();
+  }, []);
+
+  const saveProfile = useCallback(
+    async (updates: {
+      displayName: string;
+      phone: string;
+      preferredRegions: string;
+      budgetRange: string;
+    }) => {
+      if (!uid || !userEmail) return;
+      const path = `users/${uid}`;
+      const cleanName = updates.displayName.trim().slice(0, 120) || 'Client';
+      const cleanPhone = updates.phone.trim().slice(0, 40);
+      const cleanRegions = updates.preferredRegions.trim().slice(0, 200);
+      const cleanBudget = updates.budgetRange.trim().slice(0, 60);
+
+      try {
+        await updateDoc(doc(db, 'users', uid), {
+          displayName: cleanName,
+          phone: cleanPhone,
+          preferredRegions: cleanRegions,
+          budgetRange: cleanBudget,
+          updatedAt: serverTimestamp(),
+        });
+        setProfile((prev) =>
+          prev
+            ? {
+                ...prev,
+                displayName: cleanName,
+                phone: cleanPhone,
+                preferredRegions: cleanRegions,
+                budgetRange: cleanBudget,
+              }
+            : null
+        );
+      } catch (error) {
+        handleFirestoreError(error, OperationType.UPDATE, path);
+      }
+    },
+    [uid, userEmail]
+  );
+
+  const toggleSavedProperty = useCallback(
+    async (property: VelorasProperty): Promise<boolean> => {
+      if (!uid || !emailVerified) return false;
+      const savedId = sanitizeId(property.id);
+      const path = `users/${uid}/saved/${savedId}`;
+      const alreadySaved = savedProperties.some(
+        (p) => sanitizeId(p.id) === savedId
+      );
+      try {
+        if (alreadySaved) {
+          await deleteDoc(doc(db, 'users', uid, 'saved', savedId));
+          return false;
+        }
+        await setDoc(doc(db, 'users', uid, 'saved', savedId), {
+          userId: uid,
+          propertyId: savedId,
+          slug: property.slug.slice(0, 180),
+          title: property.title.slice(0, 180),
+          price: property.price.slice(0, 40),
+          numericPrice: Math.max(0, Math.min(1000000000, property.numericPrice)),
+          category: property.category,
+          image: sanitizeUrl(
+            property.image,
+            VELORAS_IMAGES.propertyGalleryDefaults[0]
+          ),
+          location: property.location.slice(0, 160),
+          beds: property.beds.slice(0, 40),
+          baths: property.baths.slice(0, 40),
+          sqft: property.sqft.slice(0, 40),
+          savedAt: serverTimestamp(),
+        });
+        return true;
+      } catch (error) {
+        handleFirestoreError(
+          error,
+          alreadySaved ? OperationType.DELETE : OperationType.CREATE,
+          path
+        );
+      }
+    },
+    [uid, emailVerified, savedProperties]
+  );
+
+  const createClientInquiry = useCallback(
+    async (payload: {
+      fullName: string;
+      email: string;
+      service: string;
+      budget?: string;
+      location?: string;
+      propertyTitle?: string;
+      message: string;
+    }) => {
+      if (!uid || !emailVerified) return;
+      const inquiryId = sanitizeId(`inq-${Date.now()}-${uid.slice(0, 6)}`);
+      const path = `inquiries/${inquiryId}`;
+      try {
+        const docPayload: Record<string, unknown> = {
+          userId: uid,
+          fullName: (payload.fullName || 'Private Client').trim().slice(0, 120),
+          email: payload.email.trim().slice(0, 160),
+          service: (payload.service || 'Private Inquiry').trim().slice(0, 80),
+          message: (payload.message || 'Requesting private advisory follow-up.')
+            .trim()
+            .slice(0, 2000),
+          status: 'new',
+          createdAt: serverTimestamp(),
+          updatedAt: serverTimestamp(),
+        };
+        if (payload.budget?.trim()) {
+          docPayload.budget = payload.budget.trim().slice(0, 80);
+        }
+        if (payload.location?.trim()) {
+          docPayload.location = payload.location.trim().slice(0, 120);
+        }
+        if (payload.propertyTitle?.trim()) {
+          docPayload.propertyTitle = payload.propertyTitle.trim().slice(0, 180);
+        }
+        await setDoc(doc(db, 'inquiries', inquiryId), docPayload);
+      } catch (error) {
+        handleFirestoreError(error, OperationType.CREATE, path);
+      }
+    },
+    [uid, emailVerified]
+  );
+
+  const updateMyInquiryMessage = useCallback(
+    async (id: string, message: string) => {
+      if (!uid) return;
+      const safeId = sanitizeId(id);
+      const path = `inquiries/${safeId}`;
+      try {
+        await updateDoc(doc(db, 'inquiries', safeId), {
+          message: message.trim().slice(0, 2000),
+          updatedAt: serverTimestamp(),
+        });
+      } catch (error) {
+        handleFirestoreError(error, OperationType.UPDATE, path);
+      }
+    },
+    [uid]
+  );
+
+  const createListing = useCallback(
+    async (input: AdminListingInput): Promise<string> => {
+      if (!uid || !isAdmin) {
+        throw new Error('Administrator access required.');
+      }
+      const listingId = sanitizeId(`vlr-${Date.now()}`);
+      const slug = `${sanitizeSlug(input.title)}-${listingId.slice(-5)}`;
+      const fallbackImg = VELORAS_IMAGES.propertyGalleryDefaults[0];
+      const safeImage = sanitizeUrl(input.image, fallbackImg);
+      const safeGallery = input.gallery
+        .map((g) => sanitizeUrl(g, ''))
+        .filter(Boolean)
+        .slice(0, 10);
+      if (safeGallery.length === 0) {
+        safeGallery.push(safeImage);
+      } else if (!safeGallery.includes(safeImage)) {
+        safeGallery.unshift(safeImage);
+        if (safeGallery.length > 10) safeGallery.length = 10;
+      }
+
+      const payload: Record<string, unknown> = {
+        slug,
+        title: input.title.trim().slice(0, 180),
+        price: input.price.trim().slice(0, 40),
+        numericPrice: Math.max(
+          0,
+          Math.min(1000000000, Math.round(Number(input.numericPrice) || 0))
+        ),
+        category: input.category,
+        visibility: input.visibility,
+        featured: Boolean(input.featured),
+        beds: input.beds.trim().slice(0, 40) || '4 Beds',
+        baths: input.baths.trim().slice(0, 40) || '4 Full Baths',
+        sqft: input.sqft.trim().slice(0, 40) || '4,800 sq.ft',
+        image: safeImage,
+        gallery: safeGallery,
+        location: input.location.trim().slice(0, 160),
+        description: input.description.trim().slice(0, 2000),
+        createdBy: uid,
+        createdAt: serverTimestamp(),
+        updatedAt: serverTimestamp(),
+      };
+      if (input.mlsNumber?.trim()) {
+        payload.mlsNumber = input.mlsNumber.trim().slice(0, 40);
+      }
+
+      const path = `listings/${listingId}`;
+      try {
+        await setDoc(doc(db, 'listings', listingId), payload);
+        return listingId;
+      } catch (error) {
+        handleFirestoreError(error, OperationType.CREATE, path);
+      }
+    },
+    [uid, isAdmin]
+  );
+
+  const updateListing = useCallback(
+    async (
+      listingId: string,
+      input: AdminListingInput,
+      existingDoc: AdminListingRecord
+    ) => {
+      if (!uid || !isAdmin) {
+        throw new Error('Administrator access required.');
+      }
+      const safeId = sanitizeId(listingId);
+      const fallbackImg = VELORAS_IMAGES.propertyGalleryDefaults[0];
+      const safeImage = sanitizeUrl(input.image, fallbackImg);
+      const safeGallery = input.gallery
+        .map((g) => sanitizeUrl(g, ''))
+        .filter(Boolean)
+        .slice(0, 10);
+      if (safeGallery.length === 0) {
+        safeGallery.push(safeImage);
+      } else if (!safeGallery.includes(safeImage)) {
+        safeGallery.unshift(safeImage);
+        if (safeGallery.length > 10) safeGallery.length = 10;
+      }
+
+      const updates: Record<string, unknown> = {
+        slug: existingDoc.slug.slice(0, 180),
+        title: input.title.trim().slice(0, 180),
+        price: input.price.trim().slice(0, 40),
+        numericPrice: Math.max(
+          0,
+          Math.min(1000000000, Math.round(Number(input.numericPrice) || 0))
+        ),
+        category: input.category,
+        visibility: input.visibility,
+        featured: Boolean(input.featured),
+        beds: input.beds.trim().slice(0, 40) || '4 Beds',
+        baths: input.baths.trim().slice(0, 40) || '4 Full Baths',
+        sqft: input.sqft.trim().slice(0, 40) || '4,800 sq.ft',
+        image: safeImage,
+        gallery: safeGallery,
+        location: input.location.trim().slice(0, 160),
+        description: input.description.trim().slice(0, 2000),
+        updatedAt: serverTimestamp(),
+      };
+      if (input.mlsNumber?.trim()) {
+        updates.mlsNumber = input.mlsNumber.trim().slice(0, 40);
+      }
+
+      const path = `listings/${safeId}`;
+      try {
+        await updateDoc(doc(db, 'listings', safeId), updates);
+      } catch (error) {
+        handleFirestoreError(error, OperationType.UPDATE, path);
+      }
+    },
+    [uid, isAdmin]
+  );
+
+  const deleteListing = useCallback(
+    async (listingId: string) => {
+      if (!uid || !isAdmin) return;
+      const safeId = sanitizeId(listingId);
+      const path = `listings/${safeId}`;
+      try {
+        await deleteDoc(doc(db, 'listings', safeId));
+      } catch (error) {
+        handleFirestoreError(error, OperationType.DELETE, path);
+      }
+    },
+    [uid, isAdmin]
+  );
+
+  const updateInquiryAdmin = useCallback(
+    async (
+      inquiryId: string,
+      status: InquiryStatus,
+      advisorNote: string,
+      _existingDoc: ClientInquiryRecord
+    ) => {
+      if (!uid || !isAdmin) return;
+      const safeId = sanitizeId(inquiryId);
+      const path = `inquiries/${safeId}`;
+      try {
+        await updateDoc(doc(db, 'inquiries', safeId), {
+          status,
+          advisorNote: advisorNote.trim().slice(0, 1000),
+          updatedAt: serverTimestamp(),
+        });
+      } catch (error) {
+        handleFirestoreError(error, OperationType.UPDATE, path);
+      }
+    },
+    [uid, isAdmin]
+  );
+
+  const deleteInquiryAdmin = useCallback(
+    async (inquiryId: string) => {
+      if (!uid || !isAdmin) return;
+      const safeId = sanitizeId(inquiryId);
+      const path = `inquiries/${safeId}`;
+      try {
+        await deleteDoc(doc(db, 'inquiries', safeId));
+      } catch (error) {
+        handleFirestoreError(error, OperationType.DELETE, path);
+      }
+    },
+    [uid, isAdmin]
+  );
+
+  const value = useMemo<FirebaseContextValue>(
+    () => ({
+      authReady,
+      user,
+      isAdmin,
+      adminCheckDone,
+      profile,
+      savedProperties,
+      publicListings,
+      offMarketListings,
+      allAdminListings,
+      myInquiries,
+      allAdminInquiries,
+      signIn,
+      signOut,
+      saveProfile,
+      toggleSavedProperty,
+      createClientInquiry,
+      updateMyInquiryMessage,
+      createListing,
+      updateListing,
+      deleteListing,
+      updateInquiryAdmin,
+      deleteInquiryAdmin,
+      refreshPublicListings,
+    }),
+    [
+      authReady,
+      user,
+      isAdmin,
+      adminCheckDone,
+      profile,
+      savedProperties,
+      publicListings,
+      offMarketListings,
+      allAdminListings,
+      myInquiries,
+      allAdminInquiries,
+      signIn,
+      signOut,
+      saveProfile,
+      toggleSavedProperty,
+      createClientInquiry,
+      updateMyInquiryMessage,
+      createListing,
+      updateListing,
+      deleteListing,
+      updateInquiryAdmin,
+      deleteInquiryAdmin,
+      refreshPublicListings,
+    ]
+  );
+
+  return (
+    <FirebaseContext.Provider value={value}>
+      {children}
+    </FirebaseContext.Provider>
+  );
+}
+
+export function useFirebase() {
+  const ctx = useContext(FirebaseContext);
+  if (!ctx) {
+    throw new Error('useFirebase must be used inside FirebaseProvider');
+  }
+  return ctx;
+}

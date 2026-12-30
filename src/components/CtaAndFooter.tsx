@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from 'react';
+import { useFirebase } from '../context/FirebaseContext';
 import { FOOTER_SOCIALS, VELORAS_ICONS } from '../data/velorasData';
 
 import type { VelorasRoute } from './Navbar';
@@ -12,6 +13,7 @@ export function CtaSection({
   prefilledMessage,
   defaultService = '',
 }: CtaSectionProps) {
+  const { user, createClientInquiry } = useFirebase();
   const [fullName, setFullName] = useState('');
   const [email, setEmail] = useState('');
   const [service, setService] = useState(defaultService);
@@ -21,6 +23,15 @@ export function CtaSection({
   const [submitting, setSubmitting] = useState(false);
   const [status, setStatus] = useState<'idle' | 'success' | 'error'>('idle');
   const [errorText, setErrorText] = useState('');
+
+  useEffect(() => {
+    if (user?.email && !email) {
+      setEmail(user.email);
+    }
+    if (user?.displayName && !fullName) {
+      setFullName(user.displayName);
+    }
+  }, [user?.email, user?.displayName, email, fullName]);
 
   useEffect(() => {
     setService(defaultService);
@@ -62,6 +73,18 @@ export function CtaSection({
         );
         setStatus('error');
         return;
+      }
+
+      if (user?.emailVerified) {
+        await createClientInquiry({
+          fullName: fullName || user.displayName || 'Private Client',
+          email,
+          service: service || 'Private Consultation',
+          budget,
+          location,
+          message:
+            message || 'Private consultation requested via Velora’s website.',
+        });
       }
 
       setStatus('success');
@@ -447,6 +470,13 @@ export function FooterSection({
               <div className="footer-link-wrapper">
                 <p className="footer-link-title">Resources</p>
                 <div className="single-footer-link-list">
+                  <a
+                    href="/dashboard"
+                    className="footer-link"
+                    onClick={(e) => goRoute(e, '/dashboard')}
+                  >
+                    Private Client Portal
+                  </a>
                   <a
                     href="#footer"
                     className="footer-link"

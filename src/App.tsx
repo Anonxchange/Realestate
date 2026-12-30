@@ -32,6 +32,9 @@ import {
   TestimonialSection,
   VirtualTourSection,
 } from './components/VirtualTourAndTestimonials';
+import { AdminDashboardPage } from './components/AdminDashboardPage';
+import { ClientDashboardPage } from './components/ClientDashboardPage';
+import { useFirebase } from './context/FirebaseContext';
 import {
   BUY_PAGE_PROPERTIES,
   FEATURED_PROPERTIES,
@@ -83,6 +86,8 @@ function parsePathname(pathname: string): ParsedLocation {
   if (lower === '/blogs') return { route: '/blogs', slug: null };
   if (lower === '/license') return { route: '/license', slug: null };
   if (lower === '/careers') return { route: '/careers', slug: null };
+  if (lower === '/dashboard') return { route: '/dashboard', slug: null };
+  if (lower === '/admin') return { route: '/admin', slug: null };
 
   if (lower.startsWith('/properties/')) {
     const slug = decodeURIComponent(clean.slice('/properties/'.length));
@@ -119,6 +124,8 @@ const ROUTE_TITLES: Record<VelorasRoute, string> = {
   '/blogs': 'Insight & Blogs | Veloras - Luxury Real Estate',
   '/license': 'License | Veloras - Luxury Real Estate',
   '/careers': 'Careers | Veloras - Luxury Real Estate',
+  '/dashboard': 'Private Client Portal | Veloras',
+  '/admin': 'Admin Listing Studio | Veloras',
 };
 
 const ROUTE_DEFAULT_SERVICE: Record<VelorasRoute, string> = {
@@ -133,9 +140,20 @@ const ROUTE_DEFAULT_SERVICE: Record<VelorasRoute, string> = {
   '/blogs': '',
   '/license': '',
   '/careers': '',
+  '/dashboard': '',
+  '/admin': '',
 };
 
 export function App() {
+  const {
+    user,
+    savedProperties,
+    publicListings,
+    offMarketListings,
+    allAdminListings,
+    toggleSavedProperty,
+  } = useFirebase();
+
   const [locationState, setLocationState] = useState<ParsedLocation>(() =>
     parsePathname(window.location.pathname)
   );
@@ -147,9 +165,18 @@ export function App() {
   const [activeFilter, setActiveFilter] = useState<string | null>(null);
   const [activePropertyCache, setActivePropertyCache] =
     useState<VelorasProperty | null>(null);
-  const [cartItems, setCartItems] = useState<CartItem[]>([]);
+  const [guestCartItems, setGuestCartItems] = useState<CartItem[]>([]);
   const [prefilledMessage, setPrefilledMessage] = useState<string>('');
   const [mapsQuotaExceeded, setMapsQuotaExceeded] = useState(false);
+
+  const isSignedInClient = Boolean(user?.emailVerified);
+
+  const cartItems = useMemo<CartItem[]>(() => {
+    if (isSignedInClient) {
+      return savedProperties.map((property) => ({ property, quantity: 1 }));
+    }
+    return guestCartItems;
+  }, [isSignedInClient, savedProperties, guestCartItems]);
 
   useEffect(() => {
     const onQuotaExceeded = () => setMapsQuotaExceeded(true);
@@ -198,15 +225,25 @@ export function App() {
     };
   }, []);
 
-  const allLiveLuxury = useMemo(
-    () => [...liveFeatured, ...livePremium],
-    [liveFeatured, livePremium]
-  );
+  const allLiveLuxury = useMemo(() => {
+    const seen = new Set<string>();
+    const merged: VelorasProperty[] = [];
+    for (const item of [...publicListings, ...liveFeatured, ...livePremium]) {
+      if (!seen.has(item.id)) {
+        seen.add(item.id);
+        merged.push(item);
+      }
+    }
+    return merged;
+  }, [publicListings, liveFeatured, livePremium]);
 
   const allKnownProperties = useMemo(() => {
     const seen = new Set<string>();
     const list: VelorasProperty[] = [];
     for (const item of [
+      ...allAdminListings,
+      ...publicListings,
+      ...offMarketListings,
       ...FEATURED_PROPERTIES,
       ...PREMIUM_PROPERTIES,
       ...allLiveLuxury,
@@ -217,7 +254,7 @@ export function App() {
       }
     }
     return list;
-  }, [allLiveLuxury]);
+  }, [allAdminListings, publicListings, offMarketListings, allLiveLuxury]);
 
   const activeProperty = useMemo<VelorasProperty | null>(() => {
     if (locationState.route !== '/properties') return null;
@@ -410,36 +447,64 @@ export function App() {
     }
   }, []);
 
-  const handleToggleCart = useCallback((property: VelorasProperty) => {
-    setCartItems((prev) => {
-      const exists = prev.some((item) => item.property.id === property.id);
-      if (exists) {
-        return prev.filter((item) => item.property.id !== property.id);
+  const handleToggleCart = useCallback(
+    (property: VelorasProperty) => {
+      if (isSignedInClient) {
+        void toggleSavedProperty(property);
+        return;
       }
-      return [...prev, { property, quantity: 1 }];
-    });
-  }, []);
+      setGuestCartItems((prev) => {
+        const exists = prev.some((item) => item.property.id === property.id);
+        if (exists) {
+          return prev.filter((item) => item.property.id !== property.id);
+        }
+        return [...prev, { property, quantity: 1 }];
+      });
+    },
+    [isSignedInClient, toggleSavedProperty]
+  );
 
-  const handleRemoveCartItem = useCallback((propertyId: string) => {
-    setCartItems((prev) =>
-      prev.filter((item) => item.property.id !== propertyId)
-    );
-  }, []);
+  const handleRemoveCartItem = useCallback(
+    (propertyId: string) => {
+      if (isSignedInClient) {
+        const target = savedProperties.find((p) => p.id === propertyId);
+        if (target) {
+          void toggleSavedProperty(target);
+        }
+        return;
+      }
+      setGuestCartItems((prev) =>
+        prev.filter((item) => item.property.id !== propertyId)
+      );
+    },
+    [isSignedInClient, savedProperties, toggleSavedProperty]
+  );
 
   const handleClearCart = useCallback(() => {
-    setCartItems([]);
-  }, []);
-
-  const handleScheduleTour = useCallback((property: VelorasProperty) => {
-    const mlsSuffix = property.mlsNumber ? ` [MLS #${property.mlsNumber}]` : '';
-    setPrefilledMessage(
-      `I would like to schedule a private tour for ${property.title} (${property.price})${mlsSuffix}. Please share available viewing times.`
-    );
-    const contactEl = document.getElementById('contact');
-    if (contactEl) {
-      contactEl.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    if (isSignedInClient) {
+      for (const prop of savedProperties) {
+        void toggleSavedProperty(prop);
+      }
+      return;
     }
-  }, []);
+    setGuestCartItems([]);
+  }, [isSignedInClient, savedProperties, toggleSavedProperty]);
+
+  const handleScheduleTour = useCallback(
+    (property: VelorasProperty) => {
+      const mlsSuffix = property.mlsNumber ? ` [MLS #${property.mlsNumber}]` : '';
+      setPrefilledMessage(
+        `I would like to schedule a private tour for ${property.title} (${property.price})${mlsSuffix}. Please share available viewing times.`
+      );
+      const contactEl = document.getElementById('contact');
+      if (contactEl) {
+        contactEl.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        return;
+      }
+      handleNavigateRoute('/contact');
+    },
+    [handleNavigateRoute]
+  );
 
   const handleFinancingInquiry = useCallback((property: VelorasProperty) => {
     const mlsSuffix = property.mlsNumber ? ` [MLS #${property.mlsNumber}]` : '';
@@ -644,6 +709,22 @@ export function App() {
           />
         )}
 
+      {!isNotFound && locationState.route === '/dashboard' && (
+        <ClientDashboardPage
+          onSelectProperty={handleOpenProperty}
+          onScheduleTour={handleScheduleTour}
+          onOpenAdmin={() => handleNavigateRoute('/admin')}
+          onBrowseProperties={() => handleNavigateRoute('/buy')}
+        />
+      )}
+
+      {!isNotFound && locationState.route === '/admin' && (
+        <AdminDashboardPage
+          onSelectProperty={handleOpenProperty}
+          onOpenClientPortal={() => handleNavigateRoute('/dashboard')}
+        />
+      )}
+
       {!isNotFound && locationState.route === '/properties' && activeProperty && (
         <PropertyDetailPage
           property={activeProperty}
@@ -660,12 +741,14 @@ export function App() {
         />
       )}
 
-      {!isNotFound && (
-        <CtaSection
-          prefilledMessage={prefilledMessage}
-          defaultService={ctaDefaultService}
-        />
-      )}
+      {!isNotFound &&
+        locationState.route !== '/dashboard' &&
+        locationState.route !== '/admin' && (
+          <CtaSection
+            prefilledMessage={prefilledMessage}
+            defaultService={ctaDefaultService}
+          />
+        )}
 
       <FooterSection
         onNavigateRoute={handleNavigateRoute}

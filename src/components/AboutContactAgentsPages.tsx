@@ -5,6 +5,7 @@ import {
   VELORAS_VALUES,
   type VelorasAgent,
 } from '../data/velorasPagesData';
+import { useFirebase } from '../context/FirebaseContext';
 import { FaqSection } from './FaqSection';
 import {
   TestimonialSection,
@@ -130,6 +131,7 @@ interface ContactPageProps {
 }
 
 export function ContactPage({ prefilledMessage = '' }: ContactPageProps) {
+  const { user, profile, createClientInquiry } = useFirebase();
   const [fullName, setFullName] = useState('');
   const [email, setEmail] = useState('');
   const [phone, setPhone] = useState('');
@@ -138,6 +140,14 @@ export function ContactPage({ prefilledMessage = '' }: ContactPageProps) {
   const [submitting, setSubmitting] = useState(false);
   const [status, setStatus] = useState<'idle' | 'success' | 'error'>('idle');
   const [errorText, setErrorText] = useState('');
+
+  useEffect(() => {
+    if (user?.emailVerified) {
+      setFullName((prev) => prev || profile?.displayName || user.displayName || '');
+      setEmail((prev) => prev || profile?.email || user.email || '');
+      setPhone((prev) => prev || profile?.phone || '');
+    }
+  }, [user, profile]);
 
   useEffect(() => {
     if (prefilledMessage) {
@@ -173,6 +183,19 @@ export function ContactPage({ prefilledMessage = '' }: ContactPageProps) {
         );
         setStatus('error');
         return;
+      }
+      if (user?.emailVerified) {
+        try {
+          await createClientInquiry({
+            fullName: fullName.trim() || user.displayName || 'Veloras Client',
+            email: email.trim() || user.email || '',
+            service: topic || 'General Inquiry',
+            location: phone ? `Phone: ${phone}` : '',
+            message,
+          });
+        } catch {
+          // Primary /api/inquiries submission already succeeded
+        }
       }
       setStatus('success');
       setFullName('');
