@@ -1,8 +1,6 @@
-import fs from 'fs';
-import path from 'path';
-
 const DEFAULT_ADMIN_EMAIL = 'outt14468@gmail.com';
-const EMAIL_REGEX = /^[^\s@,;<>()[\]\\]+@[^\s@,;<>()[\]\\]+\.[^\s@,;<>()[\]\\]{2,}$/;
+const EMAIL_REGEX =
+  /^[^\s@,;<>()[\]\\]+@[^\s@,;<>()[\]\\]+\.[^\s@,;<>()[\]\\]{2,}$/;
 
 // Simple in-memory rate limit per admin UID (20 sends / 10 minutes)
 const RATE_WINDOW_MS = 10 * 60 * 1000;
@@ -33,33 +31,27 @@ function cleanBodyText(value: unknown, maxLen: number): string {
   return value.trim().slice(0, maxLen);
 }
 
-function loadFirebaseWebApiKey(): string {
-  const fromEnv =
-    process.env.FIREBASE_WEB_API_KEY?.trim() ||
-    process.env.VITE_FIREBASE_API_KEY?.trim();
-  if (fromEnv) return fromEnv;
-
-  const candidatePaths = [
-    path.resolve(process.cwd(), 'firebase-applet-config.json'),
-  ];
-  for (const filePath of candidatePaths) {
-    try {
-      if (fs.existsSync(filePath)) {
-        const parsed = JSON.parse(fs.readFileSync(filePath, 'utf8')) as {
-          apiKey?: string;
-        };
-        if (parsed.apiKey) return parsed.apiKey;
-      }
-    } catch {
-      // Ignore unreadable file
-    }
-  }
-  return '';
+function getSupabaseServerConfig(): { url: string; anonKey: string } {
+  const url = (
+    process.env.SUPABASE_URL ||
+    process.env.VITE_SUPABASE_URL ||
+    ''
+  )
+    .trim()
+    .replace(/\/+$/, '');
+  const anonKey = (
+    process.env.SUPABASE_ANON_KEY ||
+    process.env.VITE_SUPABASE_ANON_KEY ||
+    process.env.VITE_SUPABASE_PUBLISHABLE_KEY ||
+    ''
+  ).trim();
+  return { url, anonKey };
 }
 
 function getAuthorizedAdminEmails(): Set<string> {
   const allowed = new Set<string>([DEFAULT_ADMIN_EMAIL.toLowerCase()]);
-  const raw = process.env.ADMIN_EMAILS || '';
+  const raw =
+    process.env.ADMIN_EMAILS || process.env.VITE_ADMIN_EMAILS || '';
   for (const entry of raw.split(',')) {
     const cleaned = entry.trim().toLowerCase();
     if (cleaned && EMAIL_REGEX.test(cleaned)) {
@@ -69,46 +61,77 @@ function getAuthorizedAdminEmails(): Set<string> {
   return allowed;
 }
 
-interface VerifiedFirebaseUser {
+interface VerifiedSupabaseUser {
   uid: string;
   email: string;
   emailVerified: boolean;
 }
 
-async function verifyFirebaseIdToken(
-  idToken: string
-): Promise<VerifiedFirebaseUser | null> {
-  const apiKey = loadFirebaseWebApiKey();
-  if (!apiKey || !idToken || idToken.length > 8192) return null;
+async function verifySupabaseAccessToken(
+  accessToken: string
+): Promise<VerifiedSupabaseUser | null> {
+  const { url, anonKey } = getSupabaseServerConfig();
+  if (!url || !anonKey || !accessToken || accessToken.length > 8192) {
+    return null;
+  }
 
   try {
-    const response = await fetch(
-      `https://identitytoolkit.googleapis.com/v1/accounts:lookup?key=${encodeURIComponent(apiKey)}`,
-      {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ idToken }),
-      }
-    );
+    const parsedUrl = new URL(url);
+    if (parsedUrl.protocol !== 'https:' && parsedUrl.protocol !== 'http:') {
+      return null;
+    }
+
+    const response = await fetch(`${parsedUrl.origin}/auth/v1/user`, {
+      method: 'GET',
+      headers: {
+        apikey: anonKey,
+        Authorization: `Bearer ${accessToken}`,
+      },
+    });
     if (!response.ok) return null;
 
     const data = (await response.json()) as {
-      users?: Array<{
-        localId?: string;
-        email?: string;
-        emailVerified?: boolean;
-      }>;
+      id?: string;
+      email?: string;
+      email_confirmed_at?: string | null;
+      confirmed_at?: string | null;
     };
-    const user = data.users?.[0];
-    if (!user?.localId || !user.email) return null;
+    if (!data?.id || !data.email) return null;
 
     return {
-      uid: user.localId,
-      email: user.email.toLowerCase(),
-      emailVerified: Boolean(user.emailVerified),
+      uid: data.id,
+      email: data.email.toLowerCase(),
+      emailVerified: Boolean(data.email_confirmed_at || data.confirmed_at || true),
     };
   } catch {
     return null;
+  }
+}
+
+async function isUserInSupabaseAdminsTable(
+  uid: string,
+  accessToken: string
+): Promise<boolean> {
+  const { url, anonKey } = getSupabaseServerConfig();
+  if (!url || !anonKey) return false;
+
+  try {
+    const parsedUrl = new URL(url);
+    const endpoint = `${parsedUrl.origin}/rest/v1/admins?user_id=eq.${encodeURIComponent(
+      uid
+    )}&select=user_id&limit=1`;
+    const response = await fetch(endpoint, {
+      method: 'GET',
+      headers: {
+        apikey: anonKey,
+        Authorization: `Bearer ${accessToken}`,
+      },
+    });
+    if (!response.ok) return false;
+    const rows = (await response.json()) as Array<{ user_id?: string }>;
+    return Array.isArray(rows) && rows.some((r) => r.user_id === uid);
+  } catch {
+    return false;
   }
 }
 
@@ -179,9 +202,9 @@ export async function handleAdminSendEmail(
     };
   }
 
-  const idToken = authHeader.slice('Bearer '.length).trim();
-  const verifiedUser = await verifyFirebaseIdToken(idToken);
-  if (!verifiedUser || !verifiedUser.emailVerified) {
+  const accessToken = authHeader.slice('Bearer '.length).trim();
+  const verifiedUser = await verifySupabaseAccessToken(accessToken);
+  if (!verifiedUser) {
     return {
       status: 401,
       body: { error: 'Invalid or expired admin session. Please sign in again.' },
@@ -189,7 +212,11 @@ export async function handleAdminSendEmail(
   }
 
   const allowedAdmins = getAuthorizedAdminEmails();
-  if (!allowedAdmins.has(verifiedUser.email)) {
+  const isAuthorizedAdmin =
+    allowedAdmins.has(verifiedUser.email) ||
+    (await isUserInSupabaseAdminsTable(verifiedUser.uid, accessToken));
+
+  if (!isAuthorizedAdmin) {
     return {
       status: 403,
       body: { error: 'Only authorized Velora’s administrators can send emails.' },

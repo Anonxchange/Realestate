@@ -1,0 +1,376 @@
+-- ============================================================================
+-- Velora's Real Estate — Supabase PostgreSQL Schema & Row Level Security (RLS)
+-- ============================================================================
+-- Run this entire script once in your Supabase Dashboard -> SQL Editor.
+-- It is safe to re-run (idempotent).
+--
+-- After creating your admin account on the site, grant yourself admin access
+-- (if your email differs from outt14468@gmail.com) by running:
+--
+--   insert into public.admins (user_id, email)
+--   select id, lower(email) from auth.users
+--   where lower(email) = 'YOUR_ADMIN_EMAIL@example.com'
+--   on conflict (user_id) do nothing;
+-- ============================================================================
+
+create extension if not exists pgcrypto;
+
+-- 1. Profiles ----------------------------------------------------------------
+create table if not exists public.profiles (
+  id uuid primary key references auth.users (id) on delete cascade,
+  display_name text not null default 'Private Client' check (char_length(display_name) <= 120),
+  email text not null check (char_length(email) <= 160),
+  phone text not null default '' check (char_length(phone) <= 40),
+  preferred_regions text not null default '' check (char_length(preferred_regions) <= 200),
+  budget_range text not null default '' check (char_length(budget_range) <= 60),
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now()
+);
+
+-- 2. Admins ------------------------------------------------------------------
+create table if not exists public.admins (
+  user_id uuid primary key references auth.users (id) on delete cascade,
+  email text not null check (char_length(email) <= 160),
+  created_at timestamptz not null default now()
+);
+
+-- Helper: check if the current authenticated JWT belongs to an authorized admin
+create or replace function public.is_veloras_admin()
+returns boolean
+language sql
+stable
+security definer
+set search_path = public
+as $$
+  select
+    auth.uid() is not null
+    and (
+      exists (
+        select 1 from public.admins a where a.user_id = auth.uid()
+      )
+      or lower(coalesce(auth.jwt() ->> 'email', '')) = 'outt14468@gmail.com'
+    );
+$$;
+
+revoke all on function public.is_veloras_admin() from public;
+grant execute on function public.is_veloras_admin() to authenticated, anon;
+
+-- Auto-create profile row (and bootstrap admin if matching) on auth.users signup
+create or replace function public.handle_new_veloras_user()
+returns trigger
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  v_email text := lower(coalesce(new.email, ''));
+  v_name text := coalesce(
+    nullif(trim(new.raw_user_meta_data ->> 'full_name'), ''),
+    nullif(trim(new.raw_user_meta_data ->> 'name'), ''),
+    split_part(v_email, '@', 1),
+    'Private Client'
+  );
+begin
+  insert into public.profiles (id, display_name, email)
+  values (new.id, left(v_name, 120), left(v_email, 160))
+  on conflict (id) do nothing;
+
+  if v_email = 'outt14468@gmail.com' then
+    insert into public.admins (user_id, email)
+    values (new.id, v_email)
+    on conflict (user_id) do nothing;
+  end if;
+
+  return new;
+end;
+$$;
+
+drop trigger if exists on_auth_user_created_veloras on auth.users;
+create trigger on_auth_user_created_veloras
+  after insert on auth.users
+  for each row execute function public.handle_new_veloras_user();
+
+-- 3. Listings (Admin-created listings + overrides for built-in catalog) ------
+create table if not exists public.listings (
+  id text primary key check (char_length(id) between 1 and 120),
+  slug text not null check (char_length(slug) between 1 and 180),
+  title text not null check (char_length(title) between 2 and 180),
+  price text not null check (char_length(price) between 2 and 40),
+  numeric_price bigint not null default 0 check (numeric_price >= 0 and numeric_price <= 1000000000),
+  category text not null default 'For Sale' check (
+    category in (
+      'For Sale',
+      'For Rent',
+      'Coming Soon',
+      'Pending',
+      'Under Contract',
+      'Sold Out',
+      'Leased',
+      'Off Market'
+    )
+  ),
+  visibility text not null default 'public' check (visibility in ('public', 'off_market', 'draft')),
+  featured boolean not null default false,
+  beds text not null default '4 Beds' check (char_length(beds) <= 40),
+  baths text not null default '4 Full Baths' check (char_length(baths) <= 40),
+  sqft text not null default '4,500 sq.ft' check (char_length(sqft) <= 40),
+  image text not null check (char_length(image) <= 600),
+  gallery jsonb not null default '[]'::jsonb,
+  location text not null check (char_length(location) between 2 and 160),
+  description text not null default '' check (char_length(description) <= 2000),
+  mls_number text check (mls_number is null or char_length(mls_number) <= 40),
+  created_by uuid references auth.users (id) on delete set null,
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now()
+);
+
+create index if not exists idx_listings_visibility on public.listings (visibility);
+create index if not exists idx_listings_updated_at on public.listings (updated_at desc);
+
+-- 4. Hidden Built-In Catalog Tombstones --------------------------------------
+create table if not exists public.hidden_catalog (
+  listing_id text primary key check (char_length(listing_id) between 1 and 120),
+  hidden boolean not null default true,
+  updated_by uuid references auth.users (id) on delete set null,
+  updated_at timestamptz not null default now()
+);
+
+-- 5. Saved Properties (Private per user) -------------------------------------
+create table if not exists public.saved_properties (
+  user_id uuid not null references auth.users (id) on delete cascade,
+  property_id text not null check (char_length(property_id) between 1 and 120),
+  slug text not null check (char_length(slug) <= 180),
+  title text not null check (char_length(title) <= 180),
+  price text not null check (char_length(price) <= 40),
+  numeric_price bigint not null default 0 check (numeric_price >= 0 and numeric_price <= 1000000000),
+  category text not null default 'For Sale',
+  image text not null check (char_length(image) <= 600),
+  location text not null check (char_length(location) <= 160),
+  beds text not null default '4 Beds' check (char_length(beds) <= 40),
+  baths text not null default '4 Full Baths' check (char_length(baths) <= 40),
+  sqft text not null default '4,200 sq.ft' check (char_length(sqft) <= 40),
+  saved_at timestamptz not null default now(),
+  primary key (user_id, property_id)
+);
+
+create index if not exists idx_saved_properties_user on public.saved_properties (user_id, saved_at desc);
+
+-- 6. Client Inquiries --------------------------------------------------------
+create table if not exists public.inquiries (
+  id text primary key check (char_length(id) between 1 and 120),
+  user_id uuid not null references auth.users (id) on delete cascade,
+  full_name text not null check (char_length(full_name) between 1 and 120),
+  email text not null check (char_length(email) between 3 and 160),
+  service text not null default 'Private Inquiry' check (char_length(service) <= 80),
+  budget text not null default '' check (char_length(budget) <= 80),
+  location text not null default '' check (char_length(location) <= 120),
+  property_title text not null default '' check (char_length(property_title) <= 180),
+  message text not null check (char_length(message) <= 2000),
+  status text not null default 'new' check (status in ('new', 'in_review', 'scheduled', 'closed')),
+  advisor_note text not null default '' check (char_length(advisor_note) <= 1000),
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now()
+);
+
+create index if not exists idx_inquiries_user on public.inquiries (user_id, created_at desc);
+create index if not exists idx_inquiries_created_at on public.inquiries (created_at desc);
+
+-- Prevent non-admin users from altering inquiry status, advisor_note, or owner
+create or replace function public.enforce_inquiry_client_update()
+returns trigger
+language plpgsql
+security definer
+set search_path = public
+as $$
+begin
+  if not public.is_veloras_admin() then
+    if new.user_id is distinct from old.user_id
+       or new.status is distinct from old.status
+       or new.advisor_note is distinct from old.advisor_note then
+      raise exception 'Only administrators can update inquiry status or advisor notes.';
+    end if;
+  end if;
+  new.updated_at := now();
+  return new;
+end;
+$$;
+
+drop trigger if exists trg_enforce_inquiry_client_update on public.inquiries;
+create trigger trg_enforce_inquiry_client_update
+  before update on public.inquiries
+  for each row execute function public.enforce_inquiry_client_update();
+
+-- 7. Official Brokerage Receipts & Documents ---------------------------------
+create table if not exists public.receipts (
+  id text primary key check (char_length(id) between 1 and 120),
+  receipt_number text not null unique check (char_length(receipt_number) between 3 and 60),
+  document_type text not null check (
+    document_type in (
+      'Holding Deposit Receipt',
+      'Earnest Money Receipt',
+      'Reservation & Offer Acknowledgment',
+      'Lease & Rent Receipt',
+      'Final Closing & Settlement Receipt',
+      'Brokerage Advisory Invoice'
+    )
+  ),
+  status text not null default 'Issued' check (
+    status in ('Paid', 'Held in Escrow', 'Pending Wire', 'Issued', 'Refunded', 'Void')
+  ),
+  client_uid uuid references auth.users (id) on delete set null,
+  client_name text not null check (char_length(client_name) between 1 and 120),
+  client_email text not null check (char_length(client_email) between 3 and 160),
+  client_phone text not null default '' check (char_length(client_phone) <= 40),
+  property_id text check (property_id is null or char_length(property_id) <= 120),
+  property_title text not null check (char_length(property_title) between 2 and 180),
+  property_address text not null check (char_length(property_address) between 2 and 200),
+  property_price text not null default '' check (char_length(property_price) <= 40),
+  currency text not null default 'USD' check (currency in ('USD', 'GBP')),
+  amount numeric(14, 2) not null default 0 check (amount >= 0 and amount <= 1000000000),
+  payment_method text not null default 'Wire Transfer' check (
+    payment_method in (
+      'Wire Transfer',
+      'Escrow Trust Account',
+      'Bank Transfer (BACS/CHAPS)',
+      'Cashier Check',
+      'ACH Transfer',
+      'Private Credit Card',
+      'Pending Settlement'
+    )
+  ),
+  payment_reference text not null default '' check (char_length(payment_reference) <= 120),
+  escrow_agent text not null default '' check (char_length(escrow_agent) <= 160),
+  transaction_date text not null check (char_length(transaction_date) between 4 and 40),
+  terms_and_notes text not null default '' check (char_length(terms_and_notes) <= 2000),
+  issued_by uuid references auth.users (id) on delete set null,
+  issued_by_email text not null check (char_length(issued_by_email) <= 160),
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now()
+);
+
+create index if not exists idx_receipts_client_email on public.receipts (lower(client_email));
+create index if not exists idx_receipts_client_uid on public.receipts (client_uid);
+create index if not exists idx_receipts_created_at on public.receipts (created_at desc);
+
+-- ============================================================================
+-- Row Level Security (RLS) Policies
+-- ============================================================================
+
+alter table public.profiles enable row level security;
+alter table public.admins enable row level security;
+alter table public.listings enable row level security;
+alter table public.hidden_catalog enable row level security;
+alter table public.saved_properties enable row level security;
+alter table public.inquiries enable row level security;
+alter table public.receipts enable row level security;
+
+-- Profiles policies
+drop policy if exists "profiles_select_own_or_admin" on public.profiles;
+create policy "profiles_select_own_or_admin" on public.profiles
+  for select using (id = auth.uid() or public.is_veloras_admin());
+
+drop policy if exists "profiles_insert_own" on public.profiles;
+create policy "profiles_insert_own" on public.profiles
+  for insert with check (id = auth.uid());
+
+drop policy if exists "profiles_update_own" on public.profiles;
+create policy "profiles_update_own" on public.profiles
+  for update using (id = auth.uid()) with check (id = auth.uid());
+
+-- Admins policies
+drop policy if exists "admins_select_own_or_admin" on public.admins;
+create policy "admins_select_own_or_admin" on public.admins
+  for select using (user_id = auth.uid() or public.is_veloras_admin());
+
+drop policy if exists "admins_manage_admin_only" on public.admins;
+create policy "admins_manage_admin_only" on public.admins
+  for all using (public.is_veloras_admin()) with check (public.is_veloras_admin());
+
+-- Listings policies
+drop policy if exists "listings_select_visibility" on public.listings;
+create policy "listings_select_visibility" on public.listings
+  for select using (
+    visibility = 'public'
+    or (visibility = 'off_market' and auth.uid() is not null)
+    or public.is_veloras_admin()
+  );
+
+drop policy if exists "listings_admin_write" on public.listings;
+create policy "listings_admin_write" on public.listings
+  for all using (public.is_veloras_admin()) with check (public.is_veloras_admin());
+
+-- Hidden catalog policies
+drop policy if exists "hidden_catalog_public_read" on public.hidden_catalog;
+create policy "hidden_catalog_public_read" on public.hidden_catalog
+  for select using (true);
+
+drop policy if exists "hidden_catalog_admin_write" on public.hidden_catalog;
+create policy "hidden_catalog_admin_write" on public.hidden_catalog
+  for all using (public.is_veloras_admin()) with check (public.is_veloras_admin());
+
+-- Saved properties policies
+drop policy if exists "saved_properties_owner_all" on public.saved_properties;
+create policy "saved_properties_owner_all" on public.saved_properties
+  for all using (user_id = auth.uid()) with check (user_id = auth.uid());
+
+-- Inquiries policies
+drop policy if exists "inquiries_select_owner_or_admin" on public.inquiries;
+create policy "inquiries_select_owner_or_admin" on public.inquiries
+  for select using (user_id = auth.uid() or public.is_veloras_admin());
+
+drop policy if exists "inquiries_insert_owner" on public.inquiries;
+create policy "inquiries_insert_owner" on public.inquiries
+  for insert with check (
+    user_id = auth.uid()
+    and status = 'new'
+    and advisor_note = ''
+  );
+
+drop policy if exists "inquiries_update_owner_or_admin" on public.inquiries;
+create policy "inquiries_update_owner_or_admin" on public.inquiries
+  for update using (user_id = auth.uid() or public.is_veloras_admin())
+  with check (user_id = auth.uid() or public.is_veloras_admin());
+
+drop policy if exists "inquiries_delete_admin" on public.inquiries;
+create policy "inquiries_delete_admin" on public.inquiries
+  for delete using (public.is_veloras_admin());
+
+-- Receipts policies
+drop policy if exists "receipts_select_client_or_admin" on public.receipts;
+create policy "receipts_select_client_or_admin" on public.receipts
+  for select using (
+    public.is_veloras_admin()
+    or (
+      auth.uid() is not null
+      and (
+        client_uid = auth.uid()
+        or lower(client_email) = lower(coalesce(auth.jwt() ->> 'email', ''))
+      )
+    )
+  );
+
+drop policy if exists "receipts_admin_write" on public.receipts;
+create policy "receipts_admin_write" on public.receipts
+  for all using (public.is_veloras_admin()) with check (public.is_veloras_admin());
+
+-- ============================================================================
+-- Enable Realtime Publication (safe to re-run)
+-- ============================================================================
+do $$
+declare
+  tbl text;
+begin
+  foreach tbl in array array['listings', 'hidden_catalog', 'saved_properties', 'inquiries', 'receipts']
+  loop
+    if not exists (
+      select 1
+      from pg_publication_tables
+      where pubname = 'supabase_realtime'
+        and schemaname = 'public'
+        and tablename = tbl
+    ) then
+      execute format('alter publication supabase_realtime add table public.%I', tbl);
+    end if;
+  end loop;
+end
+$$;

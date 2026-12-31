@@ -45,127 +45,114 @@ export function LoginPage({
   onBackHome,
   onOpenTerms,
 }: LoginPageProps) {
-  const { signIn, signInWithRedirect, authRedirectError } = useFirebase();
+  const {
+    supabaseConfigured,
+    signIn,
+    signInWithPassword,
+    signUpWithPassword,
+    authRedirectError,
+  } = useFirebase();
   const isAdminMode = mode === 'admin';
   const [view, setView] = useState<'signin' | 'signup'>(
     isAdminMode ? 'signin' : initialView
   );
+  const [fullName, setFullName] = useState('');
   const [email, setEmail] = useState('');
+  const [password, setPassword] = useState('');
   const [isProfessional, setIsProfessional] = useState(false);
   const [emailError, setEmailError] = useState('');
+  const [passwordError, setPasswordError] = useState('');
   const [authError, setAuthError] = useState('');
-  const [showRedirectOption, setShowRedirectOption] = useState(false);
+  const [authNotice, setAuthNotice] = useState('');
   const [submitting, setSubmitting] = useState(false);
 
   // Admin portal is strictly sign-in only (no account creation toggle)
   const isSignUp = !isAdminMode && view === 'signup';
-  const hasEmail = email.trim().length > 0;
+  const hasCredentials = email.trim().length > 0 && password.length >= 6;
   const activeError = authError || authRedirectError;
 
-  function formatAuthError(error: unknown): {
-    message: string;
-    offerRedirect: boolean;
-  } {
-    const code =
-      typeof error === 'object' && error !== null && 'code' in error
-        ? String((error as { code?: unknown }).code || '')
-        : '';
+  function formatSupabaseAuthError(error: unknown): string {
+    const raw =
+      error instanceof Error
+        ? error.message
+        : typeof error === 'object' && error !== null && 'message' in error
+          ? String((error as { message?: unknown }).message || '')
+          : '';
+    const lower = raw.toLowerCase();
 
-    if (code === 'auth/cancelled-popup-request') {
-      return { message: '', offerRedirect: false };
+    if (lower.includes('invalid login credentials')) {
+      return 'Incorrect email or password. Please check your credentials and try again.';
     }
-    if (code === 'auth/unauthorized-domain') {
-      return {
-        message: `This domain (${window.location.hostname}) is not authorized for Google Sign-In yet. Add it in Firebase Console → Authentication → Settings → Authorized domains.`,
-        offerRedirect: false,
-      };
+    if (lower.includes('email not confirmed')) {
+      return 'Please check your inbox and confirm your email address before signing in.';
     }
-    if (
-      code === 'auth/popup-closed-by-user' ||
-      code === 'auth/popup-blocked'
-    ) {
-      return {
-        message:
-          'Google sign-in popup was closed or blocked by your browser. You can try again or use full-page sign-in below.',
-        offerRedirect: true,
-      };
+    if (lower.includes('user already registered')) {
+      return 'An account with this email already exists. Switch to Sign in instead.';
     }
-    if (code === 'auth/network-request-failed') {
-      return {
-        message:
-          'Network error while connecting to Google Sign-In. Please check your connection and try again.',
-        offerRedirect: false,
-      };
+    if (lower.includes('provider is not enabled')) {
+      return 'Google Sign-In is not enabled in Supabase yet. Sign in with email and password above, or enable Google under Supabase → Authentication → Providers.';
     }
-    if (code === 'auth/operation-not-allowed') {
-      return {
-        message:
-          'Google Sign-In is not enabled on this Firebase project. Enable Google under Firebase Console → Authentication → Sign-in method.',
-        offerRedirect: false,
-      };
-    }
-    return {
-      message:
-        'Could not complete Google Sign-In with a popup. Try full-page sign-in below or refresh and try again.',
-      offerRedirect: true,
-    };
+    if (raw) return raw;
+    return 'Unable to complete authentication. Please try again.';
   }
 
-  function triggerGoogleSignIn(hint?: string) {
-    setAuthError('');
-    setShowRedirectOption(false);
-    setSubmitting(true);
-    try {
-      if (!isAdminMode && isProfessional) {
-        window.sessionStorage.setItem('veloras_professional_signup', '1');
-      } else {
-        window.sessionStorage.removeItem('veloras_professional_signup');
-      }
-    } catch {
-      // Ignore storage restriction in private/embedded contexts
-    }
-
-    // Invoke signIn synchronously from user click to avoid iOS/Safari popup blocking
-    void signIn(hint)
-      .catch((error: unknown) => {
-        const parsed = formatAuthError(error);
-        if (parsed.message) {
-          setAuthError(parsed.message);
-        }
-        setShowRedirectOption(parsed.offerRedirect);
-      })
-      .finally(() => {
-        setSubmitting(false);
-      });
-  }
-
-  async function triggerRedirectSignIn() {
-    setAuthError('');
-    setSubmitting(true);
-    try {
-      await signInWithRedirect(email.trim() || undefined);
-    } catch (error: unknown) {
-      const parsed = formatAuthError(error);
-      setAuthError(
-        parsed.message || 'Unable to start redirect sign-in. Please try again.'
-      );
-      setSubmitting(false);
-    }
-  }
-
-  function handleSubmit(e: React.FormEvent<HTMLFormElement>) {
+  async function handleSubmit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
-    const cleaned = email.trim();
-    if (!cleaned) {
+    setAuthError('');
+    setAuthNotice('');
+
+    const cleanedEmail = email.trim();
+    if (!cleanedEmail) {
       setEmailError('Please enter your email address.');
       return;
     }
-    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(cleaned)) {
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(cleanedEmail)) {
       setEmailError('Please enter a valid email address.');
       return;
     }
     setEmailError('');
-    triggerGoogleSignIn(cleaned);
+
+    if (password.length < 6) {
+      setPasswordError('Password must be at least 6 characters.');
+      return;
+    }
+    setPasswordError('');
+
+    setSubmitting(true);
+    try {
+      if (isSignUp) {
+        const result = await signUpWithPassword({
+          email: cleanedEmail,
+          password,
+          fullName: fullName.trim() || undefined,
+          isProfessional,
+        });
+        if (result.needsEmailConfirmation) {
+          setAuthNotice(
+            'Account created! Please check your email inbox to confirm your address, then sign in.'
+          );
+          setView('signin');
+        }
+      } else {
+        await signInWithPassword(cleanedEmail, password);
+      }
+    } catch (error: unknown) {
+      setAuthError(formatSupabaseAuthError(error));
+    } finally {
+      setSubmitting(false);
+    }
+  }
+
+  async function triggerGoogleSignIn() {
+    setAuthError('');
+    setAuthNotice('');
+    setSubmitting(true);
+    try {
+      await signIn(email.trim() || undefined);
+    } catch (error: unknown) {
+      setAuthError(formatSupabaseAuthError(error));
+      setSubmitting(false);
+    }
   }
 
   return (
@@ -213,7 +200,60 @@ export function LoginPage({
           </p>
         )}
 
+        {!supabaseConfigured && (
+          <div className="veloras-zauth-error" role="alert">
+            <p style={{ margin: 0 }}>
+              Supabase credentials are not configured yet. Add{' '}
+              <strong>VITE_SUPABASE_URL</strong> and{' '}
+              <strong>VITE_SUPABASE_ANON_KEY</strong> in your environment
+              variables to enable sign-in.
+            </p>
+          </div>
+        )}
+
+        {authNotice && (
+          <div
+            role="status"
+            style={{
+              background: '#eef2ff',
+              border: '1px solid #c7d2fe',
+              color: '#161b4c',
+              borderRadius: '12px',
+              padding: '12px 14px',
+              fontSize: '14px',
+              lineHeight: 1.5,
+              marginBottom: '16px',
+            }}
+          >
+            {authNotice}
+          </div>
+        )}
+
+        {activeError && (
+          <div className="veloras-zauth-error" role="alert">
+            <p style={{ margin: 0 }}>{activeError}</p>
+          </div>
+        )}
+
         <form className="veloras-zauth-form" onSubmit={handleSubmit} noValidate>
+          {isSignUp && (
+            <div className="veloras-zauth-field">
+              <label htmlFor="veloras-auth-name" className="veloras-zauth-label">
+                Full Name
+              </label>
+              <input
+                id="veloras-auth-name"
+                name="fullName"
+                type="text"
+                autoComplete="name"
+                placeholder="Your full name"
+                className="veloras-zauth-input"
+                value={fullName}
+                onChange={(e) => setFullName(e.target.value)}
+              />
+            </div>
+          )}
+
           <div className="veloras-zauth-field">
             <label htmlFor="veloras-auth-email" className="veloras-zauth-label">
               Email Address <span className="veloras-zauth-req">*</span>
@@ -223,6 +263,7 @@ export function LoginPage({
               name="email"
               type="email"
               autoComplete="email"
+              placeholder="name@example.com"
               className={`veloras-zauth-input${emailError ? ' has-error' : ''}`}
               value={email}
               onChange={(e) => {
@@ -237,6 +278,35 @@ export function LoginPage({
             )}
           </div>
 
+          <div className="veloras-zauth-field">
+            <label
+              htmlFor="veloras-auth-password"
+              className="veloras-zauth-label"
+            >
+              Password <span className="veloras-zauth-req">*</span>
+            </label>
+            <input
+              id="veloras-auth-password"
+              name="password"
+              type="password"
+              autoComplete={isSignUp ? 'new-password' : 'current-password'}
+              placeholder={
+                isSignUp ? 'At least 6 characters' : 'Enter your password'
+              }
+              className={`veloras-zauth-input${passwordError ? ' has-error' : ''}`}
+              value={password}
+              onChange={(e) => {
+                setPassword(e.target.value);
+                if (passwordError) setPasswordError('');
+              }}
+            />
+            {passwordError && (
+              <p className="veloras-zauth-field-error" role="alert">
+                {passwordError}
+              </p>
+            )}
+          </div>
+
           {isSignUp && (
             <label className="veloras-zauth-checkbox">
               <input
@@ -244,18 +314,24 @@ export function LoginPage({
                 checked={isProfessional}
                 onChange={(e) => setIsProfessional(e.target.checked)}
               />
-              <span>I am a professional</span>
+              <span>I am a real estate professional</span>
             </label>
           )}
 
           <button
             type="submit"
             className={`veloras-zauth-continue-btn${
-              hasEmail ? ' is-ready' : ''
+              hasCredentials ? ' is-ready' : ''
             }`}
-            disabled={submitting}
+            disabled={submitting || !supabaseConfigured}
           >
-            {submitting ? 'Continuing...' : 'Continue'}
+            {submitting
+              ? isSignUp
+                ? 'Creating account...'
+                : 'Signing in...'
+              : isSignUp
+                ? 'Create account'
+                : 'Sign in'}
           </button>
         </form>
 
@@ -270,7 +346,9 @@ export function LoginPage({
                   onClick={() => {
                     setView('signin');
                     setEmailError('');
+                    setPasswordError('');
                     setAuthError('');
+                    setAuthNotice('');
                   }}
                 >
                   Sign in
@@ -285,7 +363,9 @@ export function LoginPage({
                   onClick={() => {
                     setView('signup');
                     setEmailError('');
+                    setPasswordError('');
                     setAuthError('');
+                    setAuthNotice('');
                   }}
                 >
                   Create account
@@ -299,33 +379,12 @@ export function LoginPage({
           <span>OR</span>
         </div>
 
-        {activeError && (
-          <div className="veloras-zauth-error" role="alert">
-            <p style={{ margin: 0 }}>{activeError}</p>
-            {showRedirectOption && (
-              <button
-                type="button"
-                className="veloras-zauth-switch-btn"
-                style={{
-                  marginTop: 8,
-                  display: 'inline-block',
-                  fontWeight: 600,
-                }}
-                disabled={submitting}
-                onClick={() => void triggerRedirectSignIn()}
-              >
-                Use full-page Google sign-in instead
-              </button>
-            )}
-          </div>
-        )}
-
         <div className="veloras-zauth-providers">
           <button
             type="button"
             className="veloras-zauth-provider-btn"
-            disabled={submitting}
-            onClick={() => triggerGoogleSignIn(email.trim() || undefined)}
+            disabled={submitting || !supabaseConfigured}
+            onClick={() => void triggerGoogleSignIn()}
           >
             <GoogleMark />
             <span>Continue with Google</span>
