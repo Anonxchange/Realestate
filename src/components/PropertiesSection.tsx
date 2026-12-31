@@ -3,6 +3,8 @@ import {
   FEATURED_PROPERTIES,
   PREMIUM_PROPERTIES,
   VELORAS_ICONS,
+  getPropertyStatusClass,
+  isSoldPropertyStatus,
   type VelorasProperty,
 } from '../data/velorasData';
 import { VelorasButton } from './VelorasButton';
@@ -71,71 +73,77 @@ export function FeaturedPropertiesSection({
           <div className="featured-properties-area">
             <div className="properties-wrapper w-dyn-list">
               <div role="list" className="property-list w-dyn-items">
-                {finalProperties.map((property) => (
-                  <div key={property.id} role="listitem" className="w-dyn-item">
-                    <a
-                      href={`/properties/${property.slug}`}
-                      className="single-properties w-inline-block"
-                      onClick={(e: React.MouseEvent<HTMLAnchorElement>) => {
-                        e.preventDefault();
-                        onSelectProperty(property);
-                      }}
-                    >
-                      <div className="properties-thumbnail-wrapper">
-                        <img
-                          src={property.image}
-                          loading="lazy"
-                          alt={property.title}
-                          className="properties-image"
-                          onError={(e) => {
-                            e.currentTarget.src = FEATURED_PROPERTIES[0].image;
-                          }}
-                        />
-                        <p className="properties-category">
-                          {property.category}
-                        </p>
-                      </div>
-                      <div className="properties-content">
-                        <div className="properties-price-wrapper">
-                          <p className="properties-price">{property.price}</p>
-                          <p className="properties-name">{property.title}</p>
+                {finalProperties.map((property) => {
+                  const statusClass = getPropertyStatusClass(property.category);
+                  const isSold = isSoldPropertyStatus(property.category);
+                  return (
+                    <div key={property.id} role="listitem" className="w-dyn-item">
+                      <a
+                        href={`/properties/${property.slug}`}
+                        className={`single-properties w-inline-block${isSold ? ' is-sold-card' : ''}`}
+                        onClick={(e: React.MouseEvent<HTMLAnchorElement>) => {
+                          e.preventDefault();
+                          onSelectProperty(property);
+                        }}
+                      >
+                        <div className="properties-thumbnail-wrapper">
+                          <img
+                            src={property.image}
+                            loading="lazy"
+                            alt={property.title}
+                            className="properties-image"
+                            onError={(e) => {
+                              e.currentTarget.src = FEATURED_PROPERTIES[0].image;
+                            }}
+                          />
+                          <p
+                            className={`properties-category${statusClass ? ` ${statusClass}` : ''}`}
+                          >
+                            {property.category}
+                          </p>
                         </div>
-                        <div className="properties-infos">
-                          <div className="properties-info">
-                            <img
-                              src={VELORAS_ICONS.bed}
-                              loading="lazy"
-                              alt=""
-                            />
-                            <p className="properties-info-text">
-                              {property.beds}
-                            </p>
+                        <div className="properties-content">
+                          <div className="properties-price-wrapper">
+                            <p className="properties-price">{property.price}</p>
+                            <p className="properties-name">{property.title}</p>
                           </div>
-                          <div className="properties-info">
-                            <img
-                              src={VELORAS_ICONS.bath}
-                              loading="lazy"
-                              alt=""
-                            />
-                            <p className="properties-info-text">
-                              {property.baths}
-                            </p>
-                          </div>
-                          <div className="properties-info">
-                            <img
-                              src={VELORAS_ICONS.area}
-                              loading="lazy"
-                              alt=""
-                            />
-                            <p className="properties-info-text">
-                              {property.sqft}
-                            </p>
+                          <div className="properties-infos">
+                            <div className="properties-info">
+                              <img
+                                src={VELORAS_ICONS.bed}
+                                loading="lazy"
+                                alt=""
+                              />
+                              <p className="properties-info-text">
+                                {property.beds}
+                              </p>
+                            </div>
+                            <div className="properties-info">
+                              <img
+                                src={VELORAS_ICONS.bath}
+                                loading="lazy"
+                                alt=""
+                              />
+                              <p className="properties-info-text">
+                                {property.baths}
+                              </p>
+                            </div>
+                            <div className="properties-info">
+                              <img
+                                src={VELORAS_ICONS.area}
+                                loading="lazy"
+                                alt=""
+                              />
+                              <p className="properties-info-text">
+                                {property.sqft}
+                              </p>
+                            </div>
                           </div>
                         </div>
-                      </div>
-                    </a>
-                  </div>
-                ))}
+                      </a>
+                    </div>
+                  );
+                })}
               </div>
             </div>
 
@@ -192,73 +200,79 @@ export function PremiumPropertiesSection({
           <div className="featured-properties-area">
             <div className="properties-wrapper w-dyn-list">
               <div role="list" className="property-list w-dyn-items">
-                {displayedProperties.map((property) => (
-                  <div key={property.id} role="listitem" className="w-dyn-item">
-                    <a
-                      href={`/properties/${property.slug}`}
-                      className="single-properties premium w-inline-block"
-                      onClick={(e: React.MouseEvent<HTMLAnchorElement>) => {
-                        e.preventDefault();
-                        onSelectProperty(property);
-                      }}
-                    >
-                      <div className="properties-thumbnail-wrapper premium">
-                        <img
-                          src={property.image}
-                          loading="lazy"
-                          alt={property.title}
-                          className="properties-image"
-                          onError={(e) => {
-                            e.currentTarget.src = PREMIUM_PROPERTIES[0].image;
-                          }}
-                        />
-                        <p className="properties-category">
-                          {property.category}
-                        </p>
-                      </div>
-                      <div className="premium-properties-content">
-                        <div className="properties-content premium">
-                          <div className="properties-price-wrapper">
-                            <p className="properties-price">{property.price}</p>
-                            <p className="properties-name">{property.title}</p>
-                          </div>
-                          <div className="properties-infos">
-                            <div className="properties-info">
-                              <img
-                                src={VELORAS_ICONS.bed}
-                                loading="lazy"
-                                alt=""
-                              />
-                              <p className="properties-info-text">
-                                {property.beds}
-                              </p>
+                {displayedProperties.map((property) => {
+                  const statusClass = getPropertyStatusClass(property.category);
+                  const isSold = isSoldPropertyStatus(property.category);
+                  return (
+                    <div key={property.id} role="listitem" className="w-dyn-item">
+                      <a
+                        href={`/properties/${property.slug}`}
+                        className={`single-properties premium w-inline-block${isSold ? ' is-sold-card' : ''}`}
+                        onClick={(e: React.MouseEvent<HTMLAnchorElement>) => {
+                          e.preventDefault();
+                          onSelectProperty(property);
+                        }}
+                      >
+                        <div className="properties-thumbnail-wrapper premium">
+                          <img
+                            src={property.image}
+                            loading="lazy"
+                            alt={property.title}
+                            className="properties-image"
+                            onError={(e) => {
+                              e.currentTarget.src = PREMIUM_PROPERTIES[0].image;
+                            }}
+                          />
+                          <p
+                            className={`properties-category${statusClass ? ` ${statusClass}` : ''}`}
+                          >
+                            {property.category}
+                          </p>
+                        </div>
+                        <div className="premium-properties-content">
+                          <div className="properties-content premium">
+                            <div className="properties-price-wrapper">
+                              <p className="properties-price">{property.price}</p>
+                              <p className="properties-name">{property.title}</p>
                             </div>
-                            <div className="properties-info">
-                              <img
-                                src={VELORAS_ICONS.bath}
-                                loading="lazy"
-                                alt=""
-                              />
-                              <p className="properties-info-text">
-                                {property.baths}
-                              </p>
-                            </div>
-                            <div className="properties-info">
-                              <img
-                                src={VELORAS_ICONS.area}
-                                loading="lazy"
-                                alt=""
-                              />
-                              <p className="properties-info-text">
-                                {property.sqft}
-                              </p>
+                            <div className="properties-infos">
+                              <div className="properties-info">
+                                <img
+                                  src={VELORAS_ICONS.bed}
+                                  loading="lazy"
+                                  alt=""
+                                />
+                                <p className="properties-info-text">
+                                  {property.beds}
+                                </p>
+                              </div>
+                              <div className="properties-info">
+                                <img
+                                  src={VELORAS_ICONS.bath}
+                                  loading="lazy"
+                                  alt=""
+                                />
+                                <p className="properties-info-text">
+                                  {property.baths}
+                                </p>
+                              </div>
+                              <div className="properties-info">
+                                <img
+                                  src={VELORAS_ICONS.area}
+                                  loading="lazy"
+                                  alt=""
+                                />
+                                <p className="properties-info-text">
+                                  {property.sqft}
+                                </p>
+                              </div>
                             </div>
                           </div>
                         </div>
-                      </div>
-                    </a>
-                  </div>
-                ))}
+                      </a>
+                    </div>
+                  );
+                })}
               </div>
             </div>
 

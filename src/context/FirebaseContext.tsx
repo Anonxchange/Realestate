@@ -34,10 +34,126 @@ import {
   signInWithGoogleRedirect,
   signOutUser,
 } from '../firebase';
-import { VELORAS_IMAGES, type VelorasProperty } from '../data/velorasData';
+import {
+  FEATURED_PROPERTIES,
+  PREMIUM_PROPERTIES,
+  PROPERTY_STATUS_OPTIONS,
+  VELORAS_IMAGES,
+  type PropertyStatus,
+  type VelorasProperty,
+} from '../data/velorasData';
+import { GLOBAL_LUXURY_CATALOG } from '../data/globalLuxuryCatalog';
 
 export type ListingVisibility = 'public' | 'off_market' | 'draft';
 export type InquiryStatus = 'new' | 'in_review' | 'scheduled' | 'closed';
+
+export const RECEIPT_DOCUMENT_TYPES = [
+  'Holding Deposit Receipt',
+  'Earnest Money Receipt',
+  'Reservation & Offer Acknowledgment',
+  'Lease & Rent Receipt',
+  'Final Closing & Settlement Receipt',
+  'Brokerage Advisory Invoice',
+] as const;
+
+export type ReceiptDocumentType = (typeof RECEIPT_DOCUMENT_TYPES)[number];
+
+export const RECEIPT_STATUS_OPTIONS = [
+  'Paid',
+  'Held in Escrow',
+  'Pending Wire',
+  'Issued',
+  'Refunded',
+  'Void',
+] as const;
+
+export type ReceiptStatus = (typeof RECEIPT_STATUS_OPTIONS)[number];
+
+export const RECEIPT_PAYMENT_METHODS = [
+  'Wire Transfer',
+  'Escrow Trust Account',
+  'Bank Transfer (BACS/CHAPS)',
+  'Cashier Check',
+  'ACH Transfer',
+  'Private Credit Card',
+  'Pending Settlement',
+] as const;
+
+export type ReceiptPaymentMethod = (typeof RECEIPT_PAYMENT_METHODS)[number];
+export type ReceiptCurrency = 'USD' | 'GBP';
+
+export interface ReceiptRecord {
+  id: string;
+  receiptNumber: string;
+  documentType: ReceiptDocumentType;
+  status: ReceiptStatus;
+  clientUid?: string;
+  clientName: string;
+  clientEmail: string;
+  clientPhone?: string;
+  propertyId?: string;
+  propertyTitle: string;
+  propertyAddress: string;
+  propertyPrice?: string;
+  currency: ReceiptCurrency;
+  amount: number;
+  paymentMethod: ReceiptPaymentMethod;
+  paymentReference?: string;
+  escrowAgent?: string;
+  transactionDate: string;
+  termsAndNotes?: string;
+  issuedBy: string;
+  issuedByEmail: string;
+  createdAt?: Timestamp | null;
+  updatedAt?: Timestamp | null;
+}
+
+export interface ReceiptInput {
+  documentType: ReceiptDocumentType;
+  status: ReceiptStatus;
+  clientUid?: string;
+  clientName: string;
+  clientEmail: string;
+  clientPhone?: string;
+  propertyId?: string;
+  propertyTitle: string;
+  propertyAddress: string;
+  propertyPrice?: string;
+  currency: ReceiptCurrency;
+  amount: number;
+  paymentMethod: ReceiptPaymentMethod;
+  paymentReference?: string;
+  escrowAgent?: string;
+  transactionDate: string;
+  termsAndNotes?: string;
+}
+
+export function formatReceiptMoney(
+  amount: number,
+  currency: ReceiptCurrency
+): string {
+  const symbol = currency === 'GBP' ? '£' : '$';
+  const safe = Number.isFinite(amount) ? Math.max(0, amount) : 0;
+  return `${symbol}${safe.toLocaleString('en-US', {
+    minimumFractionDigits: 2,
+    maximumFractionDigits: 2,
+  })}`;
+}
+
+export const BUILT_IN_PROPERTY_IDS: ReadonlySet<string> = new Set([
+  ...FEATURED_PROPERTIES.map((p) => p.id),
+  ...PREMIUM_PROPERTIES.map((p) => p.id),
+  ...GLOBAL_LUXURY_CATALOG.map((p) => p.id),
+]);
+
+const VALID_STATUS_SET: ReadonlySet<string> = new Set(PROPERTY_STATUS_OPTIONS);
+
+export function normalizePropertyStatus(raw: unknown): PropertyStatus {
+  if (typeof raw === 'string' && VALID_STATUS_SET.has(raw)) {
+    return raw as PropertyStatus;
+  }
+  return 'For Sale';
+}
 
 export interface UserProfileRecord {
   uid: string;
@@ -101,8 +217,11 @@ interface FirebaseContextValue {
   publicListings: AdminListingRecord[];
   offMarketListings: AdminListingRecord[];
   allAdminListings: AdminListingRecord[];
+  hiddenCatalogIds: Set<string>;
   myInquiries: ClientInquiryRecord[];
   allAdminInquiries: ClientInquiryRecord[];
+  myReceipts: ReceiptRecord[];
+  allAdminReceipts: ReceiptRecord[];
   authRedirectError: string;
   signIn: (loginHint?: string) => Promise<void>;
   signInWithRedirect: (loginHint?: string) => Promise<void>;
@@ -133,6 +252,14 @@ interface FirebaseContextValue {
     input: AdminListingInput,
     existingDoc: AdminListingRecord
   ) => Promise<void>;
+  upsertAnyProperty: (
+    baseProperty: VelorasProperty,
+    overrides: Partial<AdminListingInput>
+  ) => Promise<void>;
+  setCatalogPropertyHidden: (
+    propertyId: string,
+    hidden: boolean
+  ) => Promise<void>;
   deleteListing: (listingId: string) => Promise<void>;
   updateInquiryAdmin: (
     inquiryId: string,
@@ -141,6 +268,13 @@ interface FirebaseContextValue {
     existingDoc: ClientInquiryRecord
   ) => Promise<void>;
   deleteInquiryAdmin: (inquiryId: string) => Promise<void>;
+  createReceipt: (input: ReceiptInput) => Promise<ReceiptRecord>;
+  updateReceipt: (
+    receiptId: string,
+    input: ReceiptInput,
+    existing: ReceiptRecord
+  ) => Promise<void>;
+  deleteReceipt: (receiptId: string) => Promise<void>;
   refreshPublicListings: () => Promise<void>;
 }
 
@@ -225,6 +359,62 @@ function mapDocToInquiry(
   };
 }
 
+function mapDocToReceipt(
+  id: string,
+  data: Record<string, unknown>
+): ReceiptRecord {
+  const rawDocType = String(data.documentType || 'Holding Deposit Receipt');
+  const documentType = (
+    RECEIPT_DOCUMENT_TYPES as readonly string[]
+  ).includes(rawDocType)
+    ? (rawDocType as ReceiptDocumentType)
+    : 'Holding Deposit Receipt';
+
+  const rawStatus = String(data.status || 'Issued');
+  const status = (RECEIPT_STATUS_OPTIONS as readonly string[]).includes(
+    rawStatus
+  )
+    ? (rawStatus as ReceiptStatus)
+    : 'Issued';
+
+  const rawPayment = String(data.paymentMethod || 'Wire Transfer');
+  const paymentMethod = (
+    RECEIPT_PAYMENT_METHODS as readonly string[]
+  ).includes(rawPayment)
+    ? (rawPayment as ReceiptPaymentMethod)
+    : 'Wire Transfer';
+
+  const currency: ReceiptCurrency = data.currency === 'GBP' ? 'GBP' : 'USD';
+
+  return {
+    id,
+    receiptNumber: String(data.receiptNumber || id.toUpperCase()),
+    documentType,
+    status,
+    clientUid: data.clientUid ? String(data.clientUid) : undefined,
+    clientName: String(data.clientName || 'Private Client'),
+    clientEmail: String(data.clientEmail || '').toLowerCase(),
+    clientPhone: data.clientPhone ? String(data.clientPhone) : undefined,
+    propertyId: data.propertyId ? String(data.propertyId) : undefined,
+    propertyTitle: String(data.propertyTitle || 'Luxury Residence'),
+    propertyAddress: String(data.propertyAddress || ''),
+    propertyPrice: data.propertyPrice ? String(data.propertyPrice) : undefined,
+    currency,
+    amount: Number(data.amount) || 0,
+    paymentMethod,
+    paymentReference: data.paymentReference
+      ? String(data.paymentReference)
+      : undefined,
+    escrowAgent: data.escrowAgent ? String(data.escrowAgent) : undefined,
+    transactionDate: String(data.transactionDate || ''),
+    termsAndNotes: data.termsAndNotes ? String(data.termsAndNotes) : undefined,
+    issuedBy: String(data.issuedBy || ''),
+    issuedByEmail: String(data.issuedByEmail || ''),
+    createdAt: (data.createdAt as Timestamp) || null,
+    updatedAt: (data.updatedAt as Timestamp) || null,
+  };
+}
+
 export function FirebaseProvider({ children }: { children: React.ReactNode }) {
   const [authReady, setAuthReady] = useState(false);
   const [user, setUser] = useState<User | null>(null);
@@ -241,10 +431,15 @@ export function FirebaseProvider({ children }: { children: React.ReactNode }) {
   const [allAdminListings, setAllAdminListings] = useState<
     AdminListingRecord[]
   >([]);
+  const [hiddenCatalogIds, setHiddenCatalogIds] = useState<Set<string>>(
+    () => new Set()
+  );
   const [myInquiries, setMyInquiries] = useState<ClientInquiryRecord[]>([]);
   const [allAdminInquiries, setAllAdminInquiries] = useState<
     ClientInquiryRecord[]
   >([]);
+  const [myReceipts, setMyReceipts] = useState<ReceiptRecord[]>([]);
+  const [allAdminReceipts, setAllAdminReceipts] = useState<ReceiptRecord[]>([]);
 
   const [authRedirectError, setAuthRedirectError] = useState('');
 
@@ -281,7 +476,7 @@ export function FirebaseProvider({ children }: { children: React.ReactNode }) {
     };
   }, []);
 
-  // Load public listings once on mount (strictly bounded with limit)
+  // Load public listings and hidden catalog tombstones once on mount (strictly bounded with limit)
   const refreshPublicListings = useCallback(async () => {
     const path = 'listings';
     try {
@@ -297,6 +492,22 @@ export function FirebaseProvider({ children }: { children: React.ReactNode }) {
       setPublicListings(rows);
     } catch (error) {
       handleFirestoreError(error, OperationType.LIST, path);
+    }
+
+    try {
+      const hiddenSnap = await getDocs(
+        query(collection(db, 'hiddenCatalog'), limit(500))
+      );
+      const hiddenSet = new Set<string>();
+      for (const d of hiddenSnap.docs) {
+        const data = d.data() as Record<string, unknown>;
+        if (data.hidden !== false) {
+          hiddenSet.add(String(data.listingId || d.id));
+        }
+      }
+      setHiddenCatalogIds(hiddenSet);
+    } catch {
+      // Non-fatal if rules are still deploying
     }
   }, []);
 
@@ -320,6 +531,8 @@ export function FirebaseProvider({ children }: { children: React.ReactNode }) {
       setAllAdminListings([]);
       setMyInquiries([]);
       setAllAdminInquiries([]);
+      setMyReceipts([]);
+      setAllAdminReceipts([]);
       return;
     }
 
@@ -490,7 +703,35 @@ export function FirebaseProvider({ children }: { children: React.ReactNode }) {
     return unsub;
   }, [authReady, uid, emailVerified]);
 
-  // Admin-only listeners: All Listings & All Client Inquiries
+  // Live listener: Client's own official brokerage receipts
+  useEffect(() => {
+    if (!authReady || !uid || !emailVerified || !userEmail) return;
+    const path = 'receipts';
+    const q = query(
+      collection(db, path),
+      where('clientEmail', '==', userEmail.toLowerCase()),
+      limit(50)
+    );
+    const unsub = onSnapshot(
+      q,
+      (snap) => {
+        const list = snap.docs.map((d) =>
+          mapDocToReceipt(d.id, d.data() as Record<string, unknown>)
+        );
+        list.sort(
+          (a, b) =>
+            (b.createdAt?.toMillis() || 0) - (a.createdAt?.toMillis() || 0)
+        );
+        setMyReceipts(list);
+      },
+      (error) => {
+        handleFirestoreError(error, OperationType.LIST, path);
+      }
+    );
+    return unsub;
+  }, [authReady, uid, emailVerified, userEmail]);
+
+  // Admin-only listeners: All Listings, Inquiries, Hidden Catalog & Official Receipts
   useEffect(() => {
     if (!authReady || !adminCheckDone || !isAdmin || !uid) return;
     const listingsPath = 'listings';
@@ -530,9 +771,47 @@ export function FirebaseProvider({ children }: { children: React.ReactNode }) {
       }
     );
 
+    const hiddenPath = 'hiddenCatalog';
+    const unsubHidden = onSnapshot(
+      query(collection(db, hiddenPath), limit(500)),
+      (snap) => {
+        const nextSet = new Set<string>();
+        for (const d of snap.docs) {
+          const data = d.data() as Record<string, unknown>;
+          if (data.hidden !== false) {
+            nextSet.add(String(data.listingId || d.id));
+          }
+        }
+        setHiddenCatalogIds(nextSet);
+      },
+      () => {
+        // Ignore if hiddenCatalog rules are deploying
+      }
+    );
+
+    const receiptsPath = 'receipts';
+    const unsubReceipts = onSnapshot(
+      query(collection(db, receiptsPath), limit(100)),
+      (snap) => {
+        const all = snap.docs.map((d) =>
+          mapDocToReceipt(d.id, d.data() as Record<string, unknown>)
+        );
+        all.sort(
+          (a, b) =>
+            (b.createdAt?.toMillis() || 0) - (a.createdAt?.toMillis() || 0)
+        );
+        setAllAdminReceipts(all);
+      },
+      (error) => {
+        handleFirestoreError(error, OperationType.LIST, receiptsPath);
+      }
+    );
+
     return () => {
       unsubListings();
       unsubInquiries();
+      unsubHidden();
+      unsubReceipts();
     };
   }, [authReady, adminCheckDone, isAdmin, uid]);
 
@@ -799,12 +1078,7 @@ export function FirebaseProvider({ children }: { children: React.ReactNode }) {
           safeGallery.push(safeImage);
         }
 
-        const safeCategory: VelorasProperty['category'] =
-          prop.category === 'For Rent' ||
-          prop.category === 'New Arrival' ||
-          prop.category === 'Active'
-            ? prop.category
-            : 'For Sale';
+        const safeCategory = normalizePropertyStatus(prop.category);
 
         const payload: Record<string, unknown> = {
           slug: safeSlug,
@@ -855,6 +1129,43 @@ export function FirebaseProvider({ children }: { children: React.ReactNode }) {
     [uid, isAdmin, allAdminListings]
   );
 
+  const syncBuiltInHiddenState = useCallback(
+    async (listingId: string, hidden: boolean) => {
+      if (!uid || !isAdmin) return;
+      const safeId = sanitizeId(listingId);
+      try {
+        if (hidden) {
+          await setDoc(doc(db, 'hiddenCatalog', safeId), {
+            listingId: safeId,
+            hidden: true,
+            updatedBy: uid,
+            updatedAt: serverTimestamp(),
+          });
+          setHiddenCatalogIds((prev) => {
+            const next = new Set(prev);
+            next.add(safeId);
+            return next;
+          });
+        } else {
+          await deleteDoc(doc(db, 'hiddenCatalog', safeId));
+          setHiddenCatalogIds((prev) => {
+            if (!prev.has(safeId)) return prev;
+            const next = new Set(prev);
+            next.delete(safeId);
+            return next;
+          });
+        }
+      } catch (error) {
+        handleFirestoreError(
+          error,
+          hidden ? OperationType.WRITE : OperationType.DELETE,
+          `hiddenCatalog/${safeId}`
+        );
+      }
+    },
+    [uid, isAdmin]
+  );
+
   const updateListing = useCallback(
     async (
       listingId: string,
@@ -878,15 +1189,23 @@ export function FirebaseProvider({ children }: { children: React.ReactNode }) {
         if (safeGallery.length > 10) safeGallery.length = 10;
       }
 
+      const safeTitle = input.title.trim().slice(0, 180) || 'Luxury Residence';
+      const safePrice = input.price.trim().slice(0, 40) || '$1,000,000';
+      const safeLocation = input.location.trim().slice(0, 160) || 'Prime Location';
+      const rawDesc = input.description.trim();
+      const safeDesc = (
+        rawDesc.length >= 5 ? rawDesc : `Luxury residence in ${safeLocation}.`
+      ).slice(0, 2000);
+
       const updates: Record<string, unknown> = {
-        slug: existingDoc.slug.slice(0, 180),
-        title: input.title.trim().slice(0, 180),
-        price: input.price.trim().slice(0, 40),
+        slug: sanitizeSlug(existingDoc.slug || safeTitle),
+        title: safeTitle.length >= 2 ? safeTitle : 'Luxury Residence',
+        price: safePrice.length >= 2 ? safePrice : '$1,000,000',
         numericPrice: Math.max(
           0,
           Math.min(1000000000, Math.round(Number(input.numericPrice) || 0))
         ),
-        category: input.category,
+        category: normalizePropertyStatus(input.category),
         visibility: input.visibility,
         featured: Boolean(input.featured),
         beds: input.beds.trim().slice(0, 40) || '4 Beds',
@@ -894,8 +1213,8 @@ export function FirebaseProvider({ children }: { children: React.ReactNode }) {
         sqft: input.sqft.trim().slice(0, 40) || '4,800 sq.ft',
         image: safeImage,
         gallery: safeGallery,
-        location: input.location.trim().slice(0, 160),
-        description: input.description.trim().slice(0, 2000),
+        location: safeLocation.length >= 2 ? safeLocation : 'Prime Location',
+        description: safeDesc,
         updatedAt: serverTimestamp(),
       };
       if (input.mlsNumber?.trim()) {
@@ -905,17 +1224,155 @@ export function FirebaseProvider({ children }: { children: React.ReactNode }) {
       const path = `listings/${safeId}`;
       try {
         await updateDoc(doc(db, 'listings', safeId), updates);
+        if (BUILT_IN_PROPERTY_IDS.has(safeId)) {
+          await syncBuiltInHiddenState(safeId, input.visibility !== 'public');
+        }
       } catch (error) {
         handleFirestoreError(error, OperationType.UPDATE, path);
       }
     },
-    [uid, isAdmin]
+    [uid, isAdmin, syncBuiltInHiddenState]
+  );
+
+  const upsertAnyProperty = useCallback(
+    async (
+      baseProperty: VelorasProperty,
+      overrides: Partial<AdminListingInput>
+    ) => {
+      if (!uid || !isAdmin) {
+        throw new Error('Administrator access required.');
+      }
+      const safeId = sanitizeId(baseProperty.id);
+      const existingDoc = allAdminListings.find((l) => l.id === safeId);
+
+      const mergedInput: AdminListingInput = {
+        title: overrides.title ?? existingDoc?.title ?? baseProperty.title,
+        price: overrides.price ?? existingDoc?.price ?? baseProperty.price,
+        numericPrice:
+          overrides.numericPrice ??
+          existingDoc?.numericPrice ??
+          baseProperty.numericPrice,
+        category: normalizePropertyStatus(
+          overrides.category ?? existingDoc?.category ?? baseProperty.category
+        ),
+        visibility:
+          overrides.visibility ??
+          existingDoc?.visibility ??
+          (hiddenCatalogIds.has(safeId) ? 'draft' : 'public'),
+        featured: overrides.featured ?? existingDoc?.featured ?? false,
+        beds: overrides.beds ?? existingDoc?.beds ?? baseProperty.beds,
+        baths: overrides.baths ?? existingDoc?.baths ?? baseProperty.baths,
+        sqft: overrides.sqft ?? existingDoc?.sqft ?? baseProperty.sqft,
+        image: overrides.image ?? existingDoc?.image ?? baseProperty.image,
+        gallery:
+          overrides.gallery ??
+          existingDoc?.gallery ??
+          baseProperty.gallery ?? [baseProperty.image],
+        location:
+          overrides.location ?? existingDoc?.location ?? baseProperty.location,
+        description:
+          overrides.description ??
+          existingDoc?.description ??
+          baseProperty.description,
+        mlsNumber:
+          overrides.mlsNumber !== undefined
+            ? overrides.mlsNumber
+            : existingDoc?.mlsNumber ?? baseProperty.mlsNumber,
+      };
+
+      if (existingDoc) {
+        await updateListing(safeId, mergedInput, existingDoc);
+        return;
+      }
+
+      const fallbackImg = VELORAS_IMAGES.propertyGalleryDefaults[0];
+      const safeImage = sanitizeUrl(mergedInput.image, fallbackImg);
+      const safeGallery = mergedInput.gallery
+        .map((g) => sanitizeUrl(g, ''))
+        .filter(Boolean)
+        .slice(0, 10);
+      if (safeGallery.length === 0) {
+        safeGallery.push(safeImage);
+      } else if (!safeGallery.includes(safeImage)) {
+        safeGallery.unshift(safeImage);
+        if (safeGallery.length > 10) safeGallery.length = 10;
+      }
+
+      const safeTitle = mergedInput.title.trim().slice(0, 180) || 'Luxury Residence';
+      const safePrice = mergedInput.price.trim().slice(0, 40) || '$1,000,000';
+      const safeLocation = mergedInput.location.trim().slice(0, 160) || 'Prime Location';
+      const rawDesc = mergedInput.description.trim();
+      const safeDesc = (
+        rawDesc.length >= 5 ? rawDesc : `Luxury residence in ${safeLocation}.`
+      ).slice(0, 2000);
+      const safeSlug = sanitizeSlug(baseProperty.slug || `${safeTitle}-${safeId}`);
+
+      const payload: Record<string, unknown> = {
+        slug: safeSlug,
+        title: safeTitle.length >= 2 ? safeTitle : 'Luxury Residence',
+        price: safePrice.length >= 2 ? safePrice : '$1,000,000',
+        numericPrice: Math.max(
+          0,
+          Math.min(1000000000, Math.round(Number(mergedInput.numericPrice) || 0))
+        ),
+        category: mergedInput.category,
+        visibility: mergedInput.visibility,
+        featured: Boolean(mergedInput.featured),
+        beds: mergedInput.beds.trim().slice(0, 40) || '4 Beds',
+        baths: mergedInput.baths.trim().slice(0, 40) || '4 Full Baths',
+        sqft: mergedInput.sqft.trim().slice(0, 40) || '4,800 sq.ft',
+        image: safeImage,
+        gallery: safeGallery,
+        location: safeLocation.length >= 2 ? safeLocation : 'Prime Location',
+        description: safeDesc,
+        createdBy: uid,
+        createdAt: serverTimestamp(),
+        updatedAt: serverTimestamp(),
+      };
+      if (mergedInput.mlsNumber?.trim()) {
+        payload.mlsNumber = mergedInput.mlsNumber.trim().slice(0, 40);
+      }
+
+      const path = `listings/${safeId}`;
+      try {
+        await setDoc(doc(db, 'listings', safeId), payload);
+        if (BUILT_IN_PROPERTY_IDS.has(safeId)) {
+          await syncBuiltInHiddenState(safeId, mergedInput.visibility !== 'public');
+        }
+      } catch (error) {
+        handleFirestoreError(error, OperationType.CREATE, path);
+      }
+    },
+    [uid, isAdmin, allAdminListings, hiddenCatalogIds, updateListing, syncBuiltInHiddenState]
+  );
+
+  const setCatalogPropertyHidden = useCallback(
+    async (propertyId: string, hidden: boolean) => {
+      if (!uid || !isAdmin) return;
+      const safeId = sanitizeId(propertyId);
+      await syncBuiltInHiddenState(safeId, hidden);
+      const existingDoc = allAdminListings.find((l) => l.id === safeId);
+      if (existingDoc) {
+        const nextVis: ListingVisibility = hidden ? 'draft' : 'public';
+        if (existingDoc.visibility !== nextVis) {
+          await updateDoc(doc(db, 'listings', safeId), {
+            visibility: nextVis,
+            updatedAt: serverTimestamp(),
+          });
+        }
+      }
+    },
+    [uid, isAdmin, allAdminListings, syncBuiltInHiddenState]
   );
 
   const deleteListing = useCallback(
     async (listingId: string) => {
       if (!uid || !isAdmin) return;
       const safeId = sanitizeId(listingId);
+      if (BUILT_IN_PROPERTY_IDS.has(safeId)) {
+        await setCatalogPropertyHidden(safeId, true);
+        return;
+      }
       const path = `listings/${safeId}`;
       try {
         await deleteDoc(doc(db, 'listings', safeId));
@@ -923,7 +1380,7 @@ export function FirebaseProvider({ children }: { children: React.ReactNode }) {
         handleFirestoreError(error, OperationType.DELETE, path);
       }
     },
-    [uid, isAdmin]
+    [uid, isAdmin, setCatalogPropertyHidden]
   );
 
   const updateInquiryAdmin = useCallback(
@@ -963,6 +1420,158 @@ export function FirebaseProvider({ children }: { children: React.ReactNode }) {
     [uid, isAdmin]
   );
 
+  const createReceipt = useCallback(
+    async (input: ReceiptInput): Promise<ReceiptRecord> => {
+      if (!uid || !isAdmin || !userEmail) {
+        throw new Error('Administrator access required.');
+      }
+      const nowYear = new Date().getFullYear();
+      const randSuffix = Math.floor(1000 + Math.random() * 9000);
+      const receiptId = sanitizeId(`rcpt-${Date.now()}-${randSuffix}`);
+      const receiptNumber = `VLR-${nowYear}-${randSuffix}`;
+
+      const safeAmount = Math.max(
+        0,
+        Math.min(1000000000, Number(input.amount) || 0)
+      );
+      const safeClientName =
+        input.clientName.trim().slice(0, 120) || 'Private Client';
+      const safeClientEmail = input.clientEmail.trim().toLowerCase().slice(0, 160);
+      const safePropTitle =
+        input.propertyTitle.trim().slice(0, 180) || 'Luxury Residence';
+      const safePropAddress =
+        input.propertyAddress.trim().slice(0, 200) || 'Private Estate';
+      const safeDate =
+        input.transactionDate.trim().slice(0, 40) ||
+        new Date().toISOString().slice(0, 10);
+
+      const payload: Record<string, unknown> = {
+        receiptNumber,
+        documentType: input.documentType,
+        status: input.status,
+        clientName: safeClientName,
+        clientEmail: safeClientEmail,
+        propertyTitle: safePropTitle.length >= 2 ? safePropTitle : 'Luxury Residence',
+        propertyAddress:
+          safePropAddress.length >= 2 ? safePropAddress : 'Private Estate',
+        currency: input.currency === 'GBP' ? 'GBP' : 'USD',
+        amount: Math.round(safeAmount * 100) / 100,
+        paymentMethod: input.paymentMethod,
+        transactionDate: safeDate,
+        issuedBy: uid,
+        issuedByEmail: userEmail.toLowerCase().slice(0, 160),
+        createdAt: serverTimestamp(),
+        updatedAt: serverTimestamp(),
+      };
+
+      if (input.clientUid?.trim()) {
+        payload.clientUid = sanitizeId(input.clientUid);
+      }
+      if (input.clientPhone?.trim()) {
+        payload.clientPhone = input.clientPhone.trim().slice(0, 40);
+      }
+      if (input.propertyId?.trim()) {
+        payload.propertyId = sanitizeId(input.propertyId);
+      }
+      if (input.propertyPrice?.trim()) {
+        payload.propertyPrice = input.propertyPrice.trim().slice(0, 40);
+      }
+      if (input.paymentReference?.trim()) {
+        payload.paymentReference = input.paymentReference.trim().slice(0, 120);
+      }
+      if (input.escrowAgent?.trim()) {
+        payload.escrowAgent = input.escrowAgent.trim().slice(0, 160);
+      }
+      if (input.termsAndNotes?.trim()) {
+        payload.termsAndNotes = input.termsAndNotes.trim().slice(0, 2000);
+      }
+
+      const path = `receipts/${receiptId}`;
+      try {
+        await setDoc(doc(db, 'receipts', receiptId), payload);
+        return mapDocToReceipt(receiptId, payload);
+      } catch (error) {
+        handleFirestoreError(error, OperationType.CREATE, path);
+      }
+    },
+    [uid, isAdmin, userEmail]
+  );
+
+  const updateReceipt = useCallback(
+    async (
+      receiptId: string,
+      input: ReceiptInput,
+      _existing: ReceiptRecord
+    ) => {
+      if (!uid || !isAdmin) {
+        throw new Error('Administrator access required.');
+      }
+      const safeId = sanitizeId(receiptId);
+      const safeAmount = Math.max(
+        0,
+        Math.min(1000000000, Number(input.amount) || 0)
+      );
+      const safeClientName =
+        input.clientName.trim().slice(0, 120) || 'Private Client';
+      const safeClientEmail = input.clientEmail.trim().toLowerCase().slice(0, 160);
+      const safePropTitle =
+        input.propertyTitle.trim().slice(0, 180) || 'Luxury Residence';
+      const safePropAddress =
+        input.propertyAddress.trim().slice(0, 200) || 'Private Estate';
+      const safeDate =
+        input.transactionDate.trim().slice(0, 40) ||
+        new Date().toISOString().slice(0, 10);
+
+      const updates: Record<string, unknown> = {
+        documentType: input.documentType,
+        status: input.status,
+        clientName: safeClientName,
+        clientEmail: safeClientEmail,
+        clientPhone: (input.clientPhone || '').trim().slice(0, 40),
+        propertyTitle: safePropTitle.length >= 2 ? safePropTitle : 'Luxury Residence',
+        propertyAddress:
+          safePropAddress.length >= 2 ? safePropAddress : 'Private Estate',
+        propertyPrice: (input.propertyPrice || '').trim().slice(0, 40),
+        currency: input.currency === 'GBP' ? 'GBP' : 'USD',
+        amount: Math.round(safeAmount * 100) / 100,
+        paymentMethod: input.paymentMethod,
+        paymentReference: (input.paymentReference || '').trim().slice(0, 120),
+        escrowAgent: (input.escrowAgent || '').trim().slice(0, 160),
+        transactionDate: safeDate,
+        termsAndNotes: (input.termsAndNotes || '').trim().slice(0, 2000),
+        updatedAt: serverTimestamp(),
+      };
+      if (input.clientUid?.trim()) {
+        updates.clientUid = sanitizeId(input.clientUid);
+      }
+      if (input.propertyId?.trim()) {
+        updates.propertyId = sanitizeId(input.propertyId);
+      }
+
+      const path = `receipts/${safeId}`;
+      try {
+        await updateDoc(doc(db, 'receipts', safeId), updates);
+      } catch (error) {
+        handleFirestoreError(error, OperationType.UPDATE, path);
+      }
+    },
+    [uid, isAdmin]
+  );
+
+  const deleteReceipt = useCallback(
+    async (receiptId: string) => {
+      if (!uid || !isAdmin) return;
+      const safeId = sanitizeId(receiptId);
+      const path = `receipts/${safeId}`;
+      try {
+        await deleteDoc(doc(db, 'receipts', safeId));
+      } catch (error) {
+        handleFirestoreError(error, OperationType.DELETE, path);
+      }
+    },
+    [uid, isAdmin]
+  );
+
   const value = useMemo<FirebaseContextValue>(
     () => ({
       authReady,
@@ -974,8 +1583,11 @@ export function FirebaseProvider({ children }: { children: React.ReactNode }) {
       publicListings,
       offMarketListings,
       allAdminListings,
+      hiddenCatalogIds,
       myInquiries,
       allAdminInquiries,
+      myReceipts,
+      allAdminReceipts,
       authRedirectError,
       signIn,
       signInWithRedirect,
@@ -987,9 +1599,14 @@ export function FirebaseProvider({ children }: { children: React.ReactNode }) {
       createListing,
       importListingsBatch,
       updateListing,
+      upsertAnyProperty,
+      setCatalogPropertyHidden,
       deleteListing,
       updateInquiryAdmin,
       deleteInquiryAdmin,
+      createReceipt,
+      updateReceipt,
+      deleteReceipt,
       refreshPublicListings,
     }),
     [
@@ -1002,8 +1619,11 @@ export function FirebaseProvider({ children }: { children: React.ReactNode }) {
       publicListings,
       offMarketListings,
       allAdminListings,
+      hiddenCatalogIds,
       myInquiries,
       allAdminInquiries,
+      myReceipts,
+      allAdminReceipts,
       authRedirectError,
       signIn,
       signInWithRedirect,
@@ -1015,9 +1635,14 @@ export function FirebaseProvider({ children }: { children: React.ReactNode }) {
       createListing,
       importListingsBatch,
       updateListing,
+      upsertAnyProperty,
+      setCatalogPropertyHidden,
       deleteListing,
       updateInquiryAdmin,
       deleteInquiryAdmin,
+      createReceipt,
+      updateReceipt,
+      deleteReceipt,
       refreshPublicListings,
     ]
   );

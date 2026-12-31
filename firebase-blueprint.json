@@ -96,7 +96,16 @@
         },
         "category": {
           "type": "string",
-          "enum": ["For Sale", "New Arrival", "Active", "For Rent"]
+          "enum": [
+            "For Sale",
+            "For Rent",
+            "Active",
+            "New Arrival",
+            "Under Offer",
+            "Pending",
+            "Sold Out",
+            "Sold"
+          ]
         },
         "image": {
           "type": "string",
@@ -159,7 +168,16 @@
         },
         "category": {
           "type": "string",
-          "enum": ["For Sale", "New Arrival", "Active", "For Rent"]
+          "enum": [
+            "For Sale",
+            "For Rent",
+            "Active",
+            "New Arrival",
+            "Under Offer",
+            "Pending",
+            "Sold Out",
+            "Sold"
+          ]
         },
         "visibility": {
           "type": "string",
@@ -300,6 +318,169 @@
         "createdAt",
         "updatedAt"
       ]
+    },
+    "HiddenCatalogEntry": {
+      "title": "HiddenCatalogEntry",
+      "description": "Admin-managed visibility tombstone hiding a built-in catalog residence from public display.",
+      "type": "object",
+      "properties": {
+        "listingId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "hidden": {
+          "type": "boolean"
+        },
+        "updatedBy": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["listingId", "hidden", "updatedBy", "updatedAt"]
+    },
+    "Receipt": {
+      "title": "Receipt",
+      "description": "Official private real estate receipt or transaction document issued by brokerage administrators to a verified client.",
+      "type": "object",
+      "properties": {
+        "receiptNumber": {
+          "type": "string",
+          "maxLength": 40
+        },
+        "documentType": {
+          "type": "string",
+          "enum": [
+            "Holding Deposit Receipt",
+            "Earnest Money Receipt",
+            "Reservation & Offer Acknowledgment",
+            "Lease & Rent Receipt",
+            "Final Closing & Settlement Receipt",
+            "Brokerage Advisory Invoice"
+          ]
+        },
+        "status": {
+          "type": "string",
+          "enum": [
+            "Paid",
+            "Held in Escrow",
+            "Pending Wire",
+            "Issued",
+            "Refunded",
+            "Void"
+          ]
+        },
+        "clientUid": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "clientName": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "clientEmail": {
+          "type": "string",
+          "format": "email",
+          "maxLength": 160
+        },
+        "clientPhone": {
+          "type": "string",
+          "maxLength": 40
+        },
+        "propertyId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "propertyTitle": {
+          "type": "string",
+          "maxLength": 180
+        },
+        "propertyAddress": {
+          "type": "string",
+          "maxLength": 200
+        },
+        "propertyPrice": {
+          "type": "string",
+          "maxLength": 40
+        },
+        "currency": {
+          "type": "string",
+          "enum": ["USD", "GBP"]
+        },
+        "amount": {
+          "type": "number"
+        },
+        "paymentMethod": {
+          "type": "string",
+          "enum": [
+            "Wire Transfer",
+            "Escrow Trust Account",
+            "Bank Transfer (BACS/CHAPS)",
+            "Cashier Check",
+            "ACH Transfer",
+            "Private Credit Card",
+            "Pending Settlement"
+          ]
+        },
+        "paymentReference": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "escrowAgent": {
+          "type": "string",
+          "maxLength": 160
+        },
+        "transactionDate": {
+          "type": "string",
+          "maxLength": 40
+        },
+        "termsAndNotes": {
+          "type": "string",
+          "maxLength": 2000
+        },
+        "issuedBy": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "issuedByEmail": {
+          "type": "string",
+          "format": "email",
+          "maxLength": 160
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "receiptNumber",
+        "documentType",
+        "status",
+        "clientName",
+        "clientEmail",
+        "propertyTitle",
+        "propertyAddress",
+        "currency",
+        "amount",
+        "paymentMethod",
+        "transactionDate",
+        "issuedBy",
+        "issuedByEmail",
+        "createdAt",
+        "updatedAt"
+      ]
     }
   },
   "firestore": {
@@ -319,9 +500,17 @@
       "schema": { "$ref": "#/entities/Listing" },
       "description": "Admin-managed luxury property listings (public, off-market, and draft)."
     },
+    "/hiddenCatalog/{listingId}": {
+      "schema": { "$ref": "#/entities/HiddenCatalogEntry" },
+      "description": "Admin-controlled visibility flags hiding built-in properties from public catalog views."
+    },
     "/inquiries/{inquiryId}": {
       "schema": { "$ref": "#/entities/Inquiry" },
       "description": "Private client tour requests and brokerage inquiries."
+    },
+    "/receipts/{receiptId}": {
+      "schema": { "$ref": "#/entities/Receipt" },
+      "description": "Official brokerage receipts and real estate transaction documents isolated to admin and the named verified client."
     }
   }
 }

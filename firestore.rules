@@ -77,7 +77,7 @@ service cloud.firestore {
         data.title is string && data.title.size() >= 1 && data.title.size() <= 180 &&
         data.price is string && data.price.size() >= 1 && data.price.size() <= 40 &&
         data.numericPrice is number && data.numericPrice >= 0 && data.numericPrice <= 1000000000 &&
-        data.category in ['For Sale', 'New Arrival', 'Active', 'For Rent'] &&
+        data.category in ['For Sale', 'For Rent', 'Active', 'New Arrival', 'Under Offer', 'Pending', 'Sold Out', 'Sold'] &&
         data.image is string && data.image.size() >= 1 && data.image.size() <= 600 &&
         data.location is string && data.location.size() >= 1 && data.location.size() <= 160 &&
         (!('beds' in data) || (data.beds is string && data.beds.size() <= 40)) &&
@@ -94,7 +94,7 @@ service cloud.firestore {
         data.title is string && data.title.size() >= 2 && data.title.size() <= 180 &&
         data.price is string && data.price.size() >= 2 && data.price.size() <= 40 &&
         data.numericPrice is number && data.numericPrice >= 0 && data.numericPrice <= 1000000000 &&
-        data.category in ['For Sale', 'New Arrival', 'Active', 'For Rent'] &&
+        data.category in ['For Sale', 'For Rent', 'Active', 'New Arrival', 'Under Offer', 'Pending', 'Sold Out', 'Sold'] &&
         data.visibility in ['public', 'off_market', 'draft'] &&
         data.featured is bool &&
         data.beds is string && data.beds.size() >= 1 && data.beds.size() <= 40 &&
@@ -125,6 +125,70 @@ service cloud.firestore {
         data.message is string && data.message.size() >= 1 && data.message.size() <= 2000 &&
         data.status in ['new', 'scheduled', 'in_review', 'closed'] &&
         (!('advisorNote' in data) || (data.advisorNote is string && data.advisorNote.size() <= 1000)) &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    // Validation Blueprint: HiddenCatalogEntry
+    function isValidHiddenCatalog(data, listingId) {
+      return data.keys().hasAll(['listingId', 'hidden', 'updatedBy', 'updatedAt']) &&
+        data.keys().hasOnly(['listingId', 'hidden', 'updatedBy', 'updatedAt']) &&
+        isValidId(data.listingId) &&
+        data.listingId == listingId &&
+        data.hidden is bool &&
+        isValidId(data.updatedBy) &&
+        data.updatedAt is timestamp;
+    }
+
+    // Validation Blueprint: Receipt (Official Brokerage Document)
+    function isValidReceipt(data) {
+      return data.keys().hasAll([
+          'receiptNumber', 'documentType', 'status', 'clientName', 'clientEmail',
+          'propertyTitle', 'propertyAddress', 'currency', 'amount', 'paymentMethod',
+          'transactionDate', 'issuedBy', 'issuedByEmail', 'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'receiptNumber', 'documentType', 'status', 'clientUid', 'clientName',
+          'clientEmail', 'clientPhone', 'propertyId', 'propertyTitle', 'propertyAddress',
+          'propertyPrice', 'currency', 'amount', 'paymentMethod', 'paymentReference',
+          'escrowAgent', 'transactionDate', 'termsAndNotes', 'issuedBy', 'issuedByEmail',
+          'createdAt', 'updatedAt'
+        ]) &&
+        data.receiptNumber is string && data.receiptNumber.size() >= 3 && data.receiptNumber.size() <= 40 &&
+        data.documentType in [
+          'Holding Deposit Receipt',
+          'Earnest Money Receipt',
+          'Reservation & Offer Acknowledgment',
+          'Lease & Rent Receipt',
+          'Final Closing & Settlement Receipt',
+          'Brokerage Advisory Invoice'
+        ] &&
+        data.status in ['Paid', 'Held in Escrow', 'Pending Wire', 'Issued', 'Refunded', 'Void'] &&
+        (!('clientUid' in data) || isValidId(data.clientUid)) &&
+        data.clientName is string && data.clientName.size() >= 1 && data.clientName.size() <= 120 &&
+        data.clientEmail is string && data.clientEmail.size() >= 3 && data.clientEmail.size() <= 160 &&
+        (!('clientPhone' in data) || (data.clientPhone is string && data.clientPhone.size() <= 40)) &&
+        (!('propertyId' in data) || isValidId(data.propertyId)) &&
+        data.propertyTitle is string && data.propertyTitle.size() >= 2 && data.propertyTitle.size() <= 180 &&
+        data.propertyAddress is string && data.propertyAddress.size() >= 2 && data.propertyAddress.size() <= 200 &&
+        (!('propertyPrice' in data) || (data.propertyPrice is string && data.propertyPrice.size() <= 40)) &&
+        data.currency in ['USD', 'GBP'] &&
+        data.amount is number && data.amount >= 0 && data.amount <= 1000000000 &&
+        data.paymentMethod in [
+          'Wire Transfer',
+          'Escrow Trust Account',
+          'Bank Transfer (BACS/CHAPS)',
+          'Cashier Check',
+          'ACH Transfer',
+          'Private Credit Card',
+          'Pending Settlement'
+        ] &&
+        (!('paymentReference' in data) || (data.paymentReference is string && data.paymentReference.size() <= 120)) &&
+        (!('escrowAgent' in data) || (data.escrowAgent is string && data.escrowAgent.size() <= 160)) &&
+        data.transactionDate is string && data.transactionDate.size() >= 4 && data.transactionDate.size() <= 40 &&
+        (!('termsAndNotes' in data) || (data.termsAndNotes is string && data.termsAndNotes.size() <= 2000)) &&
+        isValidId(data.issuedBy) &&
+        data.issuedByEmail is string && data.issuedByEmail.size() >= 3 && data.issuedByEmail.size() <= 160 &&
         data.createdAt is timestamp &&
         data.updatedAt is timestamp;
     }
@@ -204,6 +268,25 @@ service cloud.firestore {
       allow delete: if isValidId(listingId) && isAdmin();
     }
 
+    // Collection: /hiddenCatalog/{listingId} (Public read of non-sensitive IDs, Admin-only write)
+    match /hiddenCatalog/{listingId} {
+      allow get: if isValidId(listingId);
+      allow list: if true;
+      allow create: if isValidId(listingId) &&
+        isAdmin() &&
+        isValidHiddenCatalog(incoming(), listingId) &&
+        incoming().updatedBy == request.auth.uid &&
+        incoming().updatedAt == request.time;
+      allow update: if isValidId(listingId) &&
+        isAdmin() &&
+        isValidHiddenCatalog(incoming(), listingId) &&
+        incoming().listingId == existing().listingId &&
+        incoming().updatedBy == request.auth.uid &&
+        incoming().updatedAt == request.time &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['hidden', 'updatedBy', 'updatedAt']);
+      allow delete: if isValidId(listingId) && isAdmin();
+    }
+
     // Collection: /inquiries/{inquiryId}
     match /inquiries/{inquiryId} {
       allow get: if isValidId(inquiryId) && isVerified() && (
@@ -235,6 +318,42 @@ service cloud.firestore {
           )
         );
       allow delete: if isValidId(inquiryId) && isAdmin();
+    }
+
+    // Collection: /receipts/{receiptId} (Official Brokerage Receipts — Admin write, Admin & Verified Client read)
+    match /receipts/{receiptId} {
+      allow get: if isVerified() && isValidId(receiptId) && (
+        existing().clientEmail == request.auth.token.email.lower() ||
+        ('clientUid' in existing() && existing().clientUid == request.auth.uid) ||
+        isAdmin()
+      );
+      allow list: if isVerified() && (
+        resource.data.clientEmail == request.auth.token.email.lower() ||
+        isAdmin()
+      );
+      allow create: if isVerified() &&
+        isValidId(receiptId) &&
+        isValidReceipt(incoming()) &&
+        isAdmin() &&
+        incoming().issuedBy == request.auth.uid &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+      allow update: if isVerified() &&
+        isValidId(receiptId) &&
+        isValidReceipt(incoming()) &&
+        isAdmin() &&
+        incoming().receiptNumber == existing().receiptNumber &&
+        incoming().issuedBy == existing().issuedBy &&
+        incoming().issuedByEmail == existing().issuedByEmail &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        incoming().diff(existing()).affectedKeys().hasOnly([
+          'documentType', 'status', 'clientUid', 'clientName', 'clientEmail', 'clientPhone',
+          'propertyId', 'propertyTitle', 'propertyAddress', 'propertyPrice',
+          'currency', 'amount', 'paymentMethod', 'paymentReference', 'escrowAgent',
+          'transactionDate', 'termsAndNotes', 'updatedAt'
+        ]);
+      allow delete: if isVerified() && isValidId(receiptId) && isAdmin();
     }
   }
 }

@@ -6,6 +6,13 @@ import { fileURLToPath } from 'url';
 import { createServer as createViteServer } from 'vite';
 import { handleAdminSendEmail } from './api/lib/adminEmail.js';
 import {
+  applyApiSecurityHeaders,
+  buildContentSecurityPolicy,
+  checkSlidingWindowRateLimit,
+  getClientIp,
+  isSameOriginRequest,
+} from './api/lib/httpSecurity.js';
+import {
   cleanString,
   getAggregatedLuxuryListings,
 } from './api/lib/luxuryProviders.js';
@@ -14,6 +21,9 @@ dotenv.config();
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
+
+const EMAIL_REGEX =
+  /^[^\s@,;<>()[\]\\]+@[^\s@,;<>()[\]\\]+\.[^\s@,;<>()[\]\\]{2,}$/;
 
 interface InquiryRecord {
   id: string;
@@ -30,24 +40,85 @@ const inquiries: InquiryRecord[] = [];
 
 async function startServer() {
   const app = express();
-  app.use(express.json({ limit: '100kb' }));
+  const isProd = process.env.NODE_ENV === 'production';
+
+  app.disable('x-powered-by');
+  app.set('trust proxy', 1);
+  app.use(express.json({ limit: '64kb' }));
+
+  app.use((_req, res, next) => {
+    res.setHeader(
+      'Content-Security-Policy',
+      buildContentSecurityPolicy({
+        allowIframeEmbedding: !isProd,
+        upgradeInsecure: isProd,
+      })
+    );
+    res.setHeader('X-Content-Type-Options', 'nosniff');
+    res.setHeader('Referrer-Policy', 'strict-origin-when-cross-origin');
+    res.setHeader(
+      'Permissions-Policy',
+      'camera=(), microphone=(), geolocation=(), payment=(), usb=(), browsing-topics=()'
+    );
+    res.setHeader('Cross-Origin-Opener-Policy', 'same-origin-allow-popups');
+    res.setHeader('Cross-Origin-Resource-Policy', 'same-origin');
+    res.setHeader('X-DNS-Prefetch-Control', 'off');
+    res.setHeader('X-Permitted-Cross-Domain-Policies', 'none');
+    if (isProd) {
+      res.setHeader(
+        'Strict-Transport-Security',
+        'max-age=63072000; includeSubDomains; preload'
+      );
+      res.setHeader('X-Frame-Options', 'DENY');
+    }
+    next();
+  });
 
   app.use('/assets/veloras/fonts', (_req, res, next) => {
     res.setHeader('Access-Control-Allow-Origin', '*');
+    res.setHeader('Cross-Origin-Resource-Policy', 'cross-origin');
     res.setHeader('Cache-Control', 'public, max-age=31536000, immutable');
     next();
   });
 
   app.get('/api/listings', async (req, res) => {
-    const city = typeof req.query.city === 'string' ? req.query.city : '';
-    const forceRefresh =
+    applyApiSecurityHeaders(res);
+    const rawCity = typeof req.query.city === 'string' ? req.query.city : '';
+    const city = cleanString(rawCity, 80).replace(/[^a-zA-Z0-9\s,.'-]/g, '');
+    const wantsRefresh =
       req.query.refresh === '1' || req.query.refresh === 'true';
+    const clientIp = getClientIp(req.headers);
+    const forceRefresh =
+      wantsRefresh &&
+      checkSlidingWindowRateLimit(`listings-refresh:${clientIp}`, 1, 10 * 60 * 1000);
     const result = await getAggregatedLuxuryListings(city, { forceRefresh });
+    res.setHeader(
+      'Cache-Control',
+      forceRefresh
+        ? 'no-store, no-cache, must-revalidate, private'
+        : 'public, s-maxage=1800, stale-while-revalidate=3600'
+    );
     return res.json(result);
   });
 
   app.post('/api/admin/send-email', async (req, res) => {
-    const body = (req.body || {}) as Record<string, unknown>;
+    applyApiSecurityHeaders(res);
+    if (!isSameOriginRequest(req.headers)) {
+      return res
+        .status(403)
+        .json({ error: 'Cross-site requests are not allowed.' });
+    }
+    const clientIp = getClientIp(req.headers);
+    if (!checkSlidingWindowRateLimit(`admin-email-ip:${clientIp}`, 30, 10 * 60 * 1000)) {
+      res.setHeader('Retry-After', '600');
+      return res.status(429).json({
+        error: 'Too many requests from this network. Please wait a few minutes.',
+      });
+    }
+    const body =
+      req.body && typeof req.body === 'object' && !Array.isArray(req.body)
+        ? (req.body as Record<string, unknown>)
+        : {};
     const result = await handleAdminSendEmail(
       req.headers.authorization,
       body
@@ -56,15 +127,32 @@ async function startServer() {
   });
 
   app.post('/api/inquiries', (req, res) => {
-    const body = (req.body || {}) as Record<string, unknown>;
+    applyApiSecurityHeaders(res);
+    if (!isSameOriginRequest(req.headers)) {
+      return res
+        .status(403)
+        .json({ error: 'Cross-site requests are not allowed.' });
+    }
+    const clientIp = getClientIp(req.headers);
+    if (!checkSlidingWindowRateLimit(`inquiries:${clientIp}`, 10, 10 * 60 * 1000)) {
+      res.setHeader('Retry-After', '600');
+      return res.status(429).json({
+        error: 'Too many inquiries submitted. Please try again in a few minutes.',
+      });
+    }
+
+    const body =
+      req.body && typeof req.body === 'object' && !Array.isArray(req.body)
+        ? (req.body as Record<string, unknown>)
+        : {};
     const fullName = cleanString(body.fullName, 120);
-    const email = cleanString(body.email, 160);
+    const email = cleanString(body.email, 160).toLowerCase();
     const service = cleanString(body.service, 80);
     const budget = cleanString(body.budget, 80);
     const location = cleanString(body.location, 80);
     const message = cleanString(body.message, 2000);
 
-    if (!email || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+    if (!email || !EMAIL_REGEX.test(email)) {
       return res
         .status(400)
         .json({ error: 'Please provide a valid email address.' });
@@ -89,7 +177,6 @@ async function startServer() {
     return res.status(201).json({ inquiry: record });
   });
 
-  const isProd = process.env.NODE_ENV === 'production';
   if (!isProd) {
     const vite = await createViteServer({
       server: {

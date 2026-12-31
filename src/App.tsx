@@ -164,6 +164,7 @@ export function App() {
     publicListings,
     offMarketListings,
     allAdminListings,
+    hiddenCatalogIds,
     toggleSavedProperty,
   } = useFirebase();
 
@@ -307,6 +308,58 @@ export function App() {
     }
   }, []);
 
+  const publicOverrideById = useMemo(() => {
+    const map = new Map<string, VelorasProperty>();
+    for (const item of publicListings) {
+      map.set(item.id, item);
+    }
+    return map;
+  }, [publicListings]);
+
+  const applyPublicOverrides = useCallback(
+    (items: VelorasProperty[]): VelorasProperty[] => {
+      const result: VelorasProperty[] = [];
+      for (const item of items) {
+        const publicOverride = publicOverrideById.get(item.id);
+        if (publicOverride) {
+          result.push(publicOverride);
+          continue;
+        }
+        if (hiddenCatalogIds.has(item.id)) {
+          continue;
+        }
+        result.push(item);
+      }
+      return result;
+    },
+    [publicOverrideById, hiddenCatalogIds]
+  );
+
+  const effectiveFeaturedProperties = useMemo(
+    () => applyPublicOverrides(FEATURED_PROPERTIES),
+    [applyPublicOverrides]
+  );
+
+  const effectivePremiumProperties = useMemo(
+    () => applyPublicOverrides(PREMIUM_PROPERTIES),
+    [applyPublicOverrides]
+  );
+
+  const effectiveBuyCurated = useMemo(
+    () => applyPublicOverrides(BUY_PAGE_PROPERTIES),
+    [applyPublicOverrides]
+  );
+
+  const effectiveSellCurated = useMemo(
+    () => applyPublicOverrides(SELL_PAGE_PROPERTIES),
+    [applyPublicOverrides]
+  );
+
+  const effectiveRentCurated = useMemo(
+    () => applyPublicOverrides(RENT_PAGE_PROPERTIES),
+    [applyPublicOverrides]
+  );
+
   const allLiveLuxury = useMemo(() => {
     const seen = new Set<string>();
     const merged: VelorasProperty[] = [];
@@ -317,13 +370,29 @@ export function App() {
       ...livePremium,
       ...GLOBAL_LUXURY_CATALOG,
     ]) {
-      if (!seen.has(item.id)) {
+      if (seen.has(item.id)) continue;
+      const publicOverride = publicOverrideById.get(item.id);
+      if (publicOverride) {
         seen.add(item.id);
-        merged.push(item);
+        merged.push(publicOverride);
+        continue;
       }
+      if (hiddenCatalogIds.has(item.id)) {
+        seen.add(item.id);
+        continue;
+      }
+      seen.add(item.id);
+      merged.push(item);
     }
     return merged;
-  }, [publicListings, liveAllApi, liveFeatured, livePremium]);
+  }, [
+    publicListings,
+    liveAllApi,
+    liveFeatured,
+    livePremium,
+    publicOverrideById,
+    hiddenCatalogIds,
+  ]);
 
   const allKnownProperties = useMemo(() => {
     const seen = new Set<string>();
@@ -332,9 +401,12 @@ export function App() {
       ...allAdminListings,
       ...publicListings,
       ...offMarketListings,
+      ...effectiveFeaturedProperties,
+      ...effectivePremiumProperties,
+      ...allLiveLuxury,
       ...FEATURED_PROPERTIES,
       ...PREMIUM_PROPERTIES,
-      ...allLiveLuxury,
+      ...GLOBAL_LUXURY_CATALOG,
     ]) {
       if (!seen.has(item.id)) {
         seen.add(item.id);
@@ -342,18 +414,27 @@ export function App() {
       }
     }
     return list;
-  }, [allAdminListings, publicListings, offMarketListings, allLiveLuxury]);
+  }, [
+    allAdminListings,
+    publicListings,
+    offMarketListings,
+    effectiveFeaturedProperties,
+    effectivePremiumProperties,
+    allLiveLuxury,
+  ]);
 
   const activeProperty = useMemo<VelorasProperty | null>(() => {
     if (locationState.route !== '/properties') return null;
+    // Prefer freshest live/admin-overridden record over cached snapshot
+    const found = allKnownProperties.find((p) => p.slug === locationState.slug);
+    if (found) return found;
     if (
       activePropertyCache &&
       activePropertyCache.slug === locationState.slug
     ) {
       return activePropertyCache;
     }
-    const found = allKnownProperties.find((p) => p.slug === locationState.slug);
-    return found || null;
+    return null;
   }, [
     activePropertyCache,
     allKnownProperties,
@@ -658,12 +739,13 @@ export function App() {
   }, [allKnownProperties, recentlyViewedIds]);
 
   const relatedProperties = useMemo(() => {
-    if (!activeProperty) return FEATURED_PROPERTIES.slice(0, 3);
-    return FEATURED_PROPERTIES.filter((p) => p.id !== activeProperty.id).slice(
-      0,
-      3
-    );
-  }, [activeProperty]);
+    const pool =
+      effectiveFeaturedProperties.length > 0
+        ? effectiveFeaturedProperties
+        : allLiveLuxury;
+    if (!activeProperty) return pool.slice(0, 3);
+    return pool.filter((p) => p.id !== activeProperty.id).slice(0, 3);
+  }, [activeProperty, effectiveFeaturedProperties, allLiveLuxury]);
 
   const navActiveRoute: VelorasRoute =
     locationState.route === '/agent-detail'
@@ -736,7 +818,7 @@ export function App() {
           />
 
           <FeaturedPropertiesSection
-            properties={FEATURED_PROPERTIES}
+            properties={effectiveFeaturedProperties}
             liveProperties={allLiveLuxury}
             activeFilter={activeFilter}
             onClearFilter={() => setActiveFilter(null)}
@@ -754,7 +836,7 @@ export function App() {
           <LocationsSection onSelectRegion={handleSelectRegion} />
 
           <PremiumPropertiesSection
-            properties={PREMIUM_PROPERTIES}
+            properties={effectivePremiumProperties}
             liveProperties={
               livePremium.length > 0 ? livePremium : liveFeatured
             }
@@ -772,7 +854,7 @@ export function App() {
       {!isNotFound && locationState.route === '/buy' && (
         <ListingPageView
           variant="buy"
-          curatedProperties={BUY_PAGE_PROPERTIES}
+          curatedProperties={effectiveBuyCurated}
           liveProperties={liveSaleLuxury}
           onSearchLiveCity={handleSearchLiveCity}
           initialSearch={buyInitialSearch}
@@ -783,7 +865,7 @@ export function App() {
       {!isNotFound && locationState.route === '/sell' && (
         <ListingPageView
           variant="sell"
-          curatedProperties={SELL_PAGE_PROPERTIES}
+          curatedProperties={effectiveSellCurated}
           liveProperties={allLiveLuxury}
           onSearchLiveCity={handleSearchLiveCity}
           onSelectProperty={handleOpenProperty}
@@ -793,7 +875,7 @@ export function App() {
       {!isNotFound && locationState.route === '/rent' && (
         <ListingPageView
           variant="rent"
-          curatedProperties={RENT_PAGE_PROPERTIES}
+          curatedProperties={effectiveRentCurated}
           liveProperties={liveRentLuxury}
           onSearchLiveCity={handleSearchLiveCity}
           initialSearch={buyInitialSearch}
@@ -897,6 +979,7 @@ export function App() {
           onFinancingInquiry={handleFinancingInquiry}
           onSelectProperty={handleOpenProperty}
           onViewMoreProperties={() => handleNavigateRoute('/buy')}
+          onOpenAdminStudio={() => handleNavigateRoute('/admin')}
         />
       )}
 

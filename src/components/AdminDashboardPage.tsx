@@ -1,28 +1,80 @@
-import React, { useState } from 'react';
+import React, { useMemo, useState } from 'react';
 import {
   Building2,
   Eye,
+  EyeOff,
+  FileText,
   Inbox,
   LogOut,
   Mail,
   Pencil,
   Plus,
-  RefreshCw,
+  Printer,
+  RotateCcw,
+  Search,
   Send,
   Shield,
   Star,
   Trash2,
 } from 'lucide-react';
 import {
+  BUILT_IN_PROPERTY_IDS,
+  RECEIPT_DOCUMENT_TYPES,
+  RECEIPT_PAYMENT_METHODS,
+  RECEIPT_STATUS_OPTIONS,
+  formatReceiptMoney,
   useFirebase,
   type AdminListingInput,
-  type AdminListingRecord,
+  type ClientInquiryRecord,
   type InquiryStatus,
   type ListingVisibility,
+  type ReceiptCurrency,
+  type ReceiptDocumentType,
+  type ReceiptInput,
+  type ReceiptPaymentMethod,
+  type ReceiptRecord,
+  type ReceiptStatus,
 } from '../context/FirebaseContext';
-import { VELORAS_IMAGES, type VelorasProperty } from '../data/velorasData';
+import {
+  FEATURED_PROPERTIES,
+  PREMIUM_PROPERTIES,
+  PROPERTY_STATUS_OPTIONS,
+  VELORAS_IMAGES,
+  getPropertyStatusClass,
+  isSoldPropertyStatus,
+  type PropertyStatus,
+  type VelorasProperty,
+} from '../data/velorasData';
 import { GLOBAL_LUXURY_CATALOG } from '../data/globalLuxuryCatalog';
 import { LoginPage } from './LoginPage';
+import { ReceiptDocumentModal } from './ReceiptDocumentModal';
+
+interface UnifiedAdminProperty extends VelorasProperty {
+  visibility: ListingVisibility;
+  featured: boolean;
+  source: 'custom' | 'homepage' | 'global';
+  isBuiltIn: boolean;
+  isHidden: boolean;
+  hasFirestoreDoc: boolean;
+}
+
+const ADMIN_ITEMS_PER_PAGE = 20;
+
+function isUkAdminProperty(prop: VelorasProperty): boolean {
+  const loc = prop.location.toLowerCase();
+  return (
+    prop.price.trim().startsWith('£') ||
+    loc.includes('united kingdom') ||
+    loc.includes('london') ||
+    loc.includes('surrey') ||
+    loc.includes('cotswolds') ||
+    loc.includes('edinburgh') ||
+    loc.includes('berkshire') ||
+    loc.includes('oxfordshire') ||
+    loc.includes('somerset') ||
+    loc.includes('dorset')
+  );
+}
 
 interface AdminDashboardPageProps {
   onSelectProperty: (property: VelorasProperty) => void;
@@ -30,7 +82,30 @@ interface AdminDashboardPageProps {
   onBackHome: () => void;
 }
 
-type AdminTab = 'listings' | 'inquiries' | 'email';
+type AdminTab = 'listings' | 'inquiries' | 'receipts' | 'email';
+
+function createEmptyReceiptForm(): ReceiptInput {
+  return {
+    documentType: 'Holding Deposit Receipt',
+    status: 'Held in Escrow',
+    clientUid: '',
+    clientName: '',
+    clientEmail: '',
+    clientPhone: '',
+    propertyId: '',
+    propertyTitle: '',
+    propertyAddress: '',
+    propertyPrice: '',
+    currency: 'USD',
+    amount: 50000,
+    paymentMethod: 'Wire Transfer',
+    paymentReference: '',
+    escrowAgent: "Velora's Private Client Escrow Trust",
+    transactionDate: new Date().toISOString().slice(0, 10),
+    termsAndNotes:
+      'Deposit funds are held in accordance with the executed Private Reservation / Purchase Agreement and applied toward closing upon completion.',
+  };
+}
 
 const PHOTO_PRESETS = [
   {
@@ -93,27 +168,53 @@ export function AdminDashboardPage({
     isAdmin,
     adminCheckDone,
     allAdminListings,
+    hiddenCatalogIds,
     allAdminInquiries,
+    allAdminReceipts,
     signOut,
     createListing,
-    importListingsBatch,
-    updateListing,
+    upsertAnyProperty,
+    setCatalogPropertyHidden,
     deleteListing,
     updateInquiryAdmin,
     deleteInquiryAdmin,
+    createReceipt,
+    updateReceipt,
+    deleteReceipt,
   } = useFirebase();
 
   const [activeTab, setActiveTab] = useState<AdminTab>('listings');
   const [formOpen, setFormOpen] = useState(false);
   const [editingListing, setEditingListing] =
-    useState<AdminListingRecord | null>(null);
+    useState<UnifiedAdminProperty | null>(null);
   const [form, setForm] = useState<AdminListingInput>(EMPTY_FORM);
   const [galleryText, setGalleryText] = useState(EMPTY_FORM.gallery.join('\n'));
   const [saving, setSaving] = useState(false);
+  const [busyPropertyId, setBusyPropertyId] = useState<string | null>(null);
   const [feedback, setFeedback] = useState('');
   const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
   const [formCurrency, setFormCurrency] = useState<'$' | '£'>('$');
-  const [syncingCatalog, setSyncingCatalog] = useState(false);
+
+  // Receipts & Documents state
+  const [receiptFormOpen, setReceiptFormOpen] = useState(false);
+  const [editingReceipt, setEditingReceipt] = useState<ReceiptRecord | null>(null);
+  const [receiptForm, setReceiptForm] = useState<ReceiptInput>(() =>
+    createEmptyReceiptForm()
+  );
+  const [savingReceipt, setSavingReceipt] = useState(false);
+  const [receiptSearch, setReceiptSearch] = useState('');
+  const [previewReceipt, setPreviewReceipt] = useState<ReceiptRecord | null>(null);
+  const [confirmDeleteReceiptId, setConfirmDeleteReceiptId] = useState<
+    string | null
+  >(null);
+
+  // Admin catalog search, filters & pagination
+  const [searchQuery, setSearchQuery] = useState('');
+  const [sourceFilter, setSourceFilter] = useState<
+    'all' | 'homepage' | 'us' | 'uk' | 'custom'
+  >('all');
+  const [statusFilter, setStatusFilter] = useState<string>('all');
+  const [currentPage, setCurrentPage] = useState(1);
 
   // Per-inquiry draft state for advisor responses
   const [noteDrafts, setNoteDrafts] = useState<Record<string, string>>({});
@@ -134,6 +235,112 @@ export function AdminDashboardPage({
     text: string;
   } | null>(null);
 
+  // Unified master catalog giving admin total control over EVERY property on the site
+  const unifiedCatalog = useMemo<UnifiedAdminProperty[]>(() => {
+    const dbById = new Map(allAdminListings.map((doc) => [doc.id, doc]));
+    const seen = new Set<string>();
+    const list: UnifiedAdminProperty[] = [];
+
+    // 1. Custom admin-created listings first
+    for (const doc of allAdminListings) {
+      if (!BUILT_IN_PROPERTY_IDS.has(doc.id)) {
+        seen.add(doc.id);
+        list.push({
+          ...doc,
+          source: 'custom',
+          isBuiltIn: false,
+          isHidden: doc.visibility === 'draft',
+          hasFirestoreDoc: true,
+        });
+      }
+    }
+
+    // 2. Homepage Featured & Recent Added residences
+    for (const base of [...FEATURED_PROPERTIES, ...PREMIUM_PROPERTIES]) {
+      if (seen.has(base.id)) continue;
+      seen.add(base.id);
+      const override = dbById.get(base.id);
+      const hiddenFlag = hiddenCatalogIds.has(base.id);
+      const visibility: ListingVisibility = override
+        ? override.visibility
+        : hiddenFlag
+          ? 'draft'
+          : 'public';
+      list.push({
+        ...(override || base),
+        visibility,
+        featured: override ? override.featured : true,
+        source: 'homepage',
+        isBuiltIn: true,
+        isHidden: hiddenFlag || visibility === 'draft',
+        hasFirestoreDoc: Boolean(override),
+      });
+    }
+
+    // 3. Global US ($) & UK (£) luxury catalog
+    for (const base of GLOBAL_LUXURY_CATALOG) {
+      if (seen.has(base.id)) continue;
+      seen.add(base.id);
+      const override = dbById.get(base.id);
+      const hiddenFlag = hiddenCatalogIds.has(base.id);
+      const visibility: ListingVisibility = override
+        ? override.visibility
+        : hiddenFlag
+          ? 'draft'
+          : 'public';
+      list.push({
+        ...(override || base),
+        visibility,
+        featured: override ? override.featured : false,
+        source: 'global',
+        isBuiltIn: true,
+        isHidden: hiddenFlag || visibility === 'draft',
+        hasFirestoreDoc: Boolean(override),
+      });
+    }
+
+    return list;
+  }, [allAdminListings, hiddenCatalogIds]);
+
+  const filteredCatalog = useMemo(() => {
+    const q = searchQuery.trim().toLowerCase();
+    return unifiedCatalog.filter((item) => {
+      if (sourceFilter === 'homepage' && item.source !== 'homepage') return false;
+      if (sourceFilter === 'custom' && item.source !== 'custom') return false;
+      if (sourceFilter === 'uk' && !isUkAdminProperty(item)) return false;
+      if (sourceFilter === 'us' && isUkAdminProperty(item)) return false;
+
+      if (statusFilter === 'off_market') {
+        if (item.visibility !== 'off_market') return false;
+      } else if (statusFilter === 'hidden') {
+        if (!item.isHidden && item.visibility !== 'draft') return false;
+      } else if (statusFilter === 'sold_any') {
+        if (!isSoldPropertyStatus(item.category)) return false;
+      } else if (statusFilter !== 'all') {
+        if (item.category !== statusFilter) return false;
+      }
+
+      if (!q) return true;
+      return (
+        item.title.toLowerCase().includes(q) ||
+        item.location.toLowerCase().includes(q) ||
+        item.price.toLowerCase().includes(q) ||
+        item.category.toLowerCase().includes(q) ||
+        (item.mlsNumber || '').toLowerCase().includes(q)
+      );
+    });
+  }, [unifiedCatalog, searchQuery, sourceFilter, statusFilter]);
+
+  const totalPages = Math.max(
+    1,
+    Math.ceil(filteredCatalog.length / ADMIN_ITEMS_PER_PAGE)
+  );
+  const safePage = Math.min(currentPage, totalPages);
+  const pageItems = useMemo(() => {
+    const start = (safePage - 1) * ADMIN_ITEMS_PER_PAGE;
+    return filteredCatalog.slice(start, start + ADMIN_ITEMS_PER_PAGE);
+  }, [filteredCatalog, safePage]);
+
   function openNewListingForm() {
     setEditingListing(null);
     setForm(EMPTY_FORM);
@@ -143,7 +350,7 @@ export function AdminDashboardPage({
     setFormOpen(true);
   }
 
-  function openEditListingForm(item: AdminListingRecord) {
+  function openEditListingForm(item: UnifiedAdminProperty) {
     setEditingListing(item);
     const nextForm: AdminListingInput = {
       title: item.title,
@@ -156,14 +363,14 @@ export function AdminDashboardPage({
       baths: item.baths,
       sqft: item.sqft,
       image: item.image,
-      gallery: item.gallery || [item.image],
+      gallery: item.gallery && item.gallery.length > 0 ? item.gallery : [item.image],
       location: item.location,
       description: item.description,
       mlsNumber: item.mlsNumber || '',
     };
     setForm(nextForm);
     setFormCurrency(item.price.trim().startsWith('£') ? '£' : '$');
-    setGalleryText((item.gallery || [item.image]).join('\n'));
+    setGalleryText(nextForm.gallery.join('\n'));
     setFeedback('');
     setFormOpen(true);
     window.scrollTo({ top: 0, behavior: 'smooth' });
@@ -171,7 +378,7 @@ export function AdminDashboardPage({
 
   function formatAdminPrice(
     amount: number,
-    category: VelorasProperty['category'],
+    category: PropertyStatus,
     currency: '$' | '£'
   ): string {
     return category === 'For Rent'
@@ -197,7 +404,7 @@ export function AdminDashboardPage({
     }));
   }
 
-  function handleCategoryChange(nextCat: VelorasProperty['category']) {
+  function handleCategoryChange(nextCat: PropertyStatus) {
     const formatted = formatAdminPrice(form.numericPrice, nextCat, formCurrency);
     setForm((prev) => ({
       ...prev,
@@ -230,8 +437,8 @@ export function AdminDashboardPage({
 
     try {
       if (editingListing) {
-        await updateListing(editingListing.id, payload, editingListing);
-        setFeedback('Listing updated and published live.');
+        await upsertAnyProperty(editingListing, payload);
+        setFeedback(`Updated "${payload.title}" (${payload.category}) live.`);
       } else {
         await createListing(payload);
         setFeedback('New luxury estate published live.');
@@ -245,50 +452,81 @@ export function AdminDashboardPage({
     }
   }
 
-  async function handleQuickVisibility(
-    item: AdminListingRecord,
-    visibility: ListingVisibility
+  async function handleQuickStatus(
+    item: UnifiedAdminProperty,
+    nextCategory: PropertyStatus
   ) {
-    await updateListing(
-      item.id,
-      {
-        title: item.title,
-        price: item.price,
-        numericPrice: item.numericPrice,
-        category: item.category,
-        visibility,
-        featured: item.featured,
-        beds: item.beds,
-        baths: item.baths,
-        sqft: item.sqft,
-        image: item.image,
-        gallery: item.gallery || [item.image],
-        location: item.location,
-        description: item.description,
-        mlsNumber: item.mlsNumber,
-      },
-      item
-    );
-  }
-
-  async function handleSaveGlobalPortfolio() {
-    setSyncingCatalog(true);
+    setBusyPropertyId(item.id);
     setFeedback('');
     try {
-      const { imported, skipped } = await importListingsBatch(
-        GLOBAL_LUXURY_CATALOG
-      );
-      setFeedback(
-        `Saved ${imported} luxury US ($) & UK (£) properties permanently to Firebase Firestore (${skipped} already in database).`
-      );
-    } catch (err) {
-      setFeedback(
-        err instanceof Error
-          ? err.message
-          : 'Failed to save portfolio into Firestore.'
-      );
+      await upsertAnyProperty(item, { category: nextCategory });
+      setFeedback(`"${item.title}" is now marked ${nextCategory}.`);
+    } catch {
+      setFeedback('Unable to update status. Please try again.');
     } finally {
-      setSyncingCatalog(false);
+      setBusyPropertyId(null);
+    }
+  }
+
+  async function handleQuickVisibility(
+    item: UnifiedAdminProperty,
+    visibility: ListingVisibility
+  ) {
+    setBusyPropertyId(item.id);
+    setFeedback('');
+    try {
+      await upsertAnyProperty(item, { visibility });
+      setFeedback(
+        visibility === 'public'
+          ? `"${item.title}" is now Public.`
+          : visibility === 'off_market'
+            ? `"${item.title}" moved to Off-Market Vault.`
+            : `"${item.title}" hidden from public catalog.`
+      );
+    } catch {
+      setFeedback('Unable to update visibility. Please try again.');
+    } finally {
+      setBusyPropertyId(null);
+    }
+  }
+
+  async function handleQuickFeatured(item: UnifiedAdminProperty) {
+    setBusyPropertyId(item.id);
+    setFeedback('');
+    try {
+      await upsertAnyProperty(item, { featured: !item.featured });
+      setFeedback(
+        !item.featured
+          ? `"${item.title}" marked as Featured.`
+          : `"${item.title}" removed from Featured.`
+      );
+    } catch {
+      setFeedback('Unable to toggle featured flag.');
+    } finally {
+      setBusyPropertyId(null);
+    }
+  }
+
+  async function handleHideOrDelete(item: UnifiedAdminProperty) {
+    setBusyPropertyId(item.id);
+    setFeedback('');
+    setConfirmDeleteId(null);
+    try {
+      if (item.isBuiltIn) {
+        await setCatalogPropertyHidden(item.id, !item.isHidden);
+        setFeedback(
+          !item.isHidden
+            ? `"${item.title}" hidden from the live website.`
+            : `"${item.title}" restored to the live website.`
+        );
+      } else {
+        await deleteListing(item.id);
+        setFeedback(`"${item.title}" permanently deleted.`);
+      }
+    } catch {
+      setFeedback('Unable to complete action. Please try again.');
+    } finally {
+      setBusyPropertyId(null);
     }
   }
 
@@ -306,7 +544,7 @@ export function AdminDashboardPage({
     }
   }
 
-  function openEmailForInquiry(inq: (typeof allAdminInquiries)[number]) {
+  function openEmailForInquiry(inq: ClientInquiryRecord) {
     setEmailTo(inq.email);
     setEmailRecipientName(inq.fullName);
     setEmailPropertyTitle(inq.propertyTitle || '');
@@ -323,6 +561,176 @@ export function AdminDashboardPage({
     setEmailStatus(null);
     setActiveTab('email');
   }
+
+  function openNewReceiptForm(prefill?: {
+    inquiry?: ClientInquiryRecord;
+    property?: UnifiedAdminProperty;
+  }) {
+    const base = createEmptyReceiptForm();
+    if (prefill?.inquiry) {
+      base.clientUid = prefill.inquiry.userId;
+      base.clientName = prefill.inquiry.fullName;
+      base.clientEmail = prefill.inquiry.email;
+      base.propertyTitle = prefill.inquiry.propertyTitle || '';
+      base.propertyAddress = prefill.inquiry.location || '';
+      const matchedProp = prefill.inquiry.propertyTitle
+        ? unifiedCatalog.find(
+            (p) =>
+              p.title.toLowerCase() ===
+              prefill.inquiry!.propertyTitle.toLowerCase()
+          )
+        : undefined;
+      if (matchedProp) {
+        base.propertyId = matchedProp.id;
+        base.propertyAddress = matchedProp.location;
+        base.propertyPrice = matchedProp.price;
+        base.currency = isUkAdminProperty(matchedProp) ? 'GBP' : 'USD';
+      }
+    }
+    if (prefill?.property) {
+      base.propertyId = prefill.property.id;
+      base.propertyTitle = prefill.property.title;
+      base.propertyAddress = prefill.property.location;
+      base.propertyPrice = prefill.property.price;
+      base.currency = isUkAdminProperty(prefill.property) ? 'GBP' : 'USD';
+      if (prefill.property.category === 'For Rent') {
+        base.documentType = 'Lease & Rent Receipt';
+        base.amount = prefill.property.numericPrice || 15000;
+      } else if (isSoldPropertyStatus(prefill.property.category)) {
+        base.documentType = 'Final Closing & Settlement Receipt';
+        base.status = 'Paid';
+        base.amount = prefill.property.numericPrice || 0;
+      }
+    }
+    setEditingReceipt(null);
+    setReceiptForm(base);
+    setReceiptFormOpen(true);
+    setActiveTab('receipts');
+    setFeedback('');
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  }
+
+  function openEditReceiptForm(rcpt: ReceiptRecord) {
+    setEditingReceipt(rcpt);
+    setReceiptForm({
+      documentType: rcpt.documentType,
+      status: rcpt.status,
+      clientUid: rcpt.clientUid || '',
+      clientName: rcpt.clientName,
+      clientEmail: rcpt.clientEmail,
+      clientPhone: rcpt.clientPhone || '',
+      propertyId: rcpt.propertyId || '',
+      propertyTitle: rcpt.propertyTitle,
+      propertyAddress: rcpt.propertyAddress,
+      propertyPrice: rcpt.propertyPrice || '',
+      currency: rcpt.currency,
+      amount: rcpt.amount,
+      paymentMethod: rcpt.paymentMethod,
+      paymentReference: rcpt.paymentReference || '',
+      escrowAgent: rcpt.escrowAgent || '',
+      transactionDate: rcpt.transactionDate,
+      termsAndNotes: rcpt.termsAndNotes || '',
+    });
+    setReceiptFormOpen(true);
+    setActiveTab('receipts');
+    setFeedback('');
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  }
+
+  function handleSelectPropertyForReceipt(propertyId: string) {
+    if (!propertyId) {
+      setReceiptForm((prev) => ({ ...prev, propertyId: '' }));
+      return;
+    }
+    const found = unifiedCatalog.find((p) => p.id === propertyId);
+    if (!found) return;
+    setReceiptForm((prev) => ({
+      ...prev,
+      propertyId: found.id,
+      propertyTitle: found.title,
+      propertyAddress: found.location,
+      propertyPrice: found.price,
+      currency: isUkAdminProperty(found) ? 'GBP' : 'USD',
+    }));
+  }
+
+  async function handleSubmitReceipt(e: React.FormEvent<HTMLFormElement>) {
+    e.preventDefault();
+    if (
+      !receiptForm.clientName.trim() ||
+      !receiptForm.clientEmail.trim() ||
+      !receiptForm.propertyTitle.trim() ||
+      !receiptForm.propertyAddress.trim()
+    ) {
+      setFeedback(
+        'Please complete the client name, client email, property title, and address.'
+      );
+      return;
+    }
+    setSavingReceipt(true);
+    setFeedback('');
+    try {
+      if (editingReceipt) {
+        await updateReceipt(editingReceipt.id, receiptForm, editingReceipt);
+        setFeedback(`Updated receipt ${editingReceipt.receiptNumber}.`);
+      } else {
+        const created = await createReceipt(receiptForm);
+        setFeedback(
+          `Issued official receipt ${created.receiptNumber} for ${created.clientName}.`
+        );
+        setPreviewReceipt(created);
+      }
+      setReceiptFormOpen(false);
+      setEditingReceipt(null);
+    } catch {
+      setFeedback(
+        'Unable to save receipt. Please verify all fields and try again.'
+      );
+    } finally {
+      setSavingReceipt(false);
+    }
+  }
+
+  function openEmailForReceipt(rcpt: ReceiptRecord) {
+    const formattedAmount = formatReceiptMoney(rcpt.amount, rcpt.currency);
+    setEmailTo(rcpt.clientEmail);
+    setEmailRecipientName(rcpt.clientName);
+    setEmailPropertyTitle(rcpt.propertyTitle);
+    setEmailSubject(
+      `Official ${rcpt.documentType} (${rcpt.receiptNumber}) — ${rcpt.propertyTitle}`
+    );
+    setEmailBody(
+      `Please find below the official record for your ${rcpt.documentType} issued by Velora's Private Real Estate Advisory.\n\n` +
+        `Receipt Number: ${rcpt.receiptNumber}\n` +
+        `Document Type: ${rcpt.documentType}\n` +
+        `Status: ${rcpt.status}\n` +
+        `Property: ${rcpt.propertyTitle} (${rcpt.propertyAddress})\n` +
+        `Amount: ${formattedAmount} (${rcpt.currency})\n` +
+        `Payment Method: ${rcpt.paymentMethod}\n` +
+        (rcpt.paymentReference
+          ? `Reference #: ${rcpt.paymentReference}\n`
+          : '') +
+        (rcpt.escrowAgent ? `Escrow / Trust: ${rcpt.escrowAgent}\n` : '') +
+        `Date: ${rcpt.transactionDate}\n\n` +
+        `You may view and download your printable PDF copy at any time by signing into your Velora's Client Portal and opening the Receipts & Documents tab.`
+    );
+    setEmailStatus(null);
+    setActiveTab('email');
+  }
+
+  const filteredReceipts = useMemo(() => {
+    const q = receiptSearch.trim().toLowerCase();
+    if (!q) return allAdminReceipts;
+    return allAdminReceipts.filter(
+      (r) =>
+        r.receiptNumber.toLowerCase().includes(q) ||
+        r.clientName.toLowerCase().includes(q) ||
+        r.clientEmail.toLowerCase().includes(q) ||
+        r.propertyTitle.toLowerCase().includes(q) ||
+        r.documentType.toLowerCase().includes(q) ||
+        r.status.toLowerCase().includes(q)
+    );
+  }, [allAdminReceipts, receiptSearch]);
 
   async function handleSendAdminEmail(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
@@ -429,11 +837,11 @@ export function AdminDashboardPage({
     );
   }
 
-  const publicCount = allAdminListings.filter(
-    (l) => l.visibility === 'public'
+  const soldOutCount = unifiedCatalog.filter((l) =>
+    isSoldPropertyStatus(l.category)
   ).length;
-  const offMarketCount = allAdminListings.filter(
-    (l) => l.visibility === 'off_market'
+  const privateOrHiddenCount = unifiedCatalog.filter(
+    (l) => l.visibility !== 'public' || l.isHidden
   ).length;
   const openInquiryCount = allAdminInquiries.filter(
     (i) => i.status !== 'closed'
@@ -449,7 +857,7 @@ export function AdminDashboardPage({
               Brokerage Admin Studio
             </p>
             <h1 className="veloras-portal-heading">
-              Portfolio &amp; Listing Management
+              Total Portfolio &amp; Status Control
             </h1>
             <p className="veloras-portal-email">
               Signed in as Admin · {user.email}
@@ -464,6 +872,14 @@ export function AdminDashboardPage({
             >
               <Plus size={16} />
               <span>List New Property</span>
+            </button>
+            <button
+              type="button"
+              className="veloras-portal-outline-btn"
+              onClick={() => openNewReceiptForm()}
+            >
+              <FileText size={16} />
+              <span>Issue Receipt</span>
             </button>
             <button
               type="button"
@@ -485,18 +901,20 @@ export function AdminDashboardPage({
 
         <div className="veloras-kpi-grid">
           <div className="veloras-kpi-card">
-            <span className="veloras-kpi-label">Total Admin Listings</span>
+            <span className="veloras-kpi-label">Total Portfolio</span>
             <strong className="veloras-kpi-value">
-              {allAdminListings.length}
+              {unifiedCatalog.length}
             </strong>
           </div>
           <div className="veloras-kpi-card">
-            <span className="veloras-kpi-label">Public Showcase</span>
-            <strong className="veloras-kpi-value">{publicCount}</strong>
+            <span className="veloras-kpi-label">Sold Out / Sold</span>
+            <strong className="veloras-kpi-value">{soldOutCount}</strong>
           </div>
           <div className="veloras-kpi-card">
-            <span className="veloras-kpi-label">Off-Market Vault</span>
-            <strong className="veloras-kpi-value">{offMarketCount}</strong>
+            <span className="veloras-kpi-label">Off-Market &amp; Hidden</span>
+            <strong className="veloras-kpi-value">
+              {privateOrHiddenCount}
+            </strong>
           </div>
           <div className="veloras-kpi-card">
             <span className="veloras-kpi-label">Open Client Inquiries</span>
@@ -594,21 +1012,20 @@ export function AdminDashboardPage({
               </div>
 
               <div className="single-field-wrapper">
-                <label htmlFor="adm-category">Listing Type</label>
+                <label htmlFor="adm-category">Property Status</label>
                 <select
                   id="adm-category"
                   className="form-field w-select"
                   value={form.category}
                   onChange={(e) =>
-                    handleCategoryChange(
-                      e.target.value as VelorasProperty['category']
-                    )
+                    handleCategoryChange(e.target.value as PropertyStatus)
                   }
                 >
-                  <option value="For Sale">For Sale</option>
-                  <option value="New Arrival">New Arrival</option>
-                  <option value="Active">Active</option>
-                  <option value="For Rent">For Rent</option>
+                  {PROPERTY_STATUS_OPTIONS.map((opt) => (
+                    <option key={opt} value={opt}>
+                      {opt}
+                    </option>
+                  ))}
                 </select>
               </div>
 
@@ -629,7 +1046,7 @@ export function AdminDashboardPage({
                   <option value="off_market">
                     Off-Market (Signed-In Private Clients Only)
                   </option>
-                  <option value="draft">Draft (Admin Only)</option>
+                  <option value="draft">Hidden / Draft (Admin Only)</option>
                 </select>
               </div>
 
@@ -795,7 +1212,7 @@ export function AdminDashboardPage({
             onClick={() => setActiveTab('listings')}
           >
             <Building2 size={16} />
-            <span>Managed Properties ({allAdminListings.length})</span>
+            <span>All Properties ({unifiedCatalog.length})</span>
           </button>
           <button
             type="button"
@@ -808,6 +1225,18 @@ export function AdminDashboardPage({
           >
             <Inbox size={16} />
             <span>Client Inquiries ({allAdminInquiries.length})</span>
+          </button>
+          <button
+            type="button"
+            role="tab"
+            aria-selected={activeTab === 'receipts'}
+            className={`veloras-portal-tab${
+              activeTab === 'receipts' ? ' is-active' : ''
+            }`}
+            onClick={() => setActiveTab('receipts')}
+          >
+            <FileText size={16} />
+            <span>Receipts &amp; Documents ({allAdminReceipts.length})</span>
           </button>
           <button
             type="button"
@@ -825,153 +1254,318 @@ export function AdminDashboardPage({
 
         {activeTab === 'listings' && (
           <div className="veloras-portal-panel">
-            <div
-              style={{
-                display: 'flex',
-                flexWrap: 'wrap',
-                alignItems: 'center',
-                justifyContent: 'space-between',
-                gap: 12,
-                padding: '16px 20px',
-                marginBottom: 20,
-                borderRadius: 12,
-                border: '1px solid #e5e7eb',
-                background: '#fafafa',
-              }}
-            >
-              <div style={{ flex: '1 1 260px' }}>
-                <strong style={{ display: 'block', fontSize: 15, color: '#111' }}>
-                  Global Luxury Portfolio ({GLOBAL_LUXURY_CATALOG.length} US $ &amp; UK £ Properties)
-                </strong>
-                <span style={{ fontSize: 13, color: '#555' }}>
-                  All {GLOBAL_LUXURY_CATALOG.length} US &amp; UK properties are live across Buy, Sell &amp; Rent. Save them into Firestore to edit or customize any property in your Admin Studio.
-                </span>
+            <div className="veloras-admin-toolbar">
+              <div className="veloras-admin-search-wrap">
+                <Search size={16} className="veloras-admin-search-icon" />
+                <input
+                  type="text"
+                  className="veloras-admin-search-input"
+                  placeholder="Search any property by name, city, price, or MLS#..."
+                  value={searchQuery}
+                  onChange={(e) => {
+                    setSearchQuery(e.target.value);
+                    setCurrentPage(1);
+                  }}
+                />
               </div>
-              <button
-                type="button"
-                className="veloras-portal-primary-btn"
-                disabled={syncingCatalog}
-                onClick={() => void handleSaveGlobalPortfolio()}
-              >
-                <RefreshCw size={15} />
-                <span>
-                  {syncingCatalog
-                    ? 'Saving to Firestore...'
-                    : `Save ${GLOBAL_LUXURY_CATALOG.length} to Firestore`}
-                </span>
-              </button>
-            </div>
-            {allAdminListings.length === 0 ? (
-              <div className="veloras-portal-empty">
-                <h3>No custom brokerage listings published yet</h3>
-                <p>
-                  Click &ldquo;List New Property&rdquo; above to publish a
-                  public estate or private off-market residence directly into
-                  Velora&apos;s live catalog.
-                </p>
-                <button
-                  type="button"
-                  className="veloras-portal-primary-btn"
-                  onClick={openNewListingForm}
+
+              <div className="veloras-admin-filter-group">
+                <select
+                  aria-label="Filter by catalog source"
+                  className="veloras-admin-mini-select"
+                  value={sourceFilter}
+                  onChange={(e) => {
+                    setSourceFilter(
+                      e.target.value as
+                        | 'all'
+                        | 'homepage'
+                        | 'us'
+                        | 'uk'
+                        | 'custom'
+                    );
+                    setCurrentPage(1);
+                  }}
                 >
-                  <Plus size={16} />
-                  <span>List Your First Property</span>
-                </button>
+                  <option value="all">All Markets &amp; Sources</option>
+                  <option value="homepage">Homepage Showcase</option>
+                  <option value="us">United States · $</option>
+                  <option value="uk">United Kingdom · £</option>
+                  <option value="custom">Custom Created</option>
+                </select>
+
+                <select
+                  aria-label="Filter by property status"
+                  className="veloras-admin-mini-select"
+                  value={statusFilter}
+                  onChange={(e) => {
+                    setStatusFilter(e.target.value);
+                    setCurrentPage(1);
+                  }}
+                >
+                  <option value="all">All Statuses</option>
+                  <option value="sold_any">Sold Out / Sold</option>
+                  {PROPERTY_STATUS_OPTIONS.map((opt) => (
+                    <option key={opt} value={opt}>
+                      {opt}
+                    </option>
+                  ))}
+                  <option value="off_market">Off-Market Vault</option>
+                  <option value="hidden">Hidden / Draft</option>
+                </select>
+              </div>
+            </div>
+
+            <div className="veloras-admin-results-meta">
+              <span>
+                Showing{' '}
+                <strong>
+                  {filteredCatalog.length === 0
+                    ? 0
+                    : (safePage - 1) * ADMIN_ITEMS_PER_PAGE + 1}
+                  –
+                  {Math.min(
+                    safePage * ADMIN_ITEMS_PER_PAGE,
+                    filteredCatalog.length
+                  )}
+                </strong>{' '}
+                of <strong>{filteredCatalog.length}</strong> properties · Edit
+                status, mark Sold Out, change price/photos, or hide any estate
+                instantly.
+              </span>
+            </div>
+
+            {pageItems.length === 0 ? (
+              <div className="veloras-portal-empty">
+                <h3>No matching properties found</h3>
+                <p>
+                  Adjust your search or status filters, or click &ldquo;List New
+                  Property&rdquo; to publish a new residence.
+                </p>
               </div>
             ) : (
               <div className="veloras-admin-list">
-                {allAdminListings.map((item) => (
-                  <div key={item.id} className="veloras-admin-listing-row">
-                    <img
-                      src={item.image}
-                      alt={item.title}
-                      className="veloras-admin-row-thumb"
-                    />
-                    <div className="veloras-admin-row-info">
-                      <div className="veloras-admin-row-badges">
-                        <span
-                          className={`veloras-vis-badge vis-${item.visibility}`}
-                        >
-                          {item.visibility === 'off_market'
-                            ? 'Off-Market'
-                            : item.visibility === 'draft'
-                              ? 'Draft'
-                              : 'Public'}
-                        </span>
-                        <span className="veloras-cat-badge">
-                          {item.category}
-                        </span>
-                        {item.featured && (
-                          <span className="veloras-featured-badge">
-                            <Star size={12} fill="currentColor" /> Featured
+                {pageItems.map((item) => {
+                  const isBusy = busyPropertyId === item.id;
+                  const isSold = isSoldPropertyStatus(item.category);
+                  const statusClass = getPropertyStatusClass(item.category);
+                  return (
+                    <div
+                      key={item.id}
+                      className={`veloras-admin-listing-row${item.isHidden ? ' is-hidden-row' : ''}`}
+                    >
+                      <img
+                        src={item.image}
+                        alt={item.title}
+                        className="veloras-admin-row-thumb"
+                      />
+                      <div className="veloras-admin-row-info">
+                        <div className="veloras-admin-row-badges">
+                          <span
+                            className={`veloras-vis-badge vis-${item.visibility}`}
+                          >
+                            {item.visibility === 'off_market'
+                              ? 'Off-Market'
+                              : item.visibility === 'draft' || item.isHidden
+                                ? 'Hidden'
+                                : 'Public'}
                           </span>
+                          <span
+                            className={`veloras-cat-badge${statusClass ? ` ${statusClass}` : ''}`}
+                          >
+                            {item.category}
+                          </span>
+                          {item.source === 'homepage' && (
+                            <span className="veloras-source-badge">
+                              Homepage
+                            </span>
+                          )}
+                          {item.source === 'custom' && (
+                            <span className="veloras-source-badge is-custom">
+                              Custom
+                            </span>
+                          )}
+                          {item.featured && (
+                            <span className="veloras-featured-badge">
+                              <Star size={12} fill="currentColor" /> Featured
+                            </span>
+                          )}
+                        </div>
+                        <h3 className="veloras-admin-row-title">{item.title}</h3>
+                        <p className="veloras-admin-row-meta">
+                          <strong>{item.price}</strong> · {item.location} ·{' '}
+                          {item.beds} · {item.baths} · {item.sqft}
+                        </p>
+                      </div>
+
+                      <div className="veloras-admin-row-actions">
+                        <select
+                          aria-label={`Status for ${item.title}`}
+                          className="veloras-admin-mini-select"
+                          disabled={isBusy}
+                          value={item.category}
+                          onChange={(e) =>
+                            void handleQuickStatus(
+                              item,
+                              e.target.value as PropertyStatus
+                            )
+                          }
+                        >
+                          {PROPERTY_STATUS_OPTIONS.map((opt) => (
+                            <option key={opt} value={opt}>
+                              {opt}
+                            </option>
+                          ))}
+                        </select>
+
+                        <button
+                          type="button"
+                          disabled={isBusy}
+                          className={`veloras-admin-sold-toggle${isSold ? ' is-sold' : ''}`}
+                          onClick={() =>
+                            void handleQuickStatus(
+                              item,
+                              isSold ? 'For Sale' : 'Sold Out'
+                            )
+                          }
+                        >
+                          {isSold ? 'Re-open' : 'Sold Out'}
+                        </button>
+
+                        <select
+                          aria-label={`Visibility for ${item.title}`}
+                          className="veloras-admin-mini-select"
+                          disabled={isBusy}
+                          value={item.visibility}
+                          onChange={(e) =>
+                            void handleQuickVisibility(
+                              item,
+                              e.target.value as ListingVisibility
+                            )
+                          }
+                        >
+                          <option value="public">Public</option>
+                          <option value="off_market">Off-Market</option>
+                          <option value="draft">Hidden / Draft</option>
+                        </select>
+
+                        <button
+                          type="button"
+                          disabled={isBusy}
+                          title={
+                            item.featured
+                              ? 'Remove from Featured'
+                              : 'Mark as Featured'
+                          }
+                          aria-label={
+                            item.featured
+                              ? `Remove ${item.title} from Featured`
+                              : `Mark ${item.title} as Featured`
+                          }
+                          className={`veloras-portal-outline-btn sm${item.featured ? ' is-star-active' : ''}`}
+                          onClick={() => void handleQuickFeatured(item)}
+                        >
+                          <Star
+                            size={14}
+                            fill={item.featured ? 'currentColor' : 'none'}
+                          />
+                        </button>
+
+                        <button
+                          type="button"
+                          className="veloras-portal-outline-btn sm"
+                          onClick={() => onSelectProperty(item)}
+                        >
+                          <Eye size={14} />
+                          <span>View</span>
+                        </button>
+
+                        <button
+                          type="button"
+                          className="veloras-portal-outline-btn sm"
+                          onClick={() => openEditListingForm(item)}
+                        >
+                          <Pencil size={14} />
+                          <span>Edit</span>
+                        </button>
+
+                        {item.isBuiltIn ? (
+                          <button
+                            type="button"
+                            disabled={isBusy}
+                            title={
+                              item.isHidden
+                                ? 'Restore to live site'
+                                : 'Hide from live site'
+                            }
+                            className={
+                              item.isHidden
+                                ? 'veloras-portal-outline-btn sm'
+                                : 'veloras-portal-danger-btn sm'
+                            }
+                            onClick={() => void handleHideOrDelete(item)}
+                          >
+                            {item.isHidden ? (
+                              <>
+                                <RotateCcw size={14} />
+                                <span>Restore</span>
+                              </>
+                            ) : (
+                              <>
+                                <EyeOff size={14} />
+                                <span>Hide</span>
+                              </>
+                            )}
+                          </button>
+                        ) : confirmDeleteId === item.id ? (
+                          <button
+                            type="button"
+                            disabled={isBusy}
+                            className="veloras-portal-danger-btn sm"
+                            onClick={() => void handleHideOrDelete(item)}
+                          >
+                            Confirm Delete
+                          </button>
+                        ) : (
+                          <button
+                            type="button"
+                            disabled={isBusy}
+                            aria-label={`Delete ${item.title}`}
+                            className="veloras-portal-danger-btn sm"
+                            onClick={() => setConfirmDeleteId(item.id)}
+                          >
+                            <Trash2 size={14} />
+                          </button>
                         )}
                       </div>
-                      <h3 className="veloras-admin-row-title">{item.title}</h3>
-                      <p className="veloras-admin-row-meta">
-                        <strong>{item.price}</strong> · {item.location} ·{' '}
-                        {item.beds} · {item.baths} · {item.sqft}
-                      </p>
                     </div>
+                  );
+                })}
+              </div>
+            )}
 
-                    <div className="veloras-admin-row-actions">
-                      <select
-                        aria-label={`Visibility for ${item.title}`}
-                        className="veloras-admin-mini-select"
-                        value={item.visibility}
-                        onChange={(e) =>
-                          void handleQuickVisibility(
-                            item,
-                            e.target.value as ListingVisibility
-                          )
-                        }
-                      >
-                        <option value="public">Public</option>
-                        <option value="off_market">Off-Market</option>
-                        <option value="draft">Draft</option>
-                      </select>
-
-                      <button
-                        type="button"
-                        className="veloras-portal-outline-btn sm"
-                        onClick={() => onSelectProperty(item)}
-                      >
-                        <Eye size={14} />
-                        <span>View</span>
-                      </button>
-
-                      <button
-                        type="button"
-                        className="veloras-portal-outline-btn sm"
-                        onClick={() => openEditListingForm(item)}
-                      >
-                        <Pencil size={14} />
-                        <span>Edit</span>
-                      </button>
-
-                      {confirmDeleteId === item.id ? (
-                        <button
-                          type="button"
-                          className="veloras-portal-danger-btn sm"
-                          onClick={() => {
-                            setConfirmDeleteId(null);
-                            void deleteListing(item.id);
-                          }}
-                        >
-                          Confirm Delete
-                        </button>
-                      ) : (
-                        <button
-                          type="button"
-                          className="veloras-portal-danger-btn sm"
-                          onClick={() => setConfirmDeleteId(item.id)}
-                        >
-                          <Trash2 size={14} />
-                        </button>
-                      )}
-                    </div>
-                  </div>
-                ))}
+            {totalPages > 1 && (
+              <div className="veloras-admin-pagination">
+                <button
+                  type="button"
+                  className="veloras-portal-outline-btn sm"
+                  disabled={safePage <= 1}
+                  onClick={() => setCurrentPage((p) => Math.max(1, p - 1))}
+                >
+                  Previous
+                </button>
+                <span className="veloras-admin-page-count">
+                  Page {safePage} of {totalPages}
+                </span>
+                <button
+                  type="button"
+                  className="veloras-portal-outline-btn sm"
+                  disabled={safePage >= totalPages}
+                  onClick={() =>
+                    setCurrentPage((p) => Math.min(totalPages, p + 1))
+                  }
+                >
+                  Next
+                </button>
               </div>
             )}
           </div>
@@ -1009,6 +1603,14 @@ export function AdminDashboardPage({
                         </p>
                       </div>
                       <div className="veloras-admin-row-actions">
+                        <button
+                          type="button"
+                          className="veloras-portal-outline-btn sm"
+                          onClick={() => openNewReceiptForm({ inquiry: inq })}
+                        >
+                          <FileText size={14} />
+                          <span>Issue Receipt</span>
+                        </button>
                         <button
                           type="button"
                           className="veloras-portal-outline-btn sm"
@@ -1071,6 +1673,488 @@ export function AdminDashboardPage({
                       </button>
                     </div>
                   </div>
+                ))}
+              </div>
+            )}
+          </div>
+        )}
+
+        {activeTab === 'receipts' && (
+          <div className="veloras-portal-panel">
+            <div className="veloras-admin-toolbar">
+              <div className="veloras-admin-search-wrap">
+                <Search size={16} className="veloras-admin-search-icon" />
+                <input
+                  type="text"
+                  className="veloras-admin-search-input"
+                  placeholder="Search receipts by number, client name, email, property, or status..."
+                  value={receiptSearch}
+                  onChange={(e) => setReceiptSearch(e.target.value)}
+                />
+              </div>
+              <button
+                type="button"
+                className="veloras-portal-primary-btn sm"
+                onClick={() => openNewReceiptForm()}
+              >
+                <Plus size={15} />
+                <span>Create Official Receipt</span>
+              </button>
+            </div>
+
+            {receiptFormOpen && (
+              <form
+                className="veloras-portal-form-card veloras-admin-editor"
+                onSubmit={handleSubmitReceipt}
+              >
+                <div className="veloras-admin-editor-header">
+                  <h2 className="veloras-form-heading">
+                    {editingReceipt
+                      ? `Edit Receipt — ${editingReceipt.receiptNumber}`
+                      : 'Issue Official Real Estate Receipt / Document'}
+                  </h2>
+                  <button
+                    type="button"
+                    className="veloras-portal-outline-btn sm"
+                    onClick={() => {
+                      setReceiptFormOpen(false);
+                      setEditingReceipt(null);
+                    }}
+                  >
+                    Cancel
+                  </button>
+                </div>
+
+                <div className="veloras-admin-form-grid">
+                  <div className="single-field-wrapper">
+                    <label htmlFor="rcpt-type">Document Type *</label>
+                    <select
+                      id="rcpt-type"
+                      className="form-field w-select"
+                      value={receiptForm.documentType}
+                      onChange={(e) =>
+                        setReceiptForm((p) => ({
+                          ...p,
+                          documentType: e.target.value as ReceiptDocumentType,
+                        }))
+                      }
+                    >
+                      {RECEIPT_DOCUMENT_TYPES.map((t) => (
+                        <option key={t} value={t}>
+                          {t}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+
+                  <div className="single-field-wrapper">
+                    <label htmlFor="rcpt-status">Receipt Status *</label>
+                    <select
+                      id="rcpt-status"
+                      className="form-field w-select"
+                      value={receiptForm.status}
+                      onChange={(e) =>
+                        setReceiptForm((p) => ({
+                          ...p,
+                          status: e.target.value as ReceiptStatus,
+                        }))
+                      }
+                    >
+                      {RECEIPT_STATUS_OPTIONS.map((s) => (
+                        <option key={s} value={s}>
+                          {s}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+
+                  <div className="single-field-wrapper">
+                    <label htmlFor="rcpt-client-name">Client Full Name *</label>
+                    <input
+                      id="rcpt-client-name"
+                      type="text"
+                      className="form-field w-input"
+                      required
+                      maxLength={120}
+                      placeholder="Evelyn Sterling"
+                      value={receiptForm.clientName}
+                      onChange={(e) =>
+                        setReceiptForm((p) => ({
+                          ...p,
+                          clientName: e.target.value,
+                        }))
+                      }
+                    />
+                  </div>
+
+                  <div className="single-field-wrapper">
+                    <label htmlFor="rcpt-client-email">
+                      Client Email * (links automatically to Client Portal)
+                    </label>
+                    <input
+                      id="rcpt-client-email"
+                      type="email"
+                      className="form-field w-input"
+                      required
+                      maxLength={160}
+                      placeholder="client@example.com"
+                      value={receiptForm.clientEmail}
+                      onChange={(e) =>
+                        setReceiptForm((p) => ({
+                          ...p,
+                          clientEmail: e.target.value,
+                        }))
+                      }
+                    />
+                  </div>
+
+                  <div className="single-field-wrapper">
+                    <label htmlFor="rcpt-client-phone">Client Phone</label>
+                    <input
+                      id="rcpt-client-phone"
+                      type="tel"
+                      className="form-field w-input"
+                      maxLength={40}
+                      placeholder="+1 645 219 1559"
+                      value={receiptForm.clientPhone || ''}
+                      onChange={(e) =>
+                        setReceiptForm((p) => ({
+                          ...p,
+                          clientPhone: e.target.value,
+                        }))
+                      }
+                    />
+                  </div>
+
+                  <div className="single-field-wrapper">
+                    <label htmlFor="rcpt-date">Transaction / Issue Date *</label>
+                    <input
+                      id="rcpt-date"
+                      type="date"
+                      className="form-field w-input"
+                      required
+                      value={receiptForm.transactionDate}
+                      onChange={(e) =>
+                        setReceiptForm((p) => ({
+                          ...p,
+                          transactionDate: e.target.value,
+                        }))
+                      }
+                    />
+                  </div>
+
+                  <div className="single-field-wrapper full">
+                    <label htmlFor="rcpt-pick-prop">
+                      Quick-Fill from Portfolio Property (optional)
+                    </label>
+                    <select
+                      id="rcpt-pick-prop"
+                      className="form-field w-select"
+                      value={receiptForm.propertyId || ''}
+                      onChange={(e) =>
+                        handleSelectPropertyForReceipt(e.target.value)
+                      }
+                    >
+                      <option value="">
+                        — Select a property to auto-fill title, address &amp; currency —
+                      </option>
+                      {unifiedCatalog.map((prop) => (
+                        <option key={prop.id} value={prop.id}>
+                          {prop.title} ({prop.location}) · {prop.price}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+
+                  <div className="single-field-wrapper">
+                    <label htmlFor="rcpt-prop-title">Property Title *</label>
+                    <input
+                      id="rcpt-prop-title"
+                      type="text"
+                      className="form-field w-input"
+                      required
+                      maxLength={180}
+                      placeholder="Belgravia Townhouse"
+                      value={receiptForm.propertyTitle}
+                      onChange={(e) =>
+                        setReceiptForm((p) => ({
+                          ...p,
+                          propertyTitle: e.target.value,
+                        }))
+                      }
+                    />
+                  </div>
+
+                  <div className="single-field-wrapper">
+                    <label htmlFor="rcpt-prop-addr">Property Address / Market *</label>
+                    <input
+                      id="rcpt-prop-addr"
+                      type="text"
+                      className="form-field w-input"
+                      required
+                      maxLength={200}
+                      placeholder="Mayfair, London, United Kingdom"
+                      value={receiptForm.propertyAddress}
+                      onChange={(e) =>
+                        setReceiptForm((p) => ({
+                          ...p,
+                          propertyAddress: e.target.value,
+                        }))
+                      }
+                    />
+                  </div>
+
+                  <div className="single-field-wrapper">
+                    <label htmlFor="rcpt-currency">Currency *</label>
+                    <select
+                      id="rcpt-currency"
+                      className="form-field w-select"
+                      value={receiptForm.currency}
+                      onChange={(e) =>
+                        setReceiptForm((p) => ({
+                          ...p,
+                          currency: e.target.value as ReceiptCurrency,
+                        }))
+                      }
+                    >
+                      <option value="USD">USD ($) — United States</option>
+                      <option value="GBP">GBP (£) — United Kingdom</option>
+                    </select>
+                  </div>
+
+                  <div className="single-field-wrapper">
+                    <label htmlFor="rcpt-amount">
+                      Receipt Amount ({receiptForm.currency === 'GBP' ? '£' : '$'}) *
+                    </label>
+                    <input
+                      id="rcpt-amount"
+                      type="number"
+                      min={0}
+                      max={1000000000}
+                      step="0.01"
+                      className="form-field w-input"
+                      required
+                      value={receiptForm.amount}
+                      onChange={(e) =>
+                        setReceiptForm((p) => ({
+                          ...p,
+                          amount: Number(e.target.value) || 0,
+                        }))
+                      }
+                    />
+                  </div>
+
+                  <div className="single-field-wrapper">
+                    <label htmlFor="rcpt-prop-price">
+                      Property Sale / Lease Price (optional)
+                    </label>
+                    <input
+                      id="rcpt-prop-price"
+                      type="text"
+                      className="form-field w-input"
+                      maxLength={40}
+                      placeholder="$14,800,000 or £9,500,000"
+                      value={receiptForm.propertyPrice || ''}
+                      onChange={(e) =>
+                        setReceiptForm((p) => ({
+                          ...p,
+                          propertyPrice: e.target.value,
+                        }))
+                      }
+                    />
+                  </div>
+
+                  <div className="single-field-wrapper">
+                    <label htmlFor="rcpt-payment-method">Payment Method *</label>
+                    <select
+                      id="rcpt-payment-method"
+                      className="form-field w-select"
+                      value={receiptForm.paymentMethod}
+                      onChange={(e) =>
+                        setReceiptForm((p) => ({
+                          ...p,
+                          paymentMethod: e.target.value as ReceiptPaymentMethod,
+                        }))
+                      }
+                    >
+                      {RECEIPT_PAYMENT_METHODS.map((m) => (
+                        <option key={m} value={m}>
+                          {m}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+
+                  <div className="single-field-wrapper">
+                    <label htmlFor="rcpt-ref">Wire / Escrow / Check Reference</label>
+                    <input
+                      id="rcpt-ref"
+                      type="text"
+                      className="form-field w-input"
+                      maxLength={120}
+                      placeholder="WIRE-884210 / ESC-2026-09"
+                      value={receiptForm.paymentReference || ''}
+                      onChange={(e) =>
+                        setReceiptForm((p) => ({
+                          ...p,
+                          paymentReference: e.target.value,
+                        }))
+                      }
+                    />
+                  </div>
+
+                  <div className="single-field-wrapper">
+                    <label htmlFor="rcpt-escrow">Escrow Holder / Solicitor</label>
+                    <input
+                      id="rcpt-escrow"
+                      type="text"
+                      className="form-field w-input"
+                      maxLength={160}
+                      placeholder="First American Title / London Client Trust"
+                      value={receiptForm.escrowAgent || ''}
+                      onChange={(e) =>
+                        setReceiptForm((p) => ({
+                          ...p,
+                          escrowAgent: e.target.value,
+                        }))
+                      }
+                    />
+                  </div>
+
+                  <div className="single-field-wrapper full">
+                    <label htmlFor="rcpt-notes">
+                      Terms, Contingencies &amp; Advisory Notes
+                    </label>
+                    <textarea
+                      id="rcpt-notes"
+                      rows={4}
+                      maxLength={2000}
+                      className="form-field message w-input"
+                      placeholder="Include deposit refundability terms, target closing/completion date, lease period, or fee breakdown..."
+                      value={receiptForm.termsAndNotes || ''}
+                      onChange={(e) =>
+                        setReceiptForm((p) => ({
+                          ...p,
+                          termsAndNotes: e.target.value,
+                        }))
+                      }
+                    />
+                  </div>
+                </div>
+
+                <div className="veloras-form-footer-row">
+                  <button
+                    type="submit"
+                    className="veloras-portal-primary-btn"
+                    disabled={savingReceipt}
+                  >
+                    <FileText size={15} />
+                    <span>
+                      {savingReceipt
+                        ? 'Saving Receipt...'
+                        : editingReceipt
+                          ? 'Update Official Receipt'
+                          : 'Issue & Preview Receipt'}
+                    </span>
+                  </button>
+                </div>
+              </form>
+            )}
+
+            {filteredReceipts.length === 0 ? (
+              <div className="veloras-portal-empty">
+                <FileText size={30} />
+                <h3>No official receipts issued yet</h3>
+                <p>
+                  Issue Holding Deposit Receipts, Earnest Money Receipts,
+                  Reservation Acknowledgments, Lease Receipts, or Final Closing
+                  Statements. Clients automatically receive PDF copies in their
+                  Client Portal.
+                </p>
+                <button
+                  type="button"
+                  className="veloras-portal-primary-btn"
+                  onClick={() => openNewReceiptForm()}
+                >
+                  Issue First Receipt
+                </button>
+              </div>
+            ) : (
+              <div className="veloras-receipt-list">
+                {filteredReceipts.map((rcpt) => (
+                  <article key={rcpt.id} className="veloras-receipt-card">
+                    <div className="veloras-receipt-card-main">
+                      <div className="veloras-admin-row-badges">
+                        <span className="veloras-source-badge">
+                          {rcpt.receiptNumber}
+                        </span>
+                        <span className="veloras-receipt-mini-status">
+                          {rcpt.status}
+                        </span>
+                        <span className="veloras-receipt-type-tag">
+                          {rcpt.documentType}
+                        </span>
+                      </div>
+                      <h3 className="veloras-admin-row-title">
+                        {rcpt.propertyTitle} —{' '}
+                        <span className="veloras-tabular">
+                          {formatReceiptMoney(rcpt.amount, rcpt.currency)}
+                        </span>
+                      </h3>
+                      <p className="veloras-admin-row-meta">
+                        <strong>{rcpt.clientName}</strong> ({rcpt.clientEmail}) ·{' '}
+                        {rcpt.paymentMethod} · {rcpt.transactionDate}
+                      </p>
+                    </div>
+
+                    <div className="veloras-admin-row-actions">
+                      <button
+                        type="button"
+                        className="veloras-portal-primary-btn sm"
+                        onClick={() => setPreviewReceipt(rcpt)}
+                      >
+                        <Printer size={14} />
+                        <span>View / PDF</span>
+                      </button>
+                      <button
+                        type="button"
+                        className="veloras-portal-outline-btn sm"
+                        onClick={() => openEmailForReceipt(rcpt)}
+                      >
+                        <Mail size={14} />
+                        <span>Email</span>
+                      </button>
+                      <button
+                        type="button"
+                        className="veloras-portal-outline-btn sm"
+                        onClick={() => openEditReceiptForm(rcpt)}
+                      >
+                        <Pencil size={14} />
+                        <span>Edit</span>
+                      </button>
+                      {confirmDeleteReceiptId === rcpt.id ? (
+                        <button
+                          type="button"
+                          className="veloras-portal-danger-btn sm"
+                          onClick={() => {
+                            setConfirmDeleteReceiptId(null);
+                            void deleteReceipt(rcpt.id);
+                          }}
+                        >
+                          Confirm Delete
+                        </button>
+                      ) : (
+                        <button
+                          type="button"
+                          aria-label={`Delete receipt ${rcpt.receiptNumber}`}
+                          className="veloras-portal-danger-btn sm"
+                          onClick={() => setConfirmDeleteReceiptId(rcpt.id)}
+                        >
+                          <Trash2 size={14} />
+                        </button>
+                      )}
+                    </div>
+                  </article>
                 ))}
               </div>
             )}
@@ -1204,6 +2288,16 @@ export function AdminDashboardPage({
           </div>
         )}
       </div>
+
+      <ReceiptDocumentModal
+        receipt={previewReceipt}
+        onClose={() => setPreviewReceipt(null)}
+        isAdmin
+        onEmailReceipt={(rcpt) => {
+          setPreviewReceipt(null);
+          openEmailForReceipt(rcpt);
+        }}
+      />
     </section>
   );
 }

@@ -8,14 +8,20 @@ import {
   Info,
   Maximize2,
   Ruler,
+  Settings2,
   Share2,
+  Shield,
   ShieldCheck,
   TrendingUp,
 } from 'lucide-react';
 import {
   FEATURED_PROPERTIES,
+  PROPERTY_STATUS_OPTIONS,
   VELORAS_ICONS,
   VELORAS_IMAGES,
+  getPropertyStatusClass,
+  isSoldPropertyStatus,
+  type PropertyStatus,
   type VelorasProperty,
 } from '../data/velorasData';
 import {
@@ -24,6 +30,10 @@ import {
   inferArchitecturalTheme,
   isPenthouseTitle,
 } from '../data/verifiedLuxuryPhotos';
+import {
+  useFirebase,
+  type ListingVisibility,
+} from '../context/FirebaseContext';
 import { PropertyMap } from './PropertyMap';
 import { VelorasButton } from './VelorasButton';
 
@@ -37,6 +47,7 @@ interface PropertyDetailPageProps {
   onFinancingInquiry: (property: VelorasProperty) => void;
   onSelectProperty: (property: VelorasProperty) => void;
   onViewMoreProperties: () => void;
+  onOpenAdminStudio?: () => void;
 }
 
 function inferResidenceType(title: string): string {
@@ -146,12 +157,65 @@ export function PropertyDetailPage({
   onFinancingInquiry,
   onSelectProperty,
   onViewMoreProperties,
+  onOpenAdminStudio,
 }: PropertyDetailPageProps) {
+  const {
+    isAdmin,
+    allAdminListings,
+    hiddenCatalogIds,
+    upsertAnyProperty,
+  } = useFirebase();
   const [heroIndex, setHeroIndex] = useState(0);
   const [lightboxIndex, setLightboxIndex] = useState<number | null>(null);
   const [copiedLink, setCopiedLink] = useState(false);
+  const [adminBusy, setAdminBusy] = useState(false);
+  const [adminNotice, setAdminNotice] = useState('');
   const carouselRef = useRef<HTMLDivElement | null>(null);
   const scrollRafRef = useRef<number | null>(null);
+
+  const adminRecord = useMemo(
+    () => allAdminListings.find((l) => l.id === property.id) || null,
+    [allAdminListings, property.id]
+  );
+  const currentVisibility: ListingVisibility = adminRecord
+    ? adminRecord.visibility
+    : hiddenCatalogIds.has(property.id)
+      ? 'draft'
+      : 'public';
+  const statusClass = getPropertyStatusClass(property.category);
+  const isSold = isSoldPropertyStatus(property.category);
+
+  async function handleAdminQuickStatus(nextCategory: PropertyStatus) {
+    setAdminBusy(true);
+    setAdminNotice('');
+    try {
+      await upsertAnyProperty(property, { category: nextCategory });
+      setAdminNotice(`Status updated to "${nextCategory}".`);
+    } catch {
+      setAdminNotice('Unable to update status right now.');
+    } finally {
+      setAdminBusy(false);
+    }
+  }
+
+  async function handleAdminQuickVisibility(nextVisibility: ListingVisibility) {
+    setAdminBusy(true);
+    setAdminNotice('');
+    try {
+      await upsertAnyProperty(property, { visibility: nextVisibility });
+      setAdminNotice(
+        nextVisibility === 'public'
+          ? 'Property is now Public.'
+          : nextVisibility === 'off_market'
+            ? 'Moved to Off-Market Vault.'
+            : 'Property hidden from public listings.'
+      );
+    } catch {
+      setAdminNotice('Unable to update visibility right now.');
+    } finally {
+      setAdminBusy(false);
+    }
+  }
 
   const allPhotos = useMemo(() => {
     const isBuiltIn =
@@ -374,6 +438,79 @@ export function PropertyDetailPage({
                 </div>
               </div>
 
+              {isAdmin && (
+                <div className="veloras-admin-quickbar">
+                  <div className="veloras-admin-quickbar-label">
+                    <Shield size={15} />
+                    <span>Admin Controls</span>
+                    {adminNotice && (
+                      <span className="veloras-admin-quickbar-notice">
+                        {adminNotice}
+                      </span>
+                    )}
+                  </div>
+                  <div className="veloras-admin-quickbar-actions">
+                    <select
+                      aria-label="Property status"
+                      className="veloras-admin-mini-select"
+                      disabled={adminBusy}
+                      value={property.category}
+                      onChange={(e) =>
+                        void handleAdminQuickStatus(
+                          e.target.value as PropertyStatus
+                        )
+                      }
+                    >
+                      {PROPERTY_STATUS_OPTIONS.map((opt) => (
+                        <option key={opt} value={opt}>
+                          {opt}
+                        </option>
+                      ))}
+                    </select>
+
+                    <button
+                      type="button"
+                      disabled={adminBusy}
+                      className={`veloras-admin-sold-toggle${isSold ? ' is-sold' : ''}`}
+                      onClick={() =>
+                        void handleAdminQuickStatus(
+                          isSold ? 'For Sale' : 'Sold Out'
+                        )
+                      }
+                    >
+                      {isSold ? 'Re-open For Sale' : 'Mark Sold Out'}
+                    </button>
+
+                    <select
+                      aria-label="Property visibility"
+                      className="veloras-admin-mini-select"
+                      disabled={adminBusy}
+                      value={currentVisibility}
+                      onChange={(e) =>
+                        void handleAdminQuickVisibility(
+                          e.target.value as ListingVisibility
+                        )
+                      }
+                    >
+                      <option value="public">Public</option>
+                      <option value="off_market">Off-Market</option>
+                      <option value="draft">Hidden / Draft</option>
+                    </select>
+
+                    {onOpenAdminStudio && (
+                      <button
+                        type="button"
+                        className="veloras-portal-outline-btn sm"
+                        onClick={onOpenAdminStudio}
+                      >
+                        <Settings2 size={14} />
+                        <span>Admin Studio</span>
+                      </button>
+                    )}
+                  </div>
+                </div>
+              )}
+
               <div className="single-property-thumbnail-wrapper veloras-zillow-mosaic">
                 <div className="veloras-hero-photo-slot">
                   <div
@@ -528,10 +665,20 @@ export function PropertyDetailPage({
 
               <div className="property-details-cta">
                 <div className="properties-content veloras-zillow-header-info">
-                  <div className="veloras-status-dot-pill">
+                  <div
+                    className={`veloras-status-dot-pill${statusClass ? ` ${statusClass}` : ''}`}
+                  >
                     <span className="veloras-status-dot" aria-hidden="true" />
                     <span>{property.category}</span>
                   </div>
+
+                  {isSold && (
+                    <div className="veloras-sold-banner" role="status">
+                      <strong>{property.category.toUpperCase()}</strong> — This
+                      residence is no longer available. Contact our private
+                      advisors for comparable off-market estates.
+                    </div>
+                  )}
 
                   <div className="properties-price-wrapper">
                     <p className="properties-price style-02 veloras-detail-price-lg">
@@ -595,7 +742,7 @@ export function PropertyDetailPage({
                 >
                   <div className="button-content w-variant-031e50b0-174e-214b-66e9-e61e6b69688c">
                     <p className="button-text w-variant-031e50b0-174e-214b-66e9-e61e6b69688c">
-                      Schedule a Tour
+                      {isSold ? 'Inquire About Similar Estates' : 'Schedule a Tour'}
                     </p>
                     <div className="button-icon-box">
                       <img
@@ -803,70 +950,78 @@ export function PropertyDetailPage({
             <div className="featured-properties-area">
               <div className="properties-wrapper w-dyn-list">
                 <div role="list" className="property-list w-dyn-items">
-                  {relatedProperties.slice(0, 3).map((item) => (
-                    <div key={item.id} role="listitem" className="w-dyn-item">
-                      <a
-                        href={`/properties/${item.slug}`}
-                        className="single-properties w-inline-block"
-                        onClick={(e: React.MouseEvent<HTMLAnchorElement>) => {
-                          e.preventDefault();
-                          onSelectProperty(item);
-                        }}
-                      >
-                        <div className="properties-thumbnail-wrapper">
-                          <img
-                            src={item.image}
-                            loading="lazy"
-                            alt={item.title}
-                            className="properties-image"
-                            onError={(e) => {
-                              e.currentTarget.src =
-                                FEATURED_PROPERTIES[0].image;
-                            }}
-                          />
-                          <p className="properties-category">{item.category}</p>
-                        </div>
-                        <div className="properties-content">
-                          <div className="properties-price-wrapper">
-                            <p className="properties-price">{item.price}</p>
-                            <p className="properties-name">{item.title}</p>
+                  {relatedProperties.slice(0, 3).map((item) => {
+                    const itemStatusClass = getPropertyStatusClass(item.category);
+                    const itemSold = isSoldPropertyStatus(item.category);
+                    return (
+                      <div key={item.id} role="listitem" className="w-dyn-item">
+                        <a
+                          href={`/properties/${item.slug}`}
+                          className={`single-properties w-inline-block${itemSold ? ' is-sold-card' : ''}`}
+                          onClick={(e: React.MouseEvent<HTMLAnchorElement>) => {
+                            e.preventDefault();
+                            onSelectProperty(item);
+                          }}
+                        >
+                          <div className="properties-thumbnail-wrapper">
+                            <img
+                              src={item.image}
+                              loading="lazy"
+                              alt={item.title}
+                              className="properties-image"
+                              onError={(e) => {
+                                e.currentTarget.src =
+                                  FEATURED_PROPERTIES[0].image;
+                              }}
+                            />
+                            <p
+                              className={`properties-category${itemStatusClass ? ` ${itemStatusClass}` : ''}`}
+                            >
+                              {item.category}
+                            </p>
                           </div>
-                          <div className="properties-infos">
-                            <div className="properties-info">
-                              <img
-                                src={VELORAS_ICONS.bed}
-                                loading="lazy"
-                                alt=""
-                              />
-                              <p className="properties-info-text">
-                                {item.beds}
-                              </p>
+                          <div className="properties-content">
+                            <div className="properties-price-wrapper">
+                              <p className="properties-price">{item.price}</p>
+                              <p className="properties-name">{item.title}</p>
                             </div>
-                            <div className="properties-info">
-                              <img
-                                src={VELORAS_ICONS.bath}
-                                loading="lazy"
-                                alt=""
-                              />
-                              <p className="properties-info-text">
-                                {item.baths}
-                              </p>
-                            </div>
-                            <div className="properties-info">
-                              <img
-                                src={VELORAS_ICONS.area}
-                                loading="lazy"
-                                alt=""
-                              />
-                              <p className="properties-info-text">
-                                {item.sqft}
-                              </p>
+                            <div className="properties-infos">
+                              <div className="properties-info">
+                                <img
+                                  src={VELORAS_ICONS.bed}
+                                  loading="lazy"
+                                  alt=""
+                                />
+                                <p className="properties-info-text">
+                                  {item.beds}
+                                </p>
+                              </div>
+                              <div className="properties-info">
+                                <img
+                                  src={VELORAS_ICONS.bath}
+                                  loading="lazy"
+                                  alt=""
+                                />
+                                <p className="properties-info-text">
+                                  {item.baths}
+                                </p>
+                              </div>
+                              <div className="properties-info">
+                                <img
+                                  src={VELORAS_ICONS.area}
+                                  loading="lazy"
+                                  alt=""
+                                />
+                                <p className="properties-info-text">
+                                  {item.sqft}
+                                </p>
+                              </div>
                             </div>
                           </div>
-                        </div>
-                      </a>
-                    </div>
-                  ))}
+                        </a>
+                      </div>
+                    );
+                  })}
                 </div>
               </div>
             </div>
@@ -888,9 +1043,13 @@ export function PropertyDetailPage({
           className="veloras-mobile-bar-tour"
           onClick={() => onScheduleTour(property)}
         >
-          <span className="veloras-mobile-bar-tour-title">Request a tour</span>
+          <span className="veloras-mobile-bar-tour-title">
+            {isSold ? 'Inquire similar' : 'Request a tour'}
+          </span>
           <span className="veloras-mobile-bar-tour-sub">
-            Private showing available today
+            {isSold
+              ? 'This estate is Sold Out'
+              : 'Private showing available today'}
           </span>
         </button>
       </div>

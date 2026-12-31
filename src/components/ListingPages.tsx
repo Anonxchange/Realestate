@@ -2,6 +2,8 @@ import React, { useEffect, useMemo, useState } from 'react';
 import {
   FEATURED_PROPERTIES,
   VELORAS_ICONS,
+  getPropertyStatusClass,
+  isSoldPropertyStatus,
   type VelorasProperty,
 } from '../data/velorasData';
 import { LocationsSection } from './LocationsAndResults';
@@ -384,35 +386,40 @@ export function ListingPageView({
               <div className="properties-wrapper w-dyn-list">
                 {pageItems.length > 0 ? (
                   <div role="list" className="property-list w-dyn-items">
-                    {pageItems.map((property) => (
-                      <div
-                        key={property.id}
-                        role="listitem"
-                        className="w-dyn-item"
-                      >
-                        <a
-                          href={`/properties/${property.slug}`}
-                          className="single-properties w-inline-block"
-                          onClick={(e: React.MouseEvent<HTMLAnchorElement>) => {
-                            e.preventDefault();
-                            onSelectProperty(property);
-                          }}
+                    {pageItems.map((property) => {
+                      const statusClass = getPropertyStatusClass(property.category);
+                      const isSold = isSoldPropertyStatus(property.category);
+                      return (
+                        <div
+                          key={property.id}
+                          role="listitem"
+                          className="w-dyn-item"
                         >
-                          <div className="properties-thumbnail-wrapper">
-                            <img
-                              src={property.image}
-                              loading="lazy"
-                              alt={property.title}
-                              className="properties-image"
-                              onError={(e) => {
-                                e.currentTarget.src =
-                                  FEATURED_PROPERTIES[0].image;
-                              }}
-                            />
-                            <p className="properties-category">
-                              {property.category}
-                            </p>
-                          </div>
+                          <a
+                            href={`/properties/${property.slug}`}
+                            className={`single-properties w-inline-block${isSold ? ' is-sold-card' : ''}`}
+                            onClick={(e: React.MouseEvent<HTMLAnchorElement>) => {
+                              e.preventDefault();
+                              onSelectProperty(property);
+                            }}
+                          >
+                            <div className="properties-thumbnail-wrapper">
+                              <img
+                                src={property.image}
+                                loading="lazy"
+                                alt={property.title}
+                                className="properties-image"
+                                onError={(e) => {
+                                  e.currentTarget.src =
+                                    FEATURED_PROPERTIES[0].image;
+                                }}
+                              />
+                              <p
+                                className={`properties-category${statusClass ? ` ${statusClass}` : ''}`}
+                              >
+                                {property.category}
+                              </p>
+                            </div>
                           <div className="properties-content">
                             <div className="properties-price-wrapper">
                               <p className="properties-price">
@@ -454,10 +461,11 @@ export function ListingPageView({
                                 </p>
                               </div>
                             </div>
-                          </div>
-                        </a>
-                      </div>
-                    ))}
+                            </div>
+                          </a>
+                        </div>
+                      );
+                    })}
                   </div>
                 ) : (
                   <div className="w-dyn-empty veloras-empty-state">

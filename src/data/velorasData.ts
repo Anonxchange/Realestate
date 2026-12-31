@@ -1,10 +1,34 @@
+export const PROPERTY_STATUS_OPTIONS = [
+  'For Sale',
+  'For Rent',
+  'Active',
+  'New Arrival',
+  'Under Offer',
+  'Pending',
+  'Sold Out',
+  'Sold',
+] as const;
+
+export type PropertyStatus = (typeof PROPERTY_STATUS_OPTIONS)[number];
+
+export function isSoldPropertyStatus(category: string): boolean {
+  return category === 'Sold Out' || category === 'Sold';
+}
+
+export function getPropertyStatusClass(category: string): string {
+  if (category === 'Sold Out' || category === 'Sold') return 'status-sold-out';
+  if (category === 'Under Offer' || category === 'Pending') return 'status-pending';
+  if (category === 'For Rent') return 'status-rent';
+  return '';
+}
+
 export interface VelorasProperty {
   id: string;
   slug: string;
   title: string;
   price: string;
   numericPrice: number;
-  category: 'For Sale' | 'New Arrival' | 'Active' | 'For Rent';
+  category: PropertyStatus;
   beds: string;
   baths: string;
   sqft: string;

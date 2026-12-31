@@ -51,10 +51,44 @@ export function cleanString(value: unknown, maxLen = 200): string {
   return value.replace(/[\u0000-\u001F\u007F]/g, '').trim().slice(0, maxLen);
 }
 
+function isPrivateOrLocalHostname(hostname: string): boolean {
+  const lower = hostname.toLowerCase().replace(/^\[|\]$/g, '');
+  if (
+    lower === 'localhost' ||
+    lower === '0.0.0.0' ||
+    lower === '::1' ||
+    lower.endsWith('.local') ||
+    lower.endsWith('.internal')
+  ) {
+    return true;
+  }
+  const ipv4Match = /^(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})$/.exec(lower);
+  if (ipv4Match) {
+    const a = Number(ipv4Match[1]);
+    const b = Number(ipv4Match[2]);
+    if (
+      a === 10 ||
+      a === 127 ||
+      a === 0 ||
+      (a === 169 && b === 254) ||
+      (a === 192 && b === 168) ||
+      (a === 172 && b >= 16 && b <= 31)
+    ) {
+      return true;
+    }
+  }
+  return false;
+}
+
 function isSafeHttpUrl(url: string): boolean {
   try {
     const parsed = new URL(url);
-    return parsed.protocol === 'https:' || parsed.protocol === 'http:';
+    if (parsed.protocol !== 'https:') return false;
+    if (parsed.username || parsed.password) return false;
+    if (!parsed.hostname || isPrivateOrLocalHostname(parsed.hostname)) {
+      return false;
+    }
+    return true;
   } catch {
     return false;
   }
@@ -195,7 +229,7 @@ let resolvedRapidHostCache: string | null = null;
 
 function resolveRapidApiHostCandidates(hostRaw: string): string[] {
   const cleaned = hostRaw.trim().toLowerCase();
-  if (/^[a-z0-9\-]+\.p\.rapidapi\.com$/i.test(cleaned)) {
+  if (/^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.p\.rapidapi\.com$/i.test(cleaned)) {
     return [cleaned];
   }
   if (resolvedRapidHostCache) {

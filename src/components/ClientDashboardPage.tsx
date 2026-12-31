@@ -1,27 +1,35 @@
 import React, { useEffect, useState } from 'react';
 import {
   CalendarClock,
+  FileText,
   Heart,
   Home,
   Inbox,
   KeyRound,
   MapPin,
+  Printer,
   Search,
   SearchCheck,
   Shield,
   SlidersHorizontal,
   Trash2,
 } from 'lucide-react';
-import { useFirebase } from '../context/FirebaseContext';
+import {
+  formatReceiptMoney,
+  useFirebase,
+  type ReceiptRecord,
+} from '../context/FirebaseContext';
 import { VELORAS_ICONS, type VelorasProperty } from '../data/velorasData';
 import { VELORAS_AGENTS } from '../data/velorasPagesData';
 import { LoginPage } from './LoginPage';
+import { ReceiptDocumentModal } from './ReceiptDocumentModal';
 
 export type DashboardSectionKey =
   | 'your-home'
   | 'your-team'
   | 'recently-viewed'
   | 'tours'
+  | 'receipts'
   | 'favorites'
   | 'updates'
   | 'account-settings';
@@ -59,6 +67,7 @@ const SECTION_TITLES: Record<DashboardSectionKey, string> = {
   'your-team': 'Your team',
   'recently-viewed': 'Recently viewed',
   tours: 'Tours',
+  receipts: 'Receipts & Documents',
   favorites: 'Favorites',
   updates: 'Updates & Off-Market',
   'account-settings': 'Account settings',
@@ -153,10 +162,15 @@ export function ClientDashboardPage({
     savedProperties,
     offMarketListings,
     myInquiries,
+    myReceipts,
     saveProfile,
     toggleSavedProperty,
     updateMyInquiryMessage,
   } = useFirebase();
+
+  const [selectedReceipt, setSelectedReceipt] = useState<ReceiptRecord | null>(
+    null
+  );
 
   // Your Home claim & estimate state
   const storageKey = user?.uid
@@ -323,6 +337,15 @@ export function ClientDashboardPage({
               onClick={() => onChangeSection('tours')}
             >
               Tours ({myInquiries.length})
+            </button>
+            <button
+              type="button"
+              className={`veloras-zdash-subtab${
+                activeSection === 'receipts' ? ' is-active' : ''
+              }`}
+              onClick={() => onChangeSection('receipts')}
+            >
+              Receipts ({myReceipts.length})
             </button>
             <button
               type="button"
@@ -753,6 +776,70 @@ export function ClientDashboardPage({
             </div>
           )}
 
+          {activeSection === 'receipts' && (
+            <div className="veloras-portal-panel">
+              {myReceipts.length === 0 ? (
+                <div className="veloras-portal-empty">
+                  <FileText size={30} />
+                  <h3>No official receipts issued yet</h3>
+                  <p>
+                    Holding deposit receipts, earnest money confirmations,
+                    reservation acknowledgments, lease receipts, and closing
+                    statements issued by your Velora&apos;s advisor will appear
+                    here for instant PDF download.
+                  </p>
+                  <button
+                    type="button"
+                    className="veloras-portal-primary-btn"
+                    onClick={onBrowseProperties}
+                  >
+                    Browse luxury residences
+                  </button>
+                </div>
+              ) : (
+                <div className="veloras-receipt-list">
+                  {myReceipts.map((rcpt) => (
+                    <article key={rcpt.id} className="veloras-receipt-card">
+                      <div className="veloras-receipt-card-main">
+                        <div className="veloras-admin-row-badges">
+                          <span className="veloras-source-badge">
+                            {rcpt.receiptNumber}
+                          </span>
+                          <span className="veloras-receipt-mini-status">
+                            {rcpt.status}
+                          </span>
+                          <span className="veloras-receipt-type-tag">
+                            {rcpt.documentType}
+                          </span>
+                        </div>
+                        <h3 className="veloras-admin-row-title">
+                          {rcpt.propertyTitle} —{' '}
+                          <span className="veloras-tabular">
+                            {formatReceiptMoney(rcpt.amount, rcpt.currency)}
+                          </span>
+                        </h3>
+                        <p className="veloras-admin-row-meta">
+                          {rcpt.propertyAddress} · {rcpt.paymentMethod} ·{' '}
+                          {rcpt.transactionDate}
+                        </p>
+                      </div>
+                      <div className="veloras-admin-row-actions">
+                        <button
+                          type="button"
+                          className="veloras-portal-primary-btn sm"
+                          onClick={() => setSelectedReceipt(rcpt)}
+                        >
+                          <Printer size={14} />
+                          <span>View &amp; Download PDF</span>
+                        </button>
+                      </div>
+                    </article>
+                  ))}
+                </div>
+              )}
+            </div>
+          )}
+
           {activeSection === 'your-team' && (
             <div className="veloras-portal-panel">
               <p className="veloras-zteam-intro">
@@ -993,6 +1080,10 @@ export function ClientDashboardPage({
           <span>Inbox</span>
         </button>
       </nav>
+      <ReceiptDocumentModal
+        receipt={selectedReceipt}
+        onClose={() => setSelectedReceipt(null)}
+      />
     </section>
   );
 }
