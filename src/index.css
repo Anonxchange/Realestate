@@ -1400,6 +1400,18 @@ body {
   transform: rotate(90deg);
 }
 
+.single-agent .agent-image {
+  aspect-ratio: 4 / 5;
+  object-fit: cover;
+  object-position: 50% 18%;
+}
+
+.single-agent-image,
+.agent-contact-card-image {
+  object-fit: cover;
+  object-position: 50% 18%;
+}
+
 .single-agent .agent-image,
 .single-blog .blog-thumbnail {
   transition: transform 0.45s cubic-bezier(0.16, 1, 0.3, 1);
@@ -3908,3 +3920,154 @@ body {
   }
 }
 
+/* ============================================================================
+   Real Estate Brokerage Licenses Directory
+   ============================================================================ */
+.veloras-license-directory {
+  display: flex;
+  flex-direction: column;
+  gap: 36px;
+}
+
+.veloras-license-search-bar {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  max-width: 520px;
+}
+
+.veloras-license-search-input {
+  flex: 1;
+  height: 46px;
+  padding: 0 16px;
+  border-radius: 12px;
+  border: 1px solid rgba(22, 27, 76, 0.16);
+  background-color: #ffffff;
+  color: #161b4c;
+  font-family: var(--font-family--body-font);
+  font-size: 14.5px;
+}
+
+.veloras-license-search-input:focus {
+  outline: none;
+  border-color: #111eb2;
+  box-shadow: 0 0 0 3px rgba(17, 30, 178, 0.12);
+}
+
+.veloras-license-block {
+  background-color: #ffffff;
+  border: 1px solid rgba(22, 27, 76, 0.1);
+  border-radius: 22px;
+  padding: 32px;
+  display: flex;
+  flex-direction: column;
+  gap: 22px;
+}
+
+.veloras-license-block-head {
+  border-bottom: 1px solid rgba(22, 27, 76, 0.08);
+  padding-bottom: 16px;
+}
+
+.veloras-license-heading {
+  margin: 0 0 6px;
+  font-family: var(--font-family--heading-font);
+  font-size: 26px;
+  font-weight: 600;
+  color: #161b4c;
+  line-height: 1.25;
+}
+
+.veloras-license-sub {
+  margin: 0;
+  font-family: var(--font-family--body-font);
+  font-size: 14.5px;
+  color: #5b627a;
+}
+
+.veloras-license-two-col {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 28px;
+}
+
+.veloras-license-col-label {
+  margin: 0 0 12px;
+  font-family: var(--font-family--body-font);
+  font-size: 13px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: #111eb2;
+}
+
+.veloras-license-table-wrap {
+  border: 1px solid rgba(22, 27, 76, 0.08);
+  border-radius: 14px;
+  overflow: hidden;
+}
+
+.veloras-license-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-family: var(--font-family--body-font);
+  font-size: 14px;
+}
+
+.veloras-license-table th {
+  text-align: left;
+  padding: 12px 16px;
+  background-color: #f6f7fb;
+  color: #161b4c;
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  border-bottom: 1px solid rgba(22, 27, 76, 0.1);
+}
+
+.veloras-license-table td {
+  padding: 11px 16px;
+  color: #161b4c;
+  border-bottom: 1px solid rgba(22, 27, 76, 0.06);
+}
+
+.veloras-license-table tbody tr:last-child td {
+  border-bottom: none;
+}
+
+.veloras-license-table tbody tr:hover {
+  background-color: #fafbff;
+}
+
+.veloras-license-num {
+  font-variant-numeric: tabular-nums;
+  font-weight: 600;
+  color: #111eb2 !important;
+  white-space: nowrap;
+}
+
+@media (max-width: 820px) {
+  .veloras-license-block {
+    padding: 22px 18px;
+  }
+
+  .veloras-license-two-col {
+    grid-template-columns: 1fr;
+  }
+}
+
+.veloras-footer-legal {
+  margin-top: 28px;
+  padding-top: 20px;
+  border-top: 1px solid rgba(22, 27, 76, 0.12);
+}
+
+.veloras-footer-legal-text {
+  margin: 0;
+  font-family: var(--font-family--body-font);
+  font-size: 12px;
+  line-height: 1.65;
+  color: rgba(22, 27, 76, 0.68);
+  max-width: 980px;
+}

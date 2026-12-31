@@ -544,6 +544,18 @@ export function FooterSection({
               <p className="copyright-text">© @2026 Velora’s Real Estate, Inc..</p>
             </div>
           </div>
+
+          <div className="veloras-footer-legal">
+            <p className="veloras-footer-legal-text">
+              For listings in Canada, the trademarks REALTOR®, REALTORS®, and
+              the REALTOR® logo are controlled by The Canadian Real Estate
+              Association (CREA) and identify real estate professionals who are
+              members of CREA. The trademarks MLS®, Multiple Listing Service®
+              and the associated logos are owned by CREA and identify the
+              quality of services provided by real estate professionals who are
+              members of CREA. Used under license.
+            </p>
+          </div>
         </div>
       </div>
     </section>

@@ -122,8 +122,7 @@ export const VELORAS_AGENTS: VelorasAgent[] = [
     slug: 'lucas-bennett',
     name: 'Lucas Bennett',
     designation: 'Senior Consultant · London',
-    image:
-      '/assets/veloras/images/6a4b68dfb6065a6e6d06583a_Agent-Image-3-.png',
+    image: '/assets/aistudio/ratul-puri-xQLiFkWCSvM-unsplash_9795ff07.jpg',
     email: 'lucasbennett@gmail.com',
     phone: '+1 645 219 1559',
     experience: '6 Years',
@@ -134,8 +133,7 @@ export const VELORAS_AGENTS: VelorasAgent[] = [
     slug: 'sofia-delgado',
     name: 'Sofia Delgado',
     designation: "Regional Director · Côte d'Azur",
-    image:
-      '/assets/veloras/images/6a4b6abd4a5615d988ce8b9d_Agent-Image-4-.png',
+    image: '/assets/aistudio/michael-guertin-6sYpkD6ifu0-unsplash_6b10c1e6.jpg',
     email: 'sofia-delgado@gmail.com',
     phone: '+1 645 219 1559',
     experience: '5 Years',
@@ -146,8 +144,7 @@ export const VELORAS_AGENTS: VelorasAgent[] = [
     slug: 'james-whitman',
     name: 'James Whitman',
     designation: 'Regional Director · Mexico',
-    image:
-      '/assets/veloras/images/6a4b6b03b5fb2b1ee370823e_Agent-Image-5-.png',
+    image: '/assets/aistudio/clay-elliot-HfMCgqOLTyM-unsplash_a32ad842.jpg',
     email: 'james-whitman@gmail.com',
     phone: '+1 645 219 1559',
     experience: '6 Years',
@@ -159,7 +156,7 @@ export const VELORAS_AGENTS: VelorasAgent[] = [
     name: 'Linden Park',
     designation: 'Lead Consultant · USA',
     image:
-      '/assets/veloras/images/6a4b6b54f7cd81ccec2cd5a6_Agent-Image-6-.png',
+      '/assets/aistudio/vincenzo-de-simone-BjnXKceifJA-unsplash_7a2d4858.jpg',
     email: 'linden-park@gmail.com',
     phone: '+1 645 219 1559',
     experience: '4 Years',
@@ -171,7 +168,7 @@ export const VELORAS_AGENTS: VelorasAgent[] = [
     name: 'Victoria Hughes',
     designation: 'Community Manager · Canada',
     image:
-      '/assets/veloras/images/6a4b6e16996cc82175750e3b_Agent-Image-7-.png',
+      '/assets/aistudio/christina-wocintechchat-com-m-SJvDxw0azqw-unsplash_421b7186.jpg',
     email: 'victoria-hughes@gmail.com',
     phone: '+1 645 219 1559',
     experience: '5 Years',
@@ -182,8 +179,7 @@ export const VELORAS_AGENTS: VelorasAgent[] = [
     slug: 'zoe-bennett',
     name: 'Zoe Bennett',
     designation: 'Market Analyst · UK',
-    image:
-      '/assets/veloras/images/6a4b6e3a933c441ad3ab5504_Agent-Image-8-.png',
+    image: '/assets/aistudio/clay-elliot-mpDV4xaFP8c-unsplash_957fb5be.jpg',
     email: 'zoe-bennett@gmail.com',
     phone: '+1 645 219 1559',
     experience: '6 Years',

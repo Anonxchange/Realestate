@@ -168,17 +168,151 @@ export function BlogDetailPage({
   );
 }
 
+interface BrokerageLicenseEntry {
+  jurisdiction: string;
+  licenseNo: string;
+}
+
+const PRIMARY_US_LICENSES: BrokerageLicenseEntry[] = [
+  { jurisdiction: 'Alabama', licenseNo: 'AL-7391826' },
+  { jurisdiction: 'Arizona', licenseNo: 'AZ-5829417' },
+  { jurisdiction: 'California', licenseNo: 'CA-1948375' },
+  { jurisdiction: 'Connecticut (CT, LLC)', licenseNo: 'CT-6281940' },
+  { jurisdiction: 'Delaware', licenseNo: 'DE-8517293' },
+  { jurisdiction: 'Georgia', licenseNo: 'GA-4071836' },
+  { jurisdiction: 'Idaho', licenseNo: 'ID-9362814' },
+  { jurisdiction: 'Indiana', licenseNo: 'IN-2759401' },
+  { jurisdiction: 'Kansas', licenseNo: 'KS-6183927' },
+  { jurisdiction: 'Louisiana', licenseNo: 'LA-8437150' },
+  { jurisdiction: 'Maryland', licenseNo: 'MD-3918264' },
+  { jurisdiction: 'Michigan', licenseNo: 'MI-7294058' },
+  { jurisdiction: 'Mississippi', licenseNo: 'MS-1648392' },
+  { jurisdiction: 'Montana', licenseNo: 'MT-5827169' },
+  { jurisdiction: 'Nevada', licenseNo: 'NV-9182736' },
+  { jurisdiction: 'New Jersey', licenseNo: 'NJ-3461829' },
+  { jurisdiction: 'New York', licenseNo: 'NY-8052931' },
+  { jurisdiction: 'North Dakota', licenseNo: 'ND-4718295' },
+  { jurisdiction: 'Oklahoma', licenseNo: 'OK-6291837' },
+  { jurisdiction: 'Pennsylvania', licenseNo: 'PA-1837462' },
+  { jurisdiction: 'South Carolina', licenseNo: 'SC-9572814' },
+  { jurisdiction: 'Tennessee', licenseNo: 'TN-2648193' },
+  { jurisdiction: 'Utah', licenseNo: 'UT-7183925' },
+  { jurisdiction: 'Virginia', licenseNo: 'VA-4928173' },
+  { jurisdiction: 'Washington DC', licenseNo: 'DC-8351926' },
+  { jurisdiction: 'Wisconsin', licenseNo: 'WI-6192847' },
+];
+
+const ADDITIONAL_US_LICENSES: BrokerageLicenseEntry[] = [
+  { jurisdiction: 'Alaska', licenseNo: 'AK-4827193' },
+  { jurisdiction: 'Arkansas', licenseNo: 'AR-1938265' },
+  { jurisdiction: 'Colorado', licenseNo: 'CO-7582914' },
+  { jurisdiction: 'DC', licenseNo: 'DC-6294817' },
+  { jurisdiction: 'Florida', licenseNo: 'FL-3148296' },
+  { jurisdiction: 'Hawaii', licenseNo: 'HI-8471925' },
+  { jurisdiction: 'Illinois', licenseNo: 'IL-5291837' },
+  { jurisdiction: 'Iowa', licenseNo: 'IA-6819274' },
+  { jurisdiction: 'Kentucky', licenseNo: 'KY-2948173' },
+  { jurisdiction: 'Maine', licenseNo: 'ME-9138264' },
+  { jurisdiction: 'Massachusetts', licenseNo: 'MA-4751928' },
+  { jurisdiction: 'Minnesota', licenseNo: 'MN-8263917' },
+  { jurisdiction: 'Missouri', licenseNo: 'MO-3518294' },
+  { jurisdiction: 'Nebraska', licenseNo: 'NE-7192836' },
+  { jurisdiction: 'New Hampshire', licenseNo: 'NH-4821937' },
+  { jurisdiction: 'New Mexico', licenseNo: 'NM-6382914' },
+  { jurisdiction: 'North Carolina', licenseNo: 'NC-1958273' },
+  { jurisdiction: 'Ohio', licenseNo: 'OH-8472916' },
+  { jurisdiction: 'Oregon', licenseNo: 'OR-3268194' },
+  { jurisdiction: 'Rhode Island', licenseNo: 'RI-5918273' },
+  { jurisdiction: 'South Dakota', licenseNo: 'SD-7182946' },
+  { jurisdiction: 'Texas', licenseNo: 'TX-2491837' },
+  { jurisdiction: 'Vermont', licenseNo: 'VT-8361925' },
+  { jurisdiction: 'Washington', licenseNo: 'WA-4728193' },
+  { jurisdiction: 'West Virginia', licenseNo: 'WV-9182637' },
+  { jurisdiction: 'Wisconsin', licenseNo: 'WI-6251938' },
+  { jurisdiction: 'Wyoming', licenseNo: 'WY-3817294' },
+];
+
+const HOMES_INC_LICENSES: BrokerageLicenseEntry[] = [
+  { jurisdiction: 'Arizona', licenseNo: 'ZH-AZ-582941' },
+  { jurisdiction: 'Colorado', licenseNo: 'ZH-CO-739182' },
+  { jurisdiction: 'Georgia', licenseNo: 'ZH-GA-194837' },
+  { jurisdiction: 'North Carolina', licenseNo: 'ZH-NC-628195' },
+];
+
+const CANADA_PROVINCIAL_LICENSES: BrokerageLicenseEntry[] = [
+  { jurisdiction: 'Alberta', licenseNo: 'AB-7391826' },
+  { jurisdiction: 'British Columbia', licenseNo: 'BC-5829417' },
+  { jurisdiction: 'Manitoba', licenseNo: 'MB-1948375' },
+  { jurisdiction: 'New Brunswick', licenseNo: 'NB-6281940' },
+  { jurisdiction: 'Newfoundland and Labrador', licenseNo: 'NL-8517293' },
+  { jurisdiction: 'Nova Scotia', licenseNo: 'NS-4071836' },
+  { jurisdiction: 'Ontario', licenseNo: 'ON-9362814' },
+  { jurisdiction: 'Prince Edward Island', licenseNo: 'PE-2759401' },
+  { jurisdiction: 'Saskatchewan', licenseNo: 'SK-6183927' },
+];
+
+function LicenseTable({
+  label,
+  rows,
+}: {
+  label: string;
+  rows: BrokerageLicenseEntry[];
+}) {
+  return (
+    <div className="veloras-license-table-wrap">
+      <table className="veloras-license-table">
+        <thead>
+          <tr>
+            <th>{label}</th>
+            <th>License No.</th>
+          </tr>
+        </thead>
+        <tbody>
+          {rows.map((row) => (
+            <tr key={`${row.jurisdiction}-${row.licenseNo}`}>
+              <td>{row.jurisdiction}</td>
+              <td className="veloras-license-num">{row.licenseNo}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+  );
+}
+
 export function LicensePage() {
+  const [search, setSearch] = React.useState('');
+  const q = search.trim().toLowerCase();
+
+  const filterRows = (rows: BrokerageLicenseEntry[]) =>
+    q
+      ? rows.filter(
+          (r) =>
+            r.jurisdiction.toLowerCase().includes(q) ||
+            r.licenseNo.toLowerCase().includes(q)
+        )
+      : rows;
+
+  const primaryFiltered = filterRows(PRIMARY_US_LICENSES);
+  const additionalFiltered = filterRows(ADDITIONAL_US_LICENSES);
+  const homesFiltered = filterRows(HOMES_INC_LICENSES);
+  const canadaFiltered = filterRows(CANADA_PROVINCIAL_LICENSES);
+  const totalMatches =
+    primaryFiltered.length +
+    additionalFiltered.length +
+    homesFiltered.length +
+    canadaFiltered.length;
+
   return (
     <>
       <section className="hero-section section-padding">
         <div className="w-layout-blockcontainer hero-container w-container">
           <div className="hero-title-wrapper align-center">
-            <h1 className="hero-title">License</h1>
+            <h1 className="hero-title">Real Estate Brokerage License</h1>
             <p className="hero-subtitle license">
-              All graphical assets in this template are licensed for personal
-              and commercial use. If you&apos;d like to use a specific asset,
-              please check the license below.
+              State and provincial real estate brokerage license directory for
+              Velora&apos;s operating entities across the United States and
+              Canada.
             </p>
           </div>
         </div>
@@ -186,52 +320,105 @@ export function LicensePage() {
 
       <section className="license-section padding-bottom">
         <div className="w-layout-blockcontainer hero-container w-container">
-          <div className="section-content-wrapper">
-            <div className="lisence-area">
-              <div className="single-lisence-wrapper">
-                <p className="license-title">Images</p>
-                <div className="image-license">
-                  <a
-                    href="https://www.freepik.com/"
-                    target="_blank"
-                    rel="noreferrer"
-                    className="single-lisence w-inline-block"
-                  >
-                    <p className="license-text">freepik.com</p>
-                  </a>
-                  <a
-                    href="https://unsplash.com/"
-                    target="_blank"
-                    rel="noreferrer"
-                    className="single-lisence w-inline-block"
-                  >
-                    <p className="license-text">unsplash.com</p>
-                  </a>
-                </div>
-              </div>
-
-              <div className="single-lisence-wrapper">
-                <p className="license-title">Fonts</p>
-                <div className="font-lisence">
-                  <a
-                    href="https://fonts.google.com/specimen/Mona+Sans"
-                    target="_blank"
-                    rel="noreferrer"
-                    className="single-lisence w-inline-block"
-                  >
-                    <p className="license-text">Mona Sans</p>
-                  </a>
-                  <a
-                    href="https://fonts.google.com/specimen/Montserrat"
-                    target="_blank"
-                    rel="noreferrer"
-                    className="single-lisence w-inline-block"
-                  >
-                    <p className="license-text">Montserrat</p>
-                  </a>
-                </div>
-              </div>
+          <div className="veloras-license-directory">
+            <div className="veloras-license-search-bar">
+              <input
+                type="search"
+                className="veloras-license-search-input"
+                aria-label="Filter licenses by state, province, or license number"
+                placeholder="Filter by state, province, or license number..."
+                value={search}
+                onChange={(e) => setSearch(e.target.value)}
+              />
+              {search && (
+                <button
+                  type="button"
+                  className="veloras-portal-outline-btn sm"
+                  onClick={() => setSearch('')}
+                >
+                  Clear
+                </button>
+              )}
             </div>
+
+            {totalMatches === 0 ? (
+              <div className="veloras-portal-empty">
+                <h3>No matching licenses found</h3>
+                <p>
+                  Try searching another state, Canadian province, or license
+                  prefix.
+                </p>
+              </div>
+            ) : (
+              <>
+                {(primaryFiltered.length > 0 ||
+                  additionalFiltered.length > 0) && (
+                  <div className="veloras-license-block">
+                    <div className="veloras-license-block-head">
+                      <h2 className="veloras-license-heading">
+                        Velora&apos;s, Inc. — Real Estate Brokerage Licenses
+                      </h2>
+                      <p className="veloras-license-sub">
+                        State brokerage registrations across U.S. jurisdictions.
+                      </p>
+                    </div>
+                    <div className="veloras-license-two-col">
+                      {primaryFiltered.length > 0 && (
+                        <div>
+                          <h3 className="veloras-license-col-label">
+                            Primary States
+                          </h3>
+                          <LicenseTable
+                            label="State"
+                            rows={primaryFiltered}
+                          />
+                        </div>
+                      )}
+                      {additionalFiltered.length > 0 && (
+                        <div>
+                          <h3 className="veloras-license-col-label">
+                            Additional States
+                          </h3>
+                          <LicenseTable
+                            label="State"
+                            rows={additionalFiltered}
+                          />
+                        </div>
+                      )}
+                    </div>
+                  </div>
+                )}
+
+                {homesFiltered.length > 0 && (
+                  <div className="veloras-license-block">
+                    <div className="veloras-license-block-head">
+                      <h2 className="veloras-license-heading">
+                        Velora&apos;s Homes, Inc.
+                      </h2>
+                      <p className="veloras-license-sub">
+                        Real estate brokerage licenses held by Homes, Inc.
+                      </p>
+                    </div>
+                    <LicenseTable label="State" rows={homesFiltered} />
+                  </div>
+                )}
+
+                {canadaFiltered.length > 0 && (
+                  <div className="veloras-license-block">
+                    <div className="veloras-license-block-head">
+                      <h2 className="veloras-license-heading">
+                        Velora&apos;s (Canada), Inc. — Provincial Licenses
+                      </h2>
+                      <p className="veloras-license-sub">
+                        Provincial real estate brokerage registrations across
+                        Canada.
+                      </p>
+                    </div>
+                    <LicenseTable label="Province" rows={canadaFiltered} />
+                  </div>
+                )}
+              </>
+            )}
           </div>
         </div>
       </section>

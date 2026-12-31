@@ -114,7 +114,7 @@ export const VELORAS_IMAGES = {
   resultMap: '/assets/veloras/images/img-043-cc48fb1763.webp',
   virtualTourPoster: '/assets/veloras/images/img-045-2074195a65.webp',
   virtualTourVideo: '/assets/veloras/media/living-room-comp.mp4',
-  agentSofia: '/assets/veloras/images/agent-sofia-delgado.png',
+  agentSofia: '/assets/aistudio/michael-guertin-6sYpkD6ifu0-unsplash_6b10c1e6.jpg',
   notFoundImage: '/assets/veloras/images/veloras-404-1.png',
   propertyGalleryDefaults: [
     '/assets/veloras/images/prop-gallery-1.webp',
