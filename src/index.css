@@ -4608,14 +4608,159 @@ body {
 .veloras-email-modal-foot {
   display: flex;
   align-items: center;
-  justify-content: flex-end;
-  gap: 10px;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
   padding: 14px 22px;
   background-color: #ffffff;
   border-top: 1px solid rgba(22, 27, 76, 0.1);
 }
 
-@media (max-width: 1024px) {
+.veloras-email-modal-foot-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  margin-left: auto;
+}
+
+.veloras-email-modal-hint {
+  font-size: 12.5px;
+  font-weight: 500;
+  color: #b45309;
+}
+
+/* Email Studio Mode Bar */
+.veloras-email-mode-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+  margin-bottom: 16px;
+}
+
+.veloras-email-mode-pills {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 4px;
+  border-radius: 12px;
+  background-color: #f3f3ec;
+  border: 1px solid rgba(22, 27, 76, 0.1);
+  flex-wrap: wrap;
+}
+
+.veloras-email-mode-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 7px 13px;
+  border: none;
+  border-radius: 9px;
+  background: transparent;
+  color: #161b4c;
+  font-family: var(--font-family--body-font);
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background-color 0.2s ease, color 0.2s ease;
+}
+
+.veloras-email-mode-btn.is-active {
+  background-color: #161b4c;
+  color: #ffffff;
+}
+
+.veloras-email-studio-grid.is-single-col {
+  grid-template-columns: 1fr;
+}
+
+.veloras-email-studio-grid.is-single-col .veloras-email-live-panel {
+  position: static;
+  max-width: 720px;
+  margin: 0 auto;
+  width: 100%;
+}
+
+/* Inbox Row Appearance Preview */
+.veloras-email-inbox-strip {
+  background-color: #ffffff;
+  border: 1px solid rgba(22, 27, 76, 0.1);
+  border-radius: 12px;
+  padding: 10px 14px 12px;
+  margin-bottom: 10px;
+}
+
+.veloras-email-inbox-tag {
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: #626a6e;
+  margin-bottom: 8px;
+}
+
+.veloras-email-inbox-row {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+}
+
+.veloras-email-inbox-avatar {
+  width: 32px;
+  height: 32px;
+  border-radius: 999px;
+  background-color: #111eb2;
+  color: #ffffff;
+  font-family: var(--font-family--heading-font);
+  font-size: 14px;
+  font-weight: 700;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.veloras-email-inbox-copy {
+  min-width: 0;
+  flex: 1;
+}
+
+.veloras-email-inbox-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 12.5px;
+  color: #161b4c;
+}
+
+.veloras-email-inbox-top span {
+  font-size: 11px;
+  color: #626a6e;
+  flex-shrink: 0;
+}
+
+.veloras-email-inbox-subject {
+  margin: 2px 0;
+  font-size: 12.5px;
+  font-weight: 700;
+  color: #161b4c;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.veloras-email-inbox-snippet {
+  margin: 0;
+  font-size: 12px;
+  color: #626a6e;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+@media (max-width: 860px) {
   .veloras-email-studio-grid {
     grid-template-columns: 1fr;
   }
@@ -4637,4 +4782,413 @@ body {
     padding-right: 16px;
   }
 }
+
+/* ============================================================================
+   Admin Property Media Studio (Images, Existing Gallery & Videos)
+   ============================================================================ */
+
+.veloras-media-studio {
+  margin-top: 20px;
+  padding: 20px;
+  border-radius: 16px;
+  background-color: #f8f9fc;
+  border: 1px solid rgba(22, 27, 76, 0.1);
+}
+
+.veloras-media-studio-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 14px;
+  flex-wrap: wrap;
+  margin-bottom: 18px;
+}
+
+.veloras-media-studio-title {
+  margin: 0 0 4px;
+  font-family: var(--font-family--heading-font);
+  font-size: 16px;
+  font-weight: 700;
+  color: #161b4c;
+}
+
+.veloras-media-studio-sub {
+  margin: 0;
+  font-size: 13px;
+  line-height: 1.5;
+  color: #626a6e;
+}
+
+.veloras-media-counts {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.veloras-media-counts span {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 11px;
+  border-radius: 999px;
+  background-color: #ffffff;
+  border: 1px solid rgba(22, 27, 76, 0.12);
+  font-size: 12px;
+  font-weight: 600;
+  color: #161b4c;
+}
+
+.veloras-media-block {
+  padding: 16px;
+  border-radius: 14px;
+  background-color: #ffffff;
+  border: 1px solid rgba(22, 27, 76, 0.08);
+  margin-bottom: 14px;
+}
+
+.veloras-media-block:last-child {
+  margin-bottom: 0;
+}
+
+.veloras-media-block-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+  margin-bottom: 12px;
+}
+
+.veloras-media-block-label {
+  font-family: var(--font-family--heading-font);
+  font-size: 14px;
+  font-weight: 700;
+  color: #161b4c;
+}
+
+.veloras-media-mini-label {
+  display: block;
+  font-size: 12px;
+  font-weight: 600;
+  color: #626a6e;
+  margin-bottom: 6px;
+}
+
+.veloras-media-cover-row {
+  display: grid;
+  grid-template-columns: 220px minmax(0, 1fr);
+  gap: 16px;
+  align-items: start;
+}
+
+.veloras-media-cover-thumb {
+  width: 100%;
+  aspect-ratio: 4 / 3;
+  border-radius: 12px;
+  overflow: hidden;
+  border: 1px solid rgba(22, 27, 76, 0.12);
+  background-color: #f3f3ec;
+}
+
+.veloras-media-cover-thumb img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+.veloras-media-empty-box {
+  width: 100%;
+  height: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 12px;
+  color: #626a6e;
+}
+
+.veloras-media-dropzone {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  padding: 18px 16px;
+  border: 1.5px dashed rgba(17, 30, 178, 0.35);
+  border-radius: 12px;
+  background-color: #f5f7ff;
+  color: #161b4c;
+  font-size: 13px;
+  font-weight: 500;
+  text-align: center;
+  cursor: pointer;
+  transition: background-color 0.2s ease, border-color 0.2s ease;
+  margin-bottom: 12px;
+}
+
+.veloras-media-dropzone:hover,
+.veloras-media-dropzone.is-dragging {
+  background-color: #e9eeff;
+  border-color: #111eb2;
+}
+
+.veloras-media-url-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 10px;
+  align-items: center;
+  margin-bottom: 14px;
+}
+
+.veloras-media-gallery-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(185px, 1fr));
+  gap: 12px;
+}
+
+.veloras-media-photo-card {
+  border-radius: 12px;
+  border: 1px solid rgba(22, 27, 76, 0.12);
+  background-color: #fafaf6;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+}
+
+.veloras-media-photo-card.is-cover {
+  border-color: #111eb2;
+  box-shadow: 0 0 0 1px rgba(17, 30, 178, 0.2);
+}
+
+.veloras-media-photo-frame {
+  position: relative;
+  aspect-ratio: 4 / 3;
+  background-color: #ecece6;
+  overflow: hidden;
+}
+
+.veloras-media-photo-frame img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+.veloras-media-photo-index {
+  position: absolute;
+  top: 7px;
+  left: 7px;
+  padding: 2px 7px;
+  border-radius: 999px;
+  background-color: rgba(22, 27, 76, 0.78);
+  color: #ffffff;
+  font-size: 10.5px;
+  font-weight: 700;
+}
+
+.veloras-media-cover-chip {
+  position: absolute;
+  top: 7px;
+  right: 7px;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 3px 8px;
+  border-radius: 999px;
+  background-color: #111eb2;
+  color: #ffffff;
+  font-size: 10px;
+  font-weight: 700;
+}
+
+.veloras-media-photo-actions {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  flex-wrap: wrap;
+  padding: 8px;
+}
+
+.veloras-media-chip-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 4px 8px;
+  border-radius: 8px;
+  border: 1px solid rgba(22, 27, 76, 0.16);
+  background-color: #ffffff;
+  color: #161b4c;
+  font-size: 11px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.veloras-media-chip-btn:hover:not(:disabled) {
+  border-color: #111eb2;
+  color: #111eb2;
+}
+
+.veloras-media-icon-btn {
+  width: 26px;
+  height: 26px;
+  border-radius: 7px;
+  border: 1px solid rgba(22, 27, 76, 0.15);
+  background-color: #ffffff;
+  color: #161b4c;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  padding: 0;
+}
+
+.veloras-media-icon-btn:disabled {
+  opacity: 0.35;
+  cursor: not-allowed;
+}
+
+.veloras-media-icon-btn.is-danger {
+  color: #b91c1c;
+  border-color: rgba(185, 28, 28, 0.25);
+  margin-left: auto;
+}
+
+.veloras-media-icon-btn.is-danger:hover {
+  background-color: #fef2f2;
+}
+
+.veloras-media-video-url-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 0.85fr) minmax(0, 1.3fr) auto;
+  gap: 10px;
+  align-items: center;
+  margin-bottom: 14px;
+}
+
+.veloras-media-video-list {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.veloras-media-video-card {
+  display: grid;
+  grid-template-columns: 240px minmax(0, 1fr);
+  gap: 14px;
+  padding: 12px;
+  border-radius: 12px;
+  border: 1px solid rgba(22, 27, 76, 0.12);
+  background-color: #fafaf6;
+  align-items: start;
+}
+
+.veloras-media-video-preview {
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  border-radius: 10px;
+  overflow: hidden;
+  background-color: #111638;
+}
+
+.veloras-media-video-preview video,
+.veloras-media-video-preview iframe {
+  width: 100%;
+  height: 100%;
+  border: 0;
+  display: block;
+  object-fit: cover;
+}
+
+.veloras-media-video-link-box {
+  width: 100%;
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  color: #ffffff;
+  font-size: 12px;
+}
+
+.veloras-media-video-url-text {
+  margin: 6px 0 8px;
+  font-size: 11.5px;
+  color: #626a6e;
+  word-break: break-all;
+}
+
+/* Public Property Detail Page — Videos & Virtual Tours */
+.veloras-detail-videos-section {
+  margin: 28px 0 32px;
+}
+
+.veloras-detail-videos-heading {
+  display: inline-flex;
+  align-items: center;
+  gap: 9px;
+  margin-bottom: 16px;
+}
+
+.veloras-detail-videos-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+  gap: 18px;
+}
+
+.veloras-detail-video-card {
+  border-radius: 16px;
+  overflow: hidden;
+  background-color: #ffffff;
+  border: 1px solid rgba(22, 27, 76, 0.1);
+  box-shadow: 0 10px 26px rgba(22, 27, 76, 0.06);
+}
+
+.veloras-detail-video-frame {
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  background-color: #0e1330;
+}
+
+.veloras-detail-video-frame video,
+.veloras-detail-video-frame iframe {
+  width: 100%;
+  height: 100%;
+  border: 0;
+  display: block;
+  object-fit: cover;
+}
+
+.veloras-detail-video-ext {
+  width: 100%;
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  color: #ffffff;
+  text-decoration: none;
+  font-weight: 600;
+  font-size: 14px;
+}
+
+.veloras-detail-video-caption {
+  margin: 0 !important;
+  padding: 12px 16px;
+  font-size: 14px !important;
+  font-weight: 600;
+  color: #161b4c !important;
+}
+
+@media (max-width: 760px) {
+  .veloras-media-cover-row,
+  .veloras-media-video-card,
+  .veloras-media-video-url-grid,
+  .veloras-media-url-row {
+    grid-template-columns: 1fr;
+  }
+}
+
+
 

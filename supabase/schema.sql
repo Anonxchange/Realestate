@@ -101,10 +101,14 @@ create table if not exists public.listings (
     category in (
       'For Sale',
       'For Rent',
+      'Active',
+      'New Arrival',
       'Coming Soon',
+      'Under Offer',
       'Pending',
       'Under Contract',
       'Sold Out',
+      'Sold',
       'Leased',
       'Off Market'
     )
@@ -116,12 +120,33 @@ create table if not exists public.listings (
   sqft text not null default '4,500 sq.ft' check (char_length(sqft) <= 40),
   image text not null check (char_length(image) <= 600),
   gallery jsonb not null default '[]'::jsonb,
+  videos jsonb not null default '[]'::jsonb,
   location text not null check (char_length(location) between 2 and 160),
   description text not null default '' check (char_length(description) <= 2000),
   mls_number text check (mls_number is null or char_length(mls_number) <= 40),
   created_by uuid references auth.users (id) on delete set null,
   created_at timestamptz not null default now(),
   updated_at timestamptz not null default now()
+);
+
+-- Safe idempotent upgrades if public.listings already exists
+alter table public.listings add column if not exists videos jsonb not null default '[]'::jsonb;
+alter table public.listings drop constraint if exists listings_category_check;
+alter table public.listings add constraint listings_category_check check (
+  category in (
+    'For Sale',
+    'For Rent',
+    'Active',
+    'New Arrival',
+    'Coming Soon',
+    'Under Offer',
+    'Pending',
+    'Under Contract',
+    'Sold Out',
+    'Sold',
+    'Leased',
+    'Off Market'
+  )
 );
 
 create index if not exists idx_listings_visibility on public.listings (visibility);
@@ -374,3 +399,49 @@ begin
   end loop;
 end
 $$;
+
+-- ============================================================================
+-- Supabase Storage: Listing Media Bucket (Admin-Only Uploads, Public Read)
+-- ============================================================================
+insert into storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
+values (
+  'listing-media',
+  'listing-media',
+  true,
+  52428800,
+  array[
+    'image/jpeg',
+    'image/png',
+    'image/webp',
+    'image/avif',
+    'video/mp4',
+    'video/webm',
+    'video/quicktime'
+  ]
+)
+on conflict (id) do update
+set
+  public = excluded.public,
+  file_size_limit = excluded.file_size_limit,
+  allowed_mime_types = excluded.allowed_mime_types;
+
+drop policy if exists "listing_media_public_read" on storage.objects;
+create policy "listing_media_public_read" on storage.objects
+  for select using (bucket_id = 'listing-media');
+
+drop policy if exists "listing_media_admin_insert" on storage.objects;
+create policy "listing_media_admin_insert" on storage.objects
+  for insert to authenticated
+  with check (bucket_id = 'listing-media' and public.is_veloras_admin());
+
+drop policy if exists "listing_media_admin_update" on storage.objects;
+create policy "listing_media_admin_update" on storage.objects
+  for update to authenticated
+  using (bucket_id = 'listing-media' and public.is_veloras_admin())
+  with check (bucket_id = 'listing-media' and public.is_veloras_admin());
+
+drop policy if exists "listing_media_admin_delete" on storage.objects;
+create policy "listing_media_admin_delete" on storage.objects
+  for delete to authenticated
+  using (bucket_id = 'listing-media' and public.is_veloras_admin());
+

@@ -3,6 +3,7 @@ import {
   Building2,
   ChevronLeft,
   ChevronRight,
+  Film,
   Hammer,
   Heart,
   Info,
@@ -34,6 +35,7 @@ import {
   useFirebase,
   type ListingVisibility,
 } from '../context/FirebaseContext';
+import { parsePropertyVideoUrl } from './ListingMediaManager';
 import { PropertyMap } from './PropertyMap';
 import { VelorasButton } from './VelorasButton';
 
@@ -223,9 +225,13 @@ export function PropertyDetailPage({
       property.id.startsWith('prop-') ||
       property.id.startsWith('prem-');
 
+    const hasAdminCustomGallery = Boolean(
+      adminRecord && adminRecord.gallery && adminRecord.gallery.length > 0
+    );
+
     const raw =
-      property.gallery && property.gallery.length > 1
-        ? property.gallery
+      property.gallery && property.gallery.length > 0
+        ? [property.image, ...property.gallery]
         : [property.image];
 
     const unique: string[] = [];
@@ -235,9 +241,13 @@ export function PropertyDetailPage({
       }
     }
 
-    // Ensure every built-in residence (or single-photo listing) presents a full
-    // 10-photo room-by-room tour matched to its architectural style
-    if (unique.length < 10 && (isBuiltIn || !property.gallery || property.gallery.length <= 1)) {
+    // Ensure built-in unedited residences present a full 10-photo room tour,
+    // while respecting admin-curated custom photo sets when edited.
+    if (
+      !hasAdminCustomGallery &&
+      unique.length < 10 &&
+      (isBuiltIn || !property.gallery || property.gallery.length <= 1)
+    ) {
       let seedHash = 0;
       for (let i = 0; i < property.id.length; i++) {
         seedHash = (seedHash * 31 + property.id.charCodeAt(i)) % 997;
@@ -263,6 +273,7 @@ export function PropertyDetailPage({
 
     return unique;
   }, [
+    adminRecord,
     property.description,
     property.gallery,
     property.id,
@@ -798,6 +809,55 @@ export function PropertyDetailPage({
 
                 <h2>Property Description</h2>
                 <p>{property.description}</p>
+
+                {property.videos && property.videos.length > 0 && (
+                  <div className="veloras-detail-videos-section">
+                    <h2 className="veloras-detail-videos-heading">
+                      <Film size={20} aria-hidden="true" />
+                      <span>Property Videos &amp; Virtual Tours</span>
+                    </h2>
+                    <div className="veloras-detail-videos-grid">
+                      {property.videos.map((vid) => {
+                        const parsed = parsePropertyVideoUrl(vid.url);
+                        return (
+                          <div key={vid.id} className="veloras-detail-video-card">
+                            <div className="veloras-detail-video-frame">
+                              {parsed.type === 'direct' ? (
+                                <video
+                                  src={parsed.embedUrl}
+                                  controls
+                                  preload="metadata"
+                                  playsInline
+                                />
+                              ) : parsed.type === 'youtube' ||
+                                parsed.type === 'vimeo' ? (
+                                <iframe
+                                  src={parsed.embedUrl}
+                                  title={vid.title}
+                                  allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
+                                  allowFullScreen
+                                />
+                              ) : (
+                                <a
+                                  href={parsed.embedUrl}
+                                  target="_blank"
+                                  rel="noopener noreferrer"
+                                  className="veloras-detail-video-ext"
+                                >
+                                  <Film size={22} />
+                                  <span>Watch External Property Video</span>
+                                </a>
+                              )}
+                            </div>
+                            <p className="veloras-detail-video-caption">
+                              {vid.title}
+                            </p>
+                          </div>
+                        );
+                      })}
+                    </div>
+                  </div>
+                )}
 
                 <PropertyMap property={property} />
 

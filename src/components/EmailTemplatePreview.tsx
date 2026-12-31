@@ -125,12 +125,41 @@ export function EmailTemplateCanvas({
       ? window.location.host
       : 'realestate-indol-ten.vercel.app';
 
+  const firstSnippet = (message.trim() || meta.sampleBody)
+    .replace(/\s+/g, ' ')
+    .slice(0, 96);
+
   return (
     <div
       className={`veloras-email-preview-stage${
         viewport === 'mobile' ? ' is-mobile' : ''
       }`}
     >
+      {/* Inbox List Row Preview */}
+      <div className="veloras-email-inbox-strip" aria-label="Inbox appearance preview">
+        <div className="veloras-email-inbox-tag">Inbox View</div>
+        <div className="veloras-email-inbox-row">
+          <div className="veloras-email-inbox-avatar">V</div>
+          <div className="veloras-email-inbox-copy">
+            <div className="veloras-email-inbox-top">
+              <strong>Velora&apos;s Advisory</strong>
+              <span>
+                {sentBadge
+                  ? new Date(sentBadge.sentAt).toLocaleTimeString([], {
+                      hour: '2-digit',
+                      minute: '2-digit',
+                    })
+                  : 'Just now'}
+              </span>
+            </div>
+            <p className="veloras-email-inbox-subject">{displaySubject}</p>
+            <p className="veloras-email-inbox-snippet">
+              {displayGreeting} {firstSnippet}...
+            </p>
+          </div>
+        </div>
+      </div>
+
       {/* Envelope Metadata Strip */}
       <div className="veloras-email-envelope">
         <div className="veloras-email-env-row">
@@ -275,6 +304,8 @@ interface EmailPreviewModalProps {
     sentAt?: string;
   };
   sending?: boolean;
+  canSend?: boolean;
+  sendHint?: string | null;
   onClose: () => void;
   onConfirmSend?: () => void;
 }
@@ -283,6 +314,8 @@ export function EmailPreviewModal({
   mode,
   snapshot,
   sending = false,
+  canSend = true,
+  sendHint = null,
   onClose,
   onConfirmSend,
 }: EmailPreviewModalProps) {
@@ -399,25 +432,30 @@ export function EmailPreviewModal({
             </button>
           ) : (
             <>
-              <button
-                type="button"
-                className="veloras-portal-outline-btn"
-                onClick={onClose}
-                disabled={sending}
-              >
-                Back to Edit
-              </button>
-              <button
-                type="button"
-                className="veloras-portal-primary-btn"
-                onClick={onConfirmSend}
-                disabled={sending}
-              >
-                <Send size={15} />
-                <span>
-                  {sending ? 'Sending Email...' : 'Confirm & Send Email'}
-                </span>
-              </button>
+              {sendHint && (
+                <span className="veloras-email-modal-hint">{sendHint}</span>
+              )}
+              <div className="veloras-email-modal-foot-actions">
+                <button
+                  type="button"
+                  className="veloras-portal-outline-btn"
+                  onClick={onClose}
+                  disabled={sending}
+                >
+                  Back to Edit
+                </button>
+                <button
+                  type="button"
+                  className="veloras-portal-primary-btn"
+                  onClick={onConfirmSend}
+                  disabled={sending || !canSend}
+                >
+                  <Send size={15} />
+                  <span>
+                    {sending ? 'Sending Email...' : 'Confirm & Send Email'}
+                  </span>
+                </button>
+              </div>
             </>
           )}
         </div>

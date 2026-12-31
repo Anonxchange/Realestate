@@ -22,6 +22,13 @@ export function getPropertyStatusClass(category: string): string {
   return '';
 }
 
+export interface PropertyVideo {
+  id: string;
+  url: string;
+  title: string;
+  kind?: 'upload' | 'external';
+}
+
 export interface VelorasProperty {
   id: string;
   slug: string;
@@ -34,6 +41,7 @@ export interface VelorasProperty {
   sqft: string;
   image: string;
   gallery?: string[];
+  videos?: PropertyVideo[];
   location: string;
   description: string;
   mlsNumber?: string;

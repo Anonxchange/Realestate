@@ -23,6 +23,7 @@ import {
   PROPERTY_STATUS_OPTIONS,
   VELORAS_IMAGES,
   type PropertyStatus,
+  type PropertyVideo,
   type VelorasProperty,
 } from '../data/velorasData';
 import { GLOBAL_LUXURY_CATALOG } from '../data/globalLuxuryCatalog';
@@ -183,6 +184,7 @@ export interface AdminListingInput {
   sqft: string;
   image: string;
   gallery: string[];
+  videos?: PropertyVideo[];
   location: string;
   description: string;
   mlsNumber?: string;
@@ -364,6 +366,37 @@ function isUuid(value: string | undefined): boolean {
   );
 }
 
+function sanitizeVideos(raw: unknown): PropertyVideo[] {
+  if (!Array.isArray(raw)) return [];
+  const results: PropertyVideo[] = [];
+  for (let i = 0; i < raw.length && results.length < 8; i++) {
+    const item = raw[i];
+    if (!item || typeof item !== 'object') continue;
+    const rec = item as Record<string, unknown>;
+    const rawUrl = typeof rec.url === 'string' ? rec.url : '';
+    const safeUrl = sanitizeUrl(rawUrl, '');
+    if (!safeUrl) continue;
+    const rawTitle =
+      typeof rec.title === 'string' && rec.title.trim()
+        ? rec.title.trim().slice(0, 120)
+        : `Property Video ${results.length + 1}`;
+    const rawId =
+      typeof rec.id === 'string' && rec.id.trim()
+        ? sanitizeId(rec.id)
+        : `vid-${i + 1}-${Date.now()}`;
+    const kind: 'upload' | 'external' =
+      rec.kind === 'upload' ? 'upload' : 'external';
+    results.push({ id: rawId, url: safeUrl, title: rawTitle, kind });
+  }
+  return results;
+}
+
+function isMissingVideosColumnError(message: string | undefined): boolean {
+  if (!message) return false;
+  const lower = message.toLowerCase();
+  return lower.includes('videos') && (lower.includes('column') || lower.includes('schema cache'));
+}
+
 function mapRowToAdminListing(row: Record<string, unknown>): AdminListingRecord {
   const id = String(row.id || '');
   const image =
@@ -375,6 +408,7 @@ function mapRowToAdminListing(row: Record<string, unknown>): AdminListingRecord 
     rawGallery.length > 0
       ? rawGallery.filter((x): x is string => typeof x === 'string')
       : [image];
+  const videos = sanitizeVideos(row.videos);
 
   return {
     id,
@@ -390,6 +424,7 @@ function mapRowToAdminListing(row: Record<string, unknown>): AdminListingRecord 
     sqft: String(row.sqft || '4,500 sq.ft'),
     image,
     gallery,
+    videos,
     location: String(row.location || 'Beverly Hills, CA'),
     description: String(row.description || ''),
     mlsNumber: row.mls_number
@@ -1250,13 +1285,14 @@ export function FirebaseProvider({ children }: { children: React.ReactNode }) {
       const safeGallery = input.gallery
         .map((g) => sanitizeUrl(g, ''))
         .filter(Boolean)
-        .slice(0, 10);
+        .slice(0, 20);
       if (safeGallery.length === 0) {
         safeGallery.push(safeImage);
       } else if (!safeGallery.includes(safeImage)) {
         safeGallery.unshift(safeImage);
-        if (safeGallery.length > 10) safeGallery.length = 10;
+        if (safeGallery.length > 20) safeGallery.length = 20;
       }
+      const safeVideos = sanitizeVideos(input.videos);
 
       const nowIso = new Date().toISOString();
       const row = {
@@ -1276,6 +1312,7 @@ export function FirebaseProvider({ children }: { children: React.ReactNode }) {
         sqft: input.sqft.trim().slice(0, 40) || '4,800 sq.ft',
         image: safeImage,
         gallery: safeGallery,
+        videos: safeVideos,
         location: input.location.trim().slice(0, 160) || 'Prime Location',
         description: input.description.trim().slice(0, 2000),
         mls_number: input.mlsNumber?.trim()
@@ -1287,7 +1324,15 @@ export function FirebaseProvider({ children }: { children: React.ReactNode }) {
       };
 
       const { error } = await client.from('listings').insert(row);
-      if (error) throw new Error(error.message);
+      if (error) {
+        if (isMissingVideosColumnError(error.message) && safeVideos.length === 0) {
+          const { videos: _omit, ...legacyRow } = row;
+          const retry = await client.from('listings').insert(legacyRow);
+          if (retry.error) throw new Error(retry.error.message);
+        } else {
+          throw new Error(error.message);
+        }
+      }
 
       void loadAdminData();
       return listingId;
@@ -1408,13 +1453,14 @@ export function FirebaseProvider({ children }: { children: React.ReactNode }) {
       const safeGallery = input.gallery
         .map((g) => sanitizeUrl(g, ''))
         .filter(Boolean)
-        .slice(0, 10);
+        .slice(0, 20);
       if (safeGallery.length === 0) {
         safeGallery.push(safeImage);
       } else if (!safeGallery.includes(safeImage)) {
         safeGallery.unshift(safeImage);
-        if (safeGallery.length > 10) safeGallery.length = 10;
+        if (safeGallery.length > 20) safeGallery.length = 20;
       }
+      const safeVideos = sanitizeVideos(input.videos ?? existingDoc.videos);
 
       const safeTitle = input.title.trim().slice(0, 180) || 'Luxury Residence';
       const safePrice = input.price.trim().slice(0, 40) || '$1,000,000';
@@ -1441,6 +1487,7 @@ export function FirebaseProvider({ children }: { children: React.ReactNode }) {
         sqft: input.sqft.trim().slice(0, 40) || '4,800 sq.ft',
         image: safeImage,
         gallery: safeGallery,
+        videos: safeVideos,
         location: safeLocation.length >= 2 ? safeLocation : 'Prime Location',
         description: safeDesc,
         mls_number: input.mlsNumber?.trim()
@@ -1453,7 +1500,18 @@ export function FirebaseProvider({ children }: { children: React.ReactNode }) {
         .from('listings')
         .update(updates)
         .eq('id', safeId);
-      if (error) throw new Error(error.message);
+      if (error) {
+        if (isMissingVideosColumnError(error.message) && safeVideos.length === 0) {
+          const { videos: _omit, ...legacyUpdates } = updates;
+          const retry = await client
+            .from('listings')
+            .update(legacyUpdates)
+            .eq('id', safeId);
+          if (retry.error) throw new Error(retry.error.message);
+        } else {
+          throw new Error(error.message);
+        }
+      }
 
       if (BUILT_IN_PROPERTY_IDS.has(safeId)) {
         await syncBuiltInHiddenState(safeId, input.visibility !== 'public');
@@ -1498,6 +1556,10 @@ export function FirebaseProvider({ children }: { children: React.ReactNode }) {
           overrides.gallery ??
           existingDoc?.gallery ??
           baseProperty.gallery ?? [baseProperty.image],
+        videos:
+          overrides.videos ??
+          existingDoc?.videos ??
+          baseProperty.videos ?? [],
         location:
           overrides.location ?? existingDoc?.location ?? baseProperty.location,
         description:
@@ -1520,13 +1582,14 @@ export function FirebaseProvider({ children }: { children: React.ReactNode }) {
       const safeGallery = mergedInput.gallery
         .map((g) => sanitizeUrl(g, ''))
         .filter(Boolean)
-        .slice(0, 10);
+        .slice(0, 20);
       if (safeGallery.length === 0) {
         safeGallery.push(safeImage);
       } else if (!safeGallery.includes(safeImage)) {
         safeGallery.unshift(safeImage);
-        if (safeGallery.length > 10) safeGallery.length = 10;
+        if (safeGallery.length > 20) safeGallery.length = 20;
       }
+      const safeVideos = sanitizeVideos(mergedInput.videos);
 
       const safeTitle =
         mergedInput.title.trim().slice(0, 180) || 'Luxury Residence';
@@ -1562,6 +1625,7 @@ export function FirebaseProvider({ children }: { children: React.ReactNode }) {
         sqft: mergedInput.sqft.trim().slice(0, 40) || '4,800 sq.ft',
         image: safeImage,
         gallery: safeGallery,
+        videos: safeVideos,
         location: safeLocation.length >= 2 ? safeLocation : 'Prime Location',
         description: safeDesc,
         mls_number: mergedInput.mlsNumber?.trim()
@@ -1575,7 +1639,17 @@ export function FirebaseProvider({ children }: { children: React.ReactNode }) {
       const { error } = await client
         .from('listings')
         .upsert(row, { onConflict: 'id' });
-      if (error) throw new Error(error.message);
+      if (error) {
+        if (isMissingVideosColumnError(error.message) && safeVideos.length === 0) {
+          const { videos: _omit, ...legacyRow } = row;
+          const retry = await client
+            .from('listings')
+            .upsert(legacyRow, { onConflict: 'id' });
+          if (retry.error) throw new Error(retry.error.message);
+        } else {
+          throw new Error(error.message);
+        }
+      }
 
       if (BUILT_IN_PROPERTY_IDS.has(safeId)) {
         await syncBuiltInHiddenState(

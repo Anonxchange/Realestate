@@ -60,6 +60,7 @@ import {
   type EmailTemplateId,
   type SentEmailSnapshot,
 } from './EmailTemplatePreview';
+import { ListingMediaManager } from './ListingMediaManager';
 
 interface UnifiedAdminProperty extends VelorasProperty {
   visibility: ListingVisibility;
@@ -164,6 +165,7 @@ const EMPTY_FORM: AdminListingInput = {
     PHOTO_PRESETS[3].url,
     PHOTO_PRESETS[5].url,
   ],
+  videos: [],
   location: 'Beverly Hills, CA',
   description: '',
   mlsNumber: '',
@@ -200,7 +202,6 @@ export function AdminDashboardPage({
   const [editingListing, setEditingListing] =
     useState<UnifiedAdminProperty | null>(null);
   const [form, setForm] = useState<AdminListingInput>(EMPTY_FORM);
-  const [galleryText, setGalleryText] = useState(EMPTY_FORM.gallery.join('\n'));
   const [saving, setSaving] = useState(false);
   const [busyPropertyId, setBusyPropertyId] = useState<string | null>(null);
   const [feedback, setFeedback] = useState('');
@@ -248,6 +249,9 @@ export function AdminDashboardPage({
   const [emailPreviewViewport, setEmailPreviewViewport] = useState<
     'desktop' | 'mobile'
   >('desktop');
+  const [emailStudioMode, setEmailStudioMode] = useState<
+    'split' | 'preview' | 'compose'
+  >('split');
   const [emailPreSendOpen, setEmailPreSendOpen] = useState(false);
   const [lastSentEmail, setLastSentEmail] = useState<SentEmailSnapshot | null>(
     null
@@ -373,9 +377,9 @@ export function AdminDashboardPage({
     setEditingListing(null);
     setForm(EMPTY_FORM);
     setFormCurrency('$');
-    setGalleryText(EMPTY_FORM.gallery.join('\n'));
     setFeedback('');
     setFormOpen(true);
+    setActiveTab('listings');
   }
 
   function openEditListingForm(item: UnifiedAdminProperty) {
@@ -392,15 +396,16 @@ export function AdminDashboardPage({
       sqft: item.sqft,
       image: item.image,
       gallery: item.gallery && item.gallery.length > 0 ? item.gallery : [item.image],
+      videos: item.videos ? [...item.videos] : [],
       location: item.location,
       description: item.description,
       mlsNumber: item.mlsNumber || '',
     };
     setForm(nextForm);
     setFormCurrency(item.price.trim().startsWith('£') ? '£' : '$');
-    setGalleryText(nextForm.gallery.join('\n'));
     setFeedback('');
     setFormOpen(true);
+    setActiveTab('listings');
     window.scrollTo({ top: 0, behavior: 'smooth' });
   }
 
@@ -449,18 +454,18 @@ export function AdminDashboardPage({
     }
     setSaving(true);
     setFeedback('');
-    const galleryLines = galleryText
-      .split('\n')
+    const cleanGallery = (form.gallery || [])
       .map((s) => s.trim())
       .filter(Boolean)
-      .slice(0, 10);
+      .slice(0, 20);
 
     const payload: AdminListingInput = {
       ...form,
       gallery:
-        galleryLines.length > 0
-          ? galleryLines
+        cleanGallery.length > 0
+          ? cleanGallery
           : [form.image || VELORAS_IMAGES.propertyGalleryDefaults[0]],
+      videos: (form.videos || []).slice(0, 8),
     };
 
     try {
@@ -473,8 +478,12 @@ export function AdminDashboardPage({
       }
       setFormOpen(false);
       setEditingListing(null);
-    } catch {
-      setFeedback('Unable to save listing. Check required fields and permissions.');
+    } catch (err) {
+      const msg =
+        err instanceof Error && err.message
+          ? err.message
+          : 'Unable to save listing. Check required fields and permissions.';
+      setFeedback(msg);
     } finally {
       setSaving(false);
     }
@@ -835,6 +844,7 @@ export function AdminDashboardPage({
       setLastSentEmail(snapshot);
       setSentEmailHistory((prev) => [snapshot, ...prev].slice(0, 12));
       setEmailPreSendOpen(false);
+      setViewingSentEmail(snapshot);
       setEmailStatus({
         type: 'success',
         text: `Branded email delivered to ${payload.to}.`,
@@ -1006,6 +1016,14 @@ export function AdminDashboardPage({
             >
               <FileText size={16} />
               <span>Issue Receipt</span>
+            </button>
+            <button
+              type="button"
+              className="veloras-portal-outline-btn"
+              onClick={() => setActiveTab('email')}
+            >
+              <Mail size={16} />
+              <span>Email Studio</span>
             </button>
             <button
               type="button"
@@ -1232,58 +1250,23 @@ export function AdminDashboardPage({
                   }
                 />
               </div>
-
-              <div className="single-field-wrapper">
-                <label htmlFor="adm-image">Hero Image URL *</label>
-                <input
-                  id="adm-image"
-                  type="text"
-                  className="form-field w-input"
-                  maxLength={600}
-                  required
-                  value={form.image}
-                  onChange={(e) =>
-                    setForm((p) => ({ ...p, image: e.target.value }))
-                  }
-                />
-              </div>
             </div>
 
-            <div className="veloras-preset-picker">
-              <span className="veloras-preset-label">
-                Quick-pick from Velora&apos;s Architectural Library:
-              </span>
-              <div className="veloras-preset-thumbs">
-                {PHOTO_PRESETS.map((preset) => (
-                  <button
-                    key={preset.url}
-                    type="button"
-                    className={`veloras-preset-btn${
-                      form.image === preset.url ? ' is-selected' : ''
-                    }`}
-                    onClick={() =>
-                      setForm((p) => ({ ...p, image: preset.url }))
-                    }
-                    title={preset.label}
-                  >
-                    <img src={preset.url} alt={preset.label} />
-                  </button>
-                ))}
-              </div>
-            </div>
-
-            <div className="single-field-wrapper" style={{ marginTop: 16 }}>
-              <label htmlFor="adm-gallery">
-                Gallery Photo URLs (one per line, up to 10)
-              </label>
-              <textarea
-                id="adm-gallery"
-                className="form-field w-input"
-                style={{ minHeight: 96, paddingTop: 12 }}
-                value={galleryText}
-                onChange={(e) => setGalleryText(e.target.value)}
-              />
-            </div>
+            <ListingMediaManager
+              coverImage={form.image}
+              gallery={form.gallery}
+              videos={form.videos || []}
+              photoPresets={PHOTO_PRESETS}
+              onChangeCover={(nextUrl) =>
+                setForm((p) => ({ ...p, image: nextUrl }))
+              }
+              onChangeGallery={(nextGallery) =>
+                setForm((p) => ({ ...p, gallery: nextGallery }))
+              }
+              onChangeVideos={(nextVideos) =>
+                setForm((p) => ({ ...p, videos: nextVideos }))
+              }
+            />
 
             <div className="single-field-wrapper" style={{ marginTop: 16 }}>
               <label htmlFor="adm-desc">Editorial Property Description *</label>
@@ -1374,7 +1357,7 @@ export function AdminDashboardPage({
             onClick={() => setActiveTab('email')}
           >
             <Mail size={16} />
-            <span>Send Email</span>
+            <span>Email Studio &amp; Preview</span>
           </button>
         </div>
 
@@ -1611,7 +1594,7 @@ export function AdminDashboardPage({
                           onClick={() => openEditListingForm(item)}
                         >
                           <Pencil size={14} />
-                          <span>Edit</span>
+                          <span>Edit &amp; Media</span>
                         </button>
 
                         {item.isBuiltIn ? (
@@ -2325,8 +2308,54 @@ export function AdminDashboardPage({
               </div>
             )}
 
-            <div className="veloras-email-studio-grid">
+            <div className="veloras-email-mode-bar">
+              <div className="veloras-email-mode-pills" role="group" aria-label="Email studio layout">
+                <button
+                  type="button"
+                  className={`veloras-email-mode-btn${
+                    emailStudioMode === 'split' ? ' is-active' : ''
+                  }`}
+                  onClick={() => setEmailStudioMode('split')}
+                >
+                  Compose + Live Preview
+                </button>
+                <button
+                  type="button"
+                  className={`veloras-email-mode-btn${
+                    emailStudioMode === 'preview' ? ' is-active' : ''
+                  }`}
+                  onClick={() => setEmailStudioMode('preview')}
+                >
+                  <Eye size={14} />
+                  <span>Full Email Preview</span>
+                </button>
+                <button
+                  type="button"
+                  className={`veloras-email-mode-btn${
+                    emailStudioMode === 'compose' ? ' is-active' : ''
+                  }`}
+                  onClick={() => setEmailStudioMode('compose')}
+                >
+                  Compose Only
+                </button>
+              </div>
+              <button
+                type="button"
+                className="veloras-portal-outline-btn sm"
+                onClick={() => setEmailPreSendOpen(true)}
+              >
+                <Eye size={14} />
+                <span>Open Preview Modal</span>
+              </button>
+            </div>
+
+            <div
+              className={`veloras-email-studio-grid${
+                emailStudioMode !== 'split' ? ' is-single-col' : ''
+              }`}
+            >
               {/* Left: Compose & Template Controls */}
+              {emailStudioMode !== 'preview' && (
               <form
                 className="veloras-portal-form-card veloras-email-compose-card"
                 onSubmit={handleSendAdminEmail}
@@ -2518,11 +2547,6 @@ export function AdminDashboardPage({
                       className="veloras-portal-outline-btn"
                       disabled={sendingEmail}
                       onClick={() => {
-                        const err = validateEmailDraft();
-                        if (err) {
-                          setEmailStatus({ type: 'error', text: err });
-                          return;
-                        }
                         setEmailStatus(null);
                         setEmailPreSendOpen(true);
                       }}
@@ -2579,8 +2603,10 @@ export function AdminDashboardPage({
                   </div>
                 )}
               </form>
+              )}
 
               {/* Right: Always-Live Branded Email Preview */}
+              {emailStudioMode !== 'compose' && (
               <div className="veloras-email-live-panel">
                 <div className="veloras-email-live-bar">
                   <div>
@@ -2635,6 +2661,7 @@ export function AdminDashboardPage({
                   viewport={emailPreviewViewport}
                 />
               </div>
+              )}
             </div>
           </div>
         )}
@@ -2665,6 +2692,8 @@ export function AdminDashboardPage({
             senderEmail: user.email || '',
           }}
           sending={sendingEmail}
+          canSend={!validateEmailDraft()}
+          sendHint={validateEmailDraft()}
           onClose={() => setEmailPreSendOpen(false)}
           onConfirmSend={() => void dispatchAdminEmail()}
         />
