@@ -43,8 +43,10 @@ export interface VelorasCareerOpening {
 }
 
 export const VELORAS_PAGE_ASSETS = {
-  victoriaLane:
-    '/assets/veloras/images/6a4ca2b8e49ccaf64278f081_Agent-Image-14-1-.webp',
+  ceoAbout:
+    '/assets/aistudio/humberto-chavez-H3HM3KrIQjA-unsplash_dfe2c5bc.jpg',
+  ceoContact:
+    '/assets/aistudio/humberto-chavez-JsGZQvd_jkQ-unsplash_b12cf628.jpg',
   valueIcon:
     '/assets/veloras/icons/6a4cb9e64d7c01e026300414_Icon-container-1-.svg',
   faqArrow:

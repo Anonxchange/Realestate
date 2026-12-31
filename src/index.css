@@ -1407,7 +1407,9 @@ body {
 }
 
 .single-agent-image,
-.agent-contact-card-image {
+.agent-contact-card-image,
+.about-03-image,
+.contact-image {
   object-fit: cover;
   object-position: 50% 18%;
 }

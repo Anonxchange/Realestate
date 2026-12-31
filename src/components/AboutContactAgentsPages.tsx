@@ -41,14 +41,14 @@ export function AboutPage() {
             <div className="about-03-content-wrapper">
               <div className="about-03-image-wrapper">
                 <img
-                  src={VELORAS_PAGE_ASSETS.victoriaLane}
+                  src={VELORAS_PAGE_ASSETS.ceoAbout}
                   loading="lazy"
-                  alt="Victoria Lane"
+                  alt="Victor Lane — CEO Velora's"
                   className="about-03-image"
                 />
                 <div className="about-03-image-overlay" />
                 <div className="about-author-info">
-                  <p className="about-author-info-name">Victoria Lane</p>
+                  <p className="about-author-info-name">Victor Lane</p>
                   <p className="about-author-info-designation">CEO Velora’s</p>
                 </div>
               </div>
@@ -219,14 +219,14 @@ export function ContactPage({ prefilledMessage = '' }: ContactPageProps) {
             <div className="contact-content-wrapper">
               <div className="contact-image-wrapper">
                 <img
-                  src={VELORAS_PAGE_ASSETS.victoriaLane}
+                  src={VELORAS_PAGE_ASSETS.ceoContact}
                   loading="lazy"
-                  alt="Victoria Lane"
+                  alt="Victor Lane — CEO Velora's"
                   className="contact-image"
                 />
                 <div className="contact-image-overlay" />
                 <div className="contact-author-info">
-                  <p className="contact-author-info-title">Victoria Lane</p>
+                  <p className="contact-author-info-title">Victor Lane</p>
                   <p className="contact-author-designation">CEO Velora’s</p>
                 </div>
               </div>
