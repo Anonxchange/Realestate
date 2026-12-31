@@ -4073,3 +4073,568 @@ body {
   color: rgba(22, 27, 76, 0.68);
   max-width: 980px;
 }
+
+/* ============================================================================
+   Admin Branded Email Studio & Live Preview
+   ============================================================================ */
+
+.veloras-email-studio-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1.05fr) minmax(0, 0.95fr);
+  gap: 24px;
+  align-items: start;
+}
+
+.veloras-email-compose-card {
+  margin: 0 !important;
+}
+
+.veloras-email-compose-sub {
+  margin: 0 0 18px;
+  font-size: 14px;
+  line-height: 1.55;
+  color: #626a6e;
+}
+
+.veloras-email-template-section {
+  margin-bottom: 20px;
+  padding: 16px;
+  background-color: #f8f9fc;
+  border: 1px solid rgba(22, 27, 76, 0.08);
+  border-radius: 14px;
+}
+
+.veloras-email-template-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 12px;
+  flex-wrap: wrap;
+}
+
+.veloras-email-template-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.veloras-email-template-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 12px;
+  border-radius: 10px;
+  border: 1px solid rgba(22, 27, 76, 0.14);
+  background-color: #ffffff;
+  color: #161b4c;
+  font-family: var(--font-family--body-font);
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: border-color 0.2s ease, background-color 0.2s ease,
+    box-shadow 0.2s ease;
+  text-align: left;
+}
+
+.veloras-email-template-pill:hover {
+  border-color: #111eb2;
+}
+
+.veloras-email-template-pill.is-active {
+  border-color: #111eb2;
+  background-color: #eef1ff;
+  color: #111eb2;
+  box-shadow: 0 0 0 1px rgba(17, 30, 178, 0.15);
+}
+
+.veloras-email-template-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 999px;
+  flex-shrink: 0;
+}
+
+.veloras-email-cta-config {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 12px 14px;
+  border-radius: 12px;
+  background-color: #f8f9fc;
+  border: 1px solid rgba(22, 27, 76, 0.08);
+}
+
+.veloras-email-cta-checkbox {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 13px;
+  font-weight: 600;
+  color: #161b4c;
+  cursor: pointer;
+}
+
+.veloras-email-action-group {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+/* Sent Confirmation Banner & History */
+.veloras-email-sent-banner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  flex-wrap: wrap;
+  margin-bottom: 20px;
+  padding: 16px 20px;
+  border-radius: 14px;
+  background-color: #ecfdf5;
+  border: 1px solid #a7f3d0;
+  color: #065f46;
+}
+
+.veloras-email-sent-banner-left {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+}
+
+.veloras-email-sent-icon {
+  color: #059669;
+  flex-shrink: 0;
+  margin-top: 2px;
+}
+
+.veloras-email-sent-banner-title {
+  margin: 0 0 3px;
+  font-size: 15px;
+  font-weight: 700;
+  color: #064e3b;
+}
+
+.veloras-email-sent-banner-sub {
+  margin: 0;
+  font-size: 13px;
+  color: #065f46;
+}
+
+.veloras-email-sent-banner-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.veloras-email-history {
+  margin-top: 22px;
+  padding-top: 18px;
+  border-top: 1px solid rgba(22, 27, 76, 0.1);
+}
+
+.veloras-email-history-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.veloras-email-history-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 10px 12px;
+  border-radius: 10px;
+  background-color: #f8f9fc;
+  border: 1px solid rgba(22, 27, 76, 0.08);
+}
+
+.veloras-email-history-meta {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.veloras-email-history-meta strong {
+  font-size: 13px;
+  color: #161b4c;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.veloras-email-history-meta span {
+  font-size: 12px;
+  color: #626a6e;
+}
+
+/* Live Preview Panel */
+.veloras-email-live-panel {
+  background-color: #f3f3ec;
+  border: 1px solid rgba(22, 27, 76, 0.1);
+  border-radius: 18px;
+  padding: 18px;
+  position: sticky;
+  top: 96px;
+}
+
+.veloras-email-live-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 14px;
+  flex-wrap: wrap;
+}
+
+.veloras-email-live-title {
+  margin: 0;
+  font-family: var(--font-family--heading-font);
+  font-size: 15px;
+  font-weight: 700;
+  color: #161b4c;
+}
+
+.veloras-email-live-sub {
+  margin: 2px 0 0;
+  font-size: 12px;
+  color: #626a6e;
+}
+
+.veloras-email-device-toggle {
+  display: inline-flex;
+  align-items: center;
+  padding: 3px;
+  border-radius: 999px;
+  background-color: #ffffff;
+  border: 1px solid rgba(22, 27, 76, 0.12);
+}
+
+.veloras-email-device-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 5px 10px;
+  border: none;
+  border-radius: 999px;
+  background: transparent;
+  color: #626a6e;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.veloras-email-device-btn.is-active {
+  background-color: #161b4c;
+  color: #ffffff;
+}
+
+/* Branded Email Canvas */
+.veloras-email-preview-stage {
+  margin: 0 auto;
+  width: 100%;
+  transition: max-width 0.25s ease;
+}
+
+.veloras-email-preview-stage.is-mobile {
+  max-width: 375px;
+}
+
+.veloras-email-envelope {
+  background-color: #ffffff;
+  border: 1px solid rgba(22, 27, 76, 0.1);
+  border-radius: 12px;
+  padding: 12px 14px;
+  margin-bottom: 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.veloras-email-env-row {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  font-size: 12px;
+}
+
+.veloras-email-env-label {
+  width: 50px;
+  flex-shrink: 0;
+  color: #626a6e;
+  font-weight: 600;
+  text-transform: uppercase;
+  font-size: 10px;
+  letter-spacing: 0.06em;
+}
+
+.veloras-email-env-val {
+  color: #161b4c;
+  word-break: break-word;
+}
+
+.veloras-email-env-val.is-strong {
+  font-weight: 700;
+}
+
+.veloras-email-env-sent-pill {
+  margin-top: 6px;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 10px;
+  border-radius: 999px;
+  background-color: #ecfdf5;
+  color: #047857;
+  font-size: 11px;
+  font-weight: 600;
+  width: fit-content;
+}
+
+.veloras-email-paper {
+  background-color: #ffffff;
+  border: 1px solid rgba(22, 27, 76, 0.1);
+  border-radius: 14px;
+  overflow: hidden;
+  box-shadow: 0 12px 28px rgba(22, 27, 76, 0.07);
+}
+
+.veloras-email-accent-bar {
+  height: 4px;
+  width: 100%;
+}
+
+.veloras-email-brand-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+  padding: 20px 24px 18px;
+  border-bottom: 1px solid rgba(22, 27, 76, 0.08);
+  background-color: #ffffff;
+}
+
+.veloras-email-brand-logo {
+  height: 23px;
+  width: auto;
+  display: block;
+}
+
+.veloras-email-template-badge {
+  display: inline-block;
+  padding: 4px 10px;
+  border-radius: 999px;
+  background-color: #f2f4ff;
+  font-size: 9px;
+  font-weight: 700;
+  letter-spacing: 0.09em;
+  text-transform: uppercase;
+}
+
+.veloras-email-body {
+  padding: 22px 24px 24px;
+}
+
+.veloras-email-subject-heading {
+  margin: 0 0 16px;
+  font-family: var(--font-family--heading-font);
+  font-size: 18px;
+  line-height: 1.3;
+  font-weight: 700;
+  color: #161b4c;
+}
+
+.veloras-email-property-callout {
+  margin: 0 0 18px;
+  padding: 12px 14px;
+  background-color: #f6f7fb;
+  border-left: 3px solid #111eb2;
+  border-radius: 0 10px 10px 0;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.veloras-email-property-label {
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: #626a6e;
+}
+
+.veloras-email-property-name {
+  font-size: 14px;
+  color: #161b4c;
+}
+
+.veloras-email-greeting {
+  margin: 0 0 12px;
+  font-size: 14px;
+  font-weight: 600;
+  color: #161b4c;
+}
+
+.veloras-email-paragraphs {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.veloras-email-paragraph {
+  margin: 0;
+  font-size: 13.5px;
+  line-height: 1.68;
+  color: #161b4c;
+  word-break: break-word;
+}
+
+.veloras-email-cta-wrap {
+  margin-top: 20px;
+}
+
+.veloras-email-cta-btn {
+  display: inline-block;
+  padding: 11px 22px;
+  border-radius: 999px;
+  color: #ffffff;
+  font-size: 13px;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+}
+
+.veloras-email-signature {
+  margin-top: 24px;
+  padding-top: 16px;
+  border-top: 1px solid rgba(22, 27, 76, 0.1);
+}
+
+.veloras-email-sig-title {
+  margin: 0 0 4px;
+  font-size: 13px;
+  font-weight: 700;
+  color: #161b4c;
+}
+
+.veloras-email-sig-meta {
+  margin: 0 0 2px;
+  font-size: 12px;
+  color: #626a6e;
+}
+
+.veloras-email-sig-meta span {
+  color: #111eb2;
+}
+
+.veloras-email-footer {
+  padding: 16px 24px 18px;
+  background-color: #fafaf6;
+  border-top: 1px solid rgba(22, 27, 76, 0.08);
+}
+
+.veloras-email-footer p {
+  margin: 0 0 6px;
+  font-size: 10.5px;
+  line-height: 1.55;
+  color: #626a6e;
+}
+
+.veloras-email-footer p.veloras-email-footer-crea {
+  margin: 0;
+  font-size: 9.5px;
+  color: #7b8287;
+}
+
+/* Pre-Send & Post-Send Preview Modal */
+.veloras-email-modal {
+  background-color: #f6f6f0;
+  border-radius: 20px;
+  width: min(760px, 94vw);
+  max-height: 90vh;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  box-shadow: 0 28px 70px rgba(15, 23, 42, 0.35);
+}
+
+.veloras-email-modal-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  flex-wrap: wrap;
+  padding: 18px 22px;
+  background-color: #ffffff;
+  border-bottom: 1px solid rgba(22, 27, 76, 0.1);
+}
+
+.veloras-email-modal-title-wrap {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  color: #161b4c;
+}
+
+.veloras-email-modal-title {
+  margin: 0;
+  font-family: var(--font-family--heading-font);
+  font-size: 17px;
+  font-weight: 700;
+  color: #161b4c;
+}
+
+.veloras-email-modal-sub {
+  margin: 2px 0 0;
+  font-size: 12.5px;
+  color: #626a6e;
+}
+
+.veloras-email-modal-controls {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.veloras-email-modal-scroll {
+  padding: 22px;
+  overflow-y: auto;
+  flex: 1;
+}
+
+.veloras-email-modal-foot {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 10px;
+  padding: 14px 22px;
+  background-color: #ffffff;
+  border-top: 1px solid rgba(22, 27, 76, 0.1);
+}
+
+@media (max-width: 1024px) {
+  .veloras-email-studio-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .veloras-email-live-panel {
+    position: static;
+  }
+}
+
+@media (max-width: 600px) {
+  .veloras-email-template-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .veloras-email-brand-head,
+  .veloras-email-body,
+  .veloras-email-footer {
+    padding-left: 16px;
+    padding-right: 16px;
+  }
+}
+
