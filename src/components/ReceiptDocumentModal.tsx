@@ -169,6 +169,7 @@ export function ReceiptDocumentModal({
               <p className="veloras-receipt-section-cap">
                 FINANCIAL &amp; SETTLEMENT DETAILS
               </p>
+              <div className="veloras-receipt-table-wrap">
               <table className="veloras-receipt-table">
                 <thead>
                   <tr>
@@ -202,6 +203,7 @@ export function ReceiptDocumentModal({
                   </tr>
                 </tfoot>
               </table>
+              </div>
             </div>
 
             {(receipt.paymentReference || receipt.escrowAgent) && (

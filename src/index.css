@@ -1684,6 +1684,18 @@ body {
   padding-top: 132px;
   padding-bottom: 100px;
   min-height: 76vh;
+  width: 100%;
+  max-width: 100%;
+  overflow-x: clip;
+  box-sizing: border-box;
+}
+
+.veloras-portal-section .container,
+.veloras-portal-section .w-container {
+  width: 100%;
+  max-width: 1440px;
+  min-width: 0;
+  box-sizing: border-box;
 }
 
 .veloras-portal-gate-card {
@@ -1969,6 +1981,10 @@ body {
 
 .veloras-portal-panel {
   min-height: 240px;
+  width: 100%;
+  max-width: 100%;
+  min-width: 0;
+  box-sizing: border-box;
 }
 
 .veloras-portal-empty {
@@ -2162,6 +2178,41 @@ body {
   border-radius: 24px;
   padding: 32px;
   margin-bottom: 28px;
+  width: 100%;
+  max-width: 100%;
+  min-width: 0;
+  box-sizing: border-box;
+}
+
+.veloras-portal-form-card .single-field-wrapper {
+  width: 100%;
+  max-width: 100%;
+  min-width: 0;
+  box-sizing: border-box;
+}
+
+.veloras-portal-form-card .form-field,
+.veloras-portal-form-card input.w-input,
+.veloras-portal-form-card select.w-select,
+.veloras-portal-form-card textarea.w-input {
+  width: 100%;
+  max-width: 100%;
+  min-width: 0;
+  box-sizing: border-box;
+}
+
+.veloras-portal-form-card select.w-select {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.veloras-admin-editor-header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+  margin-bottom: 18px;
 }
 
 .veloras-form-heading {
@@ -2169,12 +2220,21 @@ body {
   font-size: 24px;
   color: #161b4c;
   margin: 0 0 22px;
+  word-break: break-word;
 }
 
 .veloras-admin-form-grid {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 16px 20px;
+  width: 100%;
+  max-width: 100%;
+  min-width: 0;
+}
+
+.veloras-admin-form-grid > * {
+  min-width: 0;
+  max-width: 100%;
 }
 
 .veloras-admin-form-grid .single-field-wrapper.full {
@@ -2394,18 +2454,27 @@ body {
   .veloras-portal-section {
     padding-top: 104px;
     padding-bottom: 84px;
+    padding-left: 14px;
+    padding-right: 14px;
   }
 
   .veloras-portal-gate-card {
-    padding: 34px 22px;
+    padding: 34px 20px;
   }
 
   .veloras-portal-form-card {
-    padding: 22px 18px;
+    padding: 20px 16px;
+    border-radius: 18px;
   }
 
   .veloras-admin-form-grid {
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 14px;
+  }
+
+  .veloras-form-heading {
+    font-size: 20px;
+    margin-bottom: 14px;
   }
 
   .veloras-preset-thumbs {
@@ -3865,15 +3934,36 @@ body {
   gap: 2px;
 }
 
+.veloras-receipt-table-wrap {
+  width: 100%;
+  max-width: 100%;
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
+}
+
 @media (max-width: 680px) {
+  .veloras-receipt-backdrop {
+    padding: 12px 10px;
+  }
+
+  .veloras-receipt-toolbar {
+    padding: 10px 12px;
+  }
+
+  .veloras-receipt-toolbar-actions {
+    width: 100%;
+    justify-content: flex-end;
+    flex-wrap: wrap;
+  }
+
   .veloras-receipt-letterhead,
   .veloras-receipt-body {
-    padding: 22px 20px;
+    padding: 20px 16px;
   }
 
   .veloras-receipt-party-grid,
   .veloras-receipt-meta-grid {
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
   }
 
   .veloras-receipt-number-block,
@@ -3881,6 +3971,20 @@ body {
   .veloras-receipt-doc-stamp {
     align-items: flex-start;
     text-align: left;
+  }
+
+  .veloras-receipt-card {
+    padding: 16px;
+  }
+
+  .veloras-receipt-card-main {
+    flex: 1 1 100%;
+  }
+
+  .veloras-receipt-table th,
+  .veloras-receipt-table td {
+    padding: 10px 8px;
+    font-size: 12.5px;
   }
 }
 
@@ -4672,7 +4776,40 @@ body {
 }
 
 .veloras-email-studio-grid.is-single-col {
-  grid-template-columns: 1fr;
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.veloras-email-studio-grid > * {
+  min-width: 0;
+  max-width: 100%;
+  box-sizing: border-box;
+}
+
+.veloras-email-compose-card,
+.veloras-email-live-panel,
+.veloras-email-preview-stage,
+.veloras-email-paper,
+.veloras-email-envelope,
+.veloras-email-inbox-strip,
+.veloras-email-template-section {
+  width: 100%;
+  max-width: 100%;
+  min-width: 0;
+  box-sizing: border-box;
+}
+
+.veloras-admin-email-pills button {
+  max-width: 100%;
+  white-space: normal;
+  text-align: left;
+  word-break: break-word;
+}
+
+.veloras-email-env-val {
+  min-width: 0;
+  flex: 1;
+  overflow-wrap: anywhere;
+  word-break: break-word;
 }
 
 .veloras-email-studio-grid.is-single-col .veloras-email-live-panel {
@@ -4704,6 +4841,7 @@ body {
   display: flex;
   align-items: flex-start;
   gap: 10px;
+  min-width: 0;
 }
 
 .veloras-email-inbox-avatar {
@@ -4724,6 +4862,7 @@ body {
 .veloras-email-inbox-copy {
   min-width: 0;
   flex: 1;
+  overflow: hidden;
 }
 
 .veloras-email-inbox-top {
@@ -4762,7 +4901,8 @@ body {
 
 @media (max-width: 860px) {
   .veloras-email-studio-grid {
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 18px;
   }
 
   .veloras-email-live-panel {
@@ -4772,14 +4912,80 @@ body {
 
 @media (max-width: 600px) {
   .veloras-email-template-grid {
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .veloras-email-template-section {
+    padding: 12px;
+  }
+
+  .veloras-email-live-panel {
+    padding: 14px 12px;
+    border-radius: 16px;
+  }
+
+  .veloras-email-mode-pills {
+    width: 100%;
+  }
+
+  .veloras-email-mode-btn {
+    flex: 1 1 auto;
+    justify-content: center;
+    padding: 7px 10px;
+    font-size: 12px;
   }
 
   .veloras-email-brand-head,
   .veloras-email-body,
   .veloras-email-footer {
-    padding-left: 16px;
-    padding-right: 16px;
+    padding-left: 14px;
+    padding-right: 14px;
+  }
+
+  .veloras-email-brand-logo {
+    height: 20px;
+    max-width: 130px;
+  }
+
+  .veloras-email-env-row {
+    flex-direction: column;
+    gap: 2px;
+  }
+
+  .veloras-email-action-group {
+    width: 100%;
+  }
+
+  .veloras-email-action-group > button {
+    flex: 1 1 140px;
+  }
+
+  .veloras-email-history-row {
+    flex-direction: column;
+    align-items: flex-start;
+  }
+
+  .veloras-email-modal {
+    width: calc(100vw - 16px);
+    max-height: 92dvh;
+    border-radius: 16px;
+  }
+
+  .veloras-email-modal-bar,
+  .veloras-email-modal-scroll,
+  .veloras-email-modal-foot {
+    padding: 14px;
+  }
+
+  .veloras-email-modal-controls {
+    width: 100%;
+    justify-content: space-between;
+  }
+
+  .veloras-email-modal-foot-actions {
+    width: 100%;
+    justify-content: flex-end;
+    flex-wrap: wrap;
   }
 }
 
@@ -5186,7 +5392,20 @@ body {
   .veloras-media-video-card,
   .veloras-media-video-url-grid,
   .veloras-media-url-row {
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .veloras-media-studio {
+    padding: 14px 12px;
+    width: 100%;
+    max-width: 100%;
+    min-width: 0;
+    box-sizing: border-box;
+  }
+
+  .veloras-media-block {
+    padding: 12px;
+    min-width: 0;
   }
 }
 

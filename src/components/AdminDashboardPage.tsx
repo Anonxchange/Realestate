@@ -646,6 +646,8 @@ export function AdminDashboardPage({
     setEditingReceipt(null);
     setReceiptForm(base);
     setReceiptFormOpen(true);
+    setFormOpen(false);
+    setEditingListing(null);
     setActiveTab('receipts');
     setFeedback('');
     window.scrollTo({ top: 0, behavior: 'smooth' });
@@ -1020,7 +1022,11 @@ export function AdminDashboardPage({
             <button
               type="button"
               className="veloras-portal-outline-btn"
-              onClick={() => setActiveTab('email')}
+              onClick={() => {
+                setFormOpen(false);
+                setEditingListing(null);
+                setActiveTab('email');
+              }}
             >
               <Mail size={16} />
               <span>Email Studio</span>
