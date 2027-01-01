@@ -394,7 +394,7 @@ export function LoginPage({
         <p className="veloras-zauth-legal">
           By submitting, I accept Aurelian Private Estates&apos;{' '}
           <a
-            href="/license"
+            href="/terms"
             onClick={(e) => {
               e.preventDefault();
               if (onOpenTerms) {
@@ -404,7 +404,7 @@ export function LoginPage({
               }
             }}
           >
-            terms of use
+            terms of service
           </a>
         </p>
       </div>

@@ -1,4 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
+import { Search } from 'lucide-react';
 import { useFirebase } from '../context/FirebaseContext';
 import {
   VELORAS_ICONS,
@@ -6,6 +7,7 @@ import {
   type VelorasProperty,
 } from '../data/velorasData';
 import type { DashboardSectionKey } from './ClientDashboardPage';
+import { GlobalSearchModal } from './GlobalSearchModal';
 import { VelorasButton } from './VelorasButton';
 
 export interface CartItem {
@@ -25,15 +27,18 @@ export type VelorasRoute =
   | '/blogs'
   | '/license'
   | '/careers'
+  | '/privacy'
+  | '/terms'
   | '/login'
   | '/dashboard'
   | '/admin';
 
 interface NavbarProps {
   currentRoute: VelorasRoute;
-  cartItems: CartItem[];
-  onRemoveCartItem: (propertyId: string) => void;
-  onClearCart: () => void;
+  searchableProperties: VelorasProperty[];
+  cartItems?: CartItem[];
+  onRemoveCartItem?: (propertyId: string) => void;
+  onClearCart?: () => void;
   onNavigateRoute: (route: VelorasRoute) => void;
   onNavigateSection: (sectionId: string, categoryFilter?: string | null) => void;
   onOpenDashboardSection: (section: DashboardSectionKey) => void;
@@ -51,14 +56,12 @@ function getUserInitials(name?: string | null, email?: string | null): string {
     return source.slice(0, 2).toUpperCase();
   }
   const mail = (email || '').trim();
-  return mail ? mail.slice(0, 2).toUpperCase() : 'VC';
+  return mail ? mail.slice(0, 2).toUpperCase() : 'AP';
 }
 
 export function Navbar({
   currentRoute,
-  cartItems,
-  onRemoveCartItem,
-  onClearCart,
+  searchableProperties,
   onNavigateRoute,
   onNavigateSection,
   onOpenDashboardSection,
@@ -69,8 +72,7 @@ export function Navbar({
   const [dropdownOpen, setDropdownOpen] = useState(false);
   const [profileMenuOpen, setProfileMenuOpen] = useState(false);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
-  const [cartOpen, setCartOpen] = useState(false);
-  const [checkoutNotice, setCheckoutNotice] = useState(false);
+  const [searchOpen, setSearchOpen] = useState(false);
   const dropdownRef = useRef<HTMLDivElement | null>(null);
   const profileMenuRef = useRef<HTMLDivElement | null>(null);
 
@@ -79,19 +81,18 @@ export function Navbar({
     user?.email
   );
 
-  const totalCount = cartItems.reduce((sum, item) => sum + item.quantity, 0);
-  const subtotal = cartItems.reduce(
-    (sum, item) => sum + item.property.numericPrice * item.quantity,
-    0
-  );
-
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
+      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') {
+        e.preventDefault();
+        setSearchOpen((prev) => !prev);
+        return;
+      }
       if (e.key === 'Escape') {
         setDropdownOpen(false);
         setProfileMenuOpen(false);
         setMobileMenuOpen(false);
-        setCartOpen(false);
+        setSearchOpen(false);
       }
     };
     const onPointerDown = (e: MouseEvent) => {
@@ -491,15 +492,15 @@ export function Navbar({
                                       </a>
                                     )}
                                     <a
-                                      href="#properties"
+                                      href="#search"
                                       className="single-nav"
                                       onClick={(e) => {
                                         e.preventDefault();
                                         setDropdownOpen(false);
-                                        setCartOpen(true);
+                                        setSearchOpen(true);
                                       }}
                                     >
-                                      Saved Inquiries
+                                      Global Property Search
                                     </a>
                                     <a
                                       href="#results"
@@ -511,19 +512,27 @@ export function Navbar({
                                       Our Results
                                     </a>
                                     <a
-                                      href="#footer"
-                                      className="single-nav"
+                                      href="/privacy"
+                                      className={`single-nav${
+                                        currentRoute === '/privacy'
+                                          ? ' w--current'
+                                          : ''
+                                      }`}
                                       onClick={(e) =>
-                                        handleNavClick(e, 'footer')
+                                        handleRouteClick(e, '/privacy')
                                       }
                                     >
                                       Privacy Policy
                                     </a>
                                     <a
-                                      href="#footer"
-                                      className="single-nav"
+                                      href="/terms"
+                                      className={`single-nav${
+                                        currentRoute === '/terms'
+                                          ? ' w--current'
+                                          : ''
+                                      }`}
                                       onClick={(e) =>
-                                        handleNavClick(e, 'footer')
+                                        handleRouteClick(e, '/terms')
                                       }
                                     >
                                       Terms &amp; Conditions
@@ -635,28 +644,19 @@ export function Navbar({
                         +1 645 219 1559
                       </a>
                       <div className="veloras-desktop-cart-slot">
-                        <a
-                          className="w-commerce-commercecartopenlink cart-button w-inline-block"
-                          role="button"
-                          aria-haspopup="dialog"
-                          aria-label="Open saved portfolio cart"
-                          href="#cart"
-                          onClick={(e) => {
-                            e.preventDefault();
-                            setCheckoutNotice(false);
-                            setCartOpen(true);
+                        <button
+                          type="button"
+                          className="veloras-nav-search-btn"
+                          aria-label="Search private residences"
+                          onClick={() => {
+                            setDropdownOpen(false);
+                            setProfileMenuOpen(false);
+                            setSearchOpen(true);
                           }}
                         >
-                          <div className="w-commerce-commercecartopenlinkcount cart-quantity">
-                            {totalCount}
-                          </div>
-                          <img
-                            src={VELORAS_ICONS.cart}
-                            loading="lazy"
-                            alt=""
-                            className="cart-icon"
-                          />
-                        </a>
+                          <Search size={17} />
+                          <span>Search</span>
+                        </button>
                       </div>
                       <VelorasButton
                         label="Book a Private Inquiry"
@@ -672,28 +672,18 @@ export function Navbar({
 
             <div className="veloras-nav-right-controls">
               <div className="veloras-mobile-cart-slot">
-                <a
-                  className="w-commerce-commercecartopenlink cart-button w-inline-block"
-                  role="button"
-                  aria-haspopup="dialog"
-                  aria-label="Open saved portfolio cart"
-                  href="#cart"
-                  onClick={(e) => {
-                    e.preventDefault();
-                    setCheckoutNotice(false);
-                    setCartOpen(true);
+                <button
+                  type="button"
+                  className="veloras-nav-search-icon-btn"
+                  aria-label="Search private residences"
+                  onClick={() => {
+                    setMobileMenuOpen(false);
+                    setProfileMenuOpen(false);
+                    setSearchOpen(true);
                   }}
                 >
-                  <div className="w-commerce-commercecartopenlinkcount cart-quantity">
-                    {totalCount}
-                  </div>
-                  <img
-                    src={VELORAS_ICONS.cart}
-                    loading="lazy"
-                    alt=""
-                    className="cart-icon"
-                  />
-                </a>
+                  <Search size={18} />
+                </button>
               </div>
 
               {user && <span className="veloras-nav-controls-divider" aria-hidden="true" />}
@@ -867,168 +857,13 @@ export function Navbar({
             </div>
           </div>
 
-          {cartOpen && (
-            <div
-              className="w-commerce-commercecartcontainerwrapper w-commerce-commercecartcontainerwrapper--cartType-rightSidebar"
-              onClick={() => setCartOpen(false)}
-            >
-              <div
-                role="dialog"
-                aria-label="Your Cart"
-                className="w-commerce-commercecartcontainer"
-                onClick={(e) => e.stopPropagation()}
-              >
-                <div className="w-commerce-commercecartheader">
-                  <h4 className="w-commerce-commercecartheading cart-heading">
-                    Your Cart
-                  </h4>
-                  <a
-                    className="w-commerce-commercecartcloselink w-inline-block"
-                    role="button"
-                    aria-label="Close cart"
-                    href="#close-cart"
-                    onClick={(e) => {
-                      e.preventDefault();
-                      setCartOpen(false);
-                    }}
-                  >
-                    <svg
-                      className="cart-close-icon"
-                      width="16px"
-                      height="16px"
-                      viewBox="0 0 16 16"
-                    >
-                      <g
-                        stroke="none"
-                        strokeWidth="1"
-                        fill="none"
-                        fillRule="evenodd"
-                      >
-                        <g fillRule="nonzero" fill="#333333">
-                          <polygon points="6.23223305 8 0.616116524 13.6161165 2.38388348 15.3838835 8 9.76776695 13.6161165 15.3838835 15.3838835 13.6161165 9.76776695 8 15.3838835 2.38388348 13.6161165 0.616116524 8 6.23223305 2.38388348 0.616116524 0.616116524 2.38388348 6.23223305 8" />
-                        </g>
-                      </g>
-                    </svg>
-                  </a>
-                </div>
-
-                <div className="w-commerce-commercecartformwrapper">
-                  {cartItems.length > 0 ? (
-                    <div className="w-commerce-commercecartform">
-                      <div className="w-commerce-commercecartlist">
-                        {cartItems.map(({ property }) => (
-                          <div
-                            key={property.id}
-                            className="w-commerce-commercecartitem"
-                          >
-                            <img
-                              src={property.image}
-                              alt={property.title}
-                              style={{
-                                width: '68px',
-                                height: '56px',
-                                objectFit: 'cover',
-                                borderRadius: '8px',
-                              }}
-                            />
-                            <div className="w-commerce-commercecartiteminfo">
-                              <div className="w-commerce-commercecartproductname">
-                                {property.title}
-                              </div>
-                              <div
-                                style={{
-                                  fontSize: '13px',
-                                  color: '#626a6e',
-                                  marginTop: '4px',
-                                }}
-                              >
-                                {property.price} · {property.category}
-                              </div>
-                              <button
-                                type="button"
-                                onClick={() => onRemoveCartItem(property.id)}
-                                style={{
-                                  marginTop: '6px',
-                                  background: 'none',
-                                  border: 'none',
-                                  padding: 0,
-                                  textAlign: 'left',
-                                  color: '#111eb2',
-                                  fontSize: '12px',
-                                  cursor: 'pointer',
-                                  textDecoration: 'underline',
-                                }}
-                              >
-                                Remove
-                              </button>
-                            </div>
-                          </div>
-                        ))}
-                      </div>
-
-                      <div className="w-commerce-commercecartfooter">
-                        <div className="w-commerce-commercecartlineitem">
-                          <div className="subtotal-title">Portfolio Total</div>
-                          <div className="w-commerce-commercecartordervalue subtotal">
-                            ${subtotal.toLocaleString()}
-                          </div>
-                        </div>
-
-                        {checkoutNotice && (
-                          <div
-                            style={{
-                              marginBottom: '12px',
-                              padding: '10px 12px',
-                              borderRadius: '8px',
-                              backgroundColor: '#f6f6f0',
-                              color: '#161b4c',
-                              fontSize: '13px',
-                            }}
-                          >
-                            Saved properties attached. Complete the inquiry form
-                            below to schedule a private viewing.
-                          </div>
-                        )}
-
-                        <a
-                          href="#contact"
-                          className="w-commerce-commercecartcheckoutbutton checkout-button"
-                          onClick={(e) => {
-                            e.preventDefault();
-                            setCheckoutNotice(true);
-                            setCartOpen(false);
-                            onNavigateSection('contact');
-                          }}
-                        >
-                          Request Private Dossier
-                        </a>
-
-                        <button
-                          type="button"
-                          onClick={onClearCart}
-                          style={{
-                            marginTop: '10px',
-                            background: 'transparent',
-                            color: '#626a6e',
-                            fontSize: '12px',
-                            cursor: 'pointer',
-                          }}
-                        >
-                          Clear Saved List
-                        </button>
-                      </div>
-                    </div>
-                  ) : (
-                    <div className="w-commerce-commercecartemptystate">
-                      <div aria-label="This cart is empty" aria-live="polite">
-                        No items found.
-                      </div>
-                    </div>
-                  )}
-                </div>
-              </div>
-            </div>
-          )}
+          <GlobalSearchModal
+            open={searchOpen}
+            properties={searchableProperties}
+            onClose={() => setSearchOpen(false)}
+            onSelectProperty={(prop) => onOpenProperty(prop)}
+            onBrowseCategory={(route) => onNavigateRoute(route)}
+          />
         </div>
       </div>
 

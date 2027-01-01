@@ -1,8 +1,10 @@
 import React, { useEffect, useRef, useState } from 'react';
 import {
   CalendarClock,
+  CalendarPlus,
   CheckCircle2,
   Download,
+  FileSignature,
   FileText,
   FolderLock,
   Heart,
@@ -25,11 +27,17 @@ import {
   DEAL_ROOM_CATEGORIES,
   formatReceiptMoney,
   useFirebase,
+  type OfferRecord,
   type ReceiptRecord,
 } from '../context/FirebaseContext';
 import { VELORAS_ICONS, type VelorasProperty } from '../data/velorasData';
 import { VELORAS_AGENTS } from '../data/velorasPagesData';
+import { downloadShowingCalendarInvite } from '../utils/calendarInvite';
 import { LoginPage } from './LoginPage';
+import {
+  ExecutedLoiPreviewModal,
+  formatOfferCurrency,
+} from './OfferLoiModal';
 import { ReceiptDocumentModal } from './ReceiptDocumentModal';
 
 export type DashboardSectionKey =
@@ -82,7 +90,7 @@ const SECTION_TITLES: Record<DashboardSectionKey, string> = {
   'your-home': 'Your home',
   'your-team': 'Your team',
   'recently-viewed': 'Recently viewed',
-  tours: 'Tours & Showings',
+  tours: 'Tours, Offers & Inquiries',
   receipts: 'Receipts & Deal Room',
   favorites: 'Favorites',
   updates: 'Off-Market Vault',
@@ -182,6 +190,7 @@ export function ClientDashboardPage({
     myOffMarketAccess,
     myShowings,
     myDocuments,
+    myOffers,
     saveProfile,
     toggleSavedProperty,
     updateMyInquiryMessage,
@@ -194,6 +203,7 @@ export function ClientDashboardPage({
   const [selectedReceipt, setSelectedReceipt] = useState<ReceiptRecord | null>(
     null
   );
+  const [selectedOffer, setSelectedOffer] = useState<OfferRecord | null>(null);
 
   // Off-Market NDA & Proof of Funds gate state
   const [ndaLegalName, setNdaLegalName] = useState('');
@@ -901,20 +911,110 @@ export function ClientDashboardPage({
                             <p>{shw.advisorNote}</p>
                           </div>
                         )}
+                        <div style={{ marginTop: 12 }}>
+                          <button
+                            type="button"
+                            className="veloras-portal-outline-btn sm"
+                            onClick={() =>
+                              downloadShowingCalendarInvite({
+                                propertyTitle: shw.propertyTitle,
+                                propertyLocation: shw.propertyLocation,
+                                preferredDate: shw.preferredDate,
+                                preferredTime: shw.preferredTime,
+                                tourType: shw.tourType,
+                                assignedAdvisor: shw.assignedAdvisor,
+                                advisorNote: shw.advisorNote,
+                              })
+                            }
+                          >
+                            <CalendarPlus size={14} />
+                            <span>Add to Calendar (.ics)</span>
+                          </button>
+                        </div>
                       </article>
                     ))}
                   </div>
                 </div>
               )}
 
-              {myShowings.length === 0 && myInquiries.length === 0 ? (
+              {myOffers.length > 0 && (
+                <div style={{ marginBottom: 28 }}>
+                  <h2 className="veloras-dealroom-subheading">
+                    <FileSignature size={18} />
+                    <span>Confidential Offers &amp; Letters of Intent ({myOffers.length})</span>
+                  </h2>
+                  <div className="veloras-inquiry-list">
+                    {myOffers.map((offer) => (
+                      <article key={offer.id} className="veloras-inquiry-card">
+                        <div className="veloras-inquiry-top">
+                          <div>
+                            <div className="veloras-admin-row-badges" style={{ marginBottom: 6 }}>
+                              <span className="veloras-source-badge">
+                                {offer.referenceNumber}
+                              </span>
+                              <span className="veloras-receipt-type-tag">
+                                {formatOfferCurrency(offer.offerAmount, offer.currency)}
+                              </span>
+                              <span className="veloras-receipt-type-tag">
+                                {offer.closingTimeline}
+                              </span>
+                            </div>
+                            <h3 className="veloras-inquiry-title">
+                              {offer.propertyTitle}
+                            </h3>
+                            <p className="veloras-inquiry-meta">
+                              {offer.propertyLocation} · {offer.financingType} · Earnest Deposit:{' '}
+                              <strong>
+                                {formatOfferCurrency(offer.earnestDeposit, offer.currency)}
+                              </strong>
+                            </p>
+                          </div>
+                          <span
+                            className={`veloras-status-badge status-${
+                              offer.status === 'accepted'
+                                ? 'scheduled'
+                                : offer.status === 'countered' || offer.status === 'under_review'
+                                  ? 'in_review'
+                                  : offer.status === 'declined' || offer.status === 'withdrawn'
+                                    ? 'closed'
+                                    : 'new'
+                            }`}
+                          >
+                            {offer.status.replace('_', ' ')}
+                          </span>
+                        </div>
+                        {offer.advisorNote && (
+                          <div className="veloras-advisor-note-box">
+                            <strong>Managing Partner Response / Counter-Terms</strong>
+                            <p>{offer.advisorNote}</p>
+                          </div>
+                        )}
+                        <div style={{ marginTop: 12 }}>
+                          <button
+                            type="button"
+                            className="veloras-portal-outline-btn sm"
+                            onClick={() => setSelectedOffer(offer)}
+                          >
+                            <Printer size={14} />
+                            <span>View / Download Executed LOI PDF</span>
+                          </button>
+                        </div>
+                      </article>
+                    ))}
+                  </div>
+                </div>
+              )}
+
+              {myShowings.length === 0 &&
+              myOffers.length === 0 &&
+              myInquiries.length === 0 ? (
                 <div className="veloras-portal-empty">
                   <CalendarClock size={30} />
-                  <h3>No tours scheduled yet</h3>
+                  <h3>No tours or offers submitted yet</h3>
                   <p>
-                    Book an in-person private showing or live video walkthrough
-                    from any residence page to track confirmation times and
-                    advisor notes right here.
+                    Book an in-person private showing, live video walkthrough, or
+                    submit a confidential Letter of Intent from any residence page
+                    to track confirmations and partner responses here.
                   </p>
                   <button
                     type="button"
@@ -1651,6 +1751,10 @@ export function ClientDashboardPage({
       <ReceiptDocumentModal
         receipt={selectedReceipt}
         onClose={() => setSelectedReceipt(null)}
+      />
+      <ExecutedLoiPreviewModal
+        offer={selectedOffer}
+        onClose={() => setSelectedOffer(null)}
       />
     </section>
   );

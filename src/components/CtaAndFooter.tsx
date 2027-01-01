@@ -479,18 +479,18 @@ export function FooterSection({
                     Private Client Portal
                   </a>
                   <a
-                    href="#footer"
+                    href="/privacy"
                     className="footer-link"
-                    onClick={(e) => go(e, 'footer')}
+                    onClick={(e) => goRoute(e, '/privacy')}
                   >
                     Privacy Policy
                   </a>
                   <a
-                    href="#footer"
+                    href="/terms"
                     className="footer-link"
-                    onClick={(e) => go(e, 'footer')}
+                    onClick={(e) => goRoute(e, '/terms')}
                   >
-                    Terms of Services
+                    Terms of Service
                   </a>
                 </div>
               </div>

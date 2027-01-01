@@ -187,7 +187,7 @@ export function PropertyBrochureModal({
                   EXCLUSIVE PRIVATE REPRESENTATION
                 </p>
                 <strong>Sofia Delgado · Regional Director</strong>
-                <p>+1 645 219 1559 · sofia-delgado@gmail.com</p>
+                <p>+1 645 219 1559 · sofia.delgado@aurelianestates.com</p>
               </div>
             </div>
             <p className="veloras-brochure-legal">

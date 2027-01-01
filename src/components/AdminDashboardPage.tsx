@@ -199,7 +199,9 @@ export function AdminDashboardPage({
     allAdminClients,
     allAdminShowings,
     allAdminValuations,
+    allAdminOffers,
     allAdminSentEmails,
+    liveMandatesOnly,
     signOut,
     createListing,
     upsertAnyProperty,
@@ -211,7 +213,10 @@ export function AdminDashboardPage({
     updateReceipt,
     deleteReceipt,
     saveSentEmailRecord,
+    setLiveMandatesOnlyAdmin,
   } = useFirebase();
+
+  const [togglingMandateMode, setTogglingMandateMode] = useState(false);
 
   const [activeTab, setActiveTab] = useState<AdminTab>('listings');
   const [formOpen, setFormOpen] = useState(false);
@@ -1131,8 +1136,64 @@ export function AdminDashboardPage({
             </strong>
           </div>
           <div className="veloras-kpi-card">
-            <span className="veloras-kpi-label">Open Client Inquiries</span>
-            <strong className="veloras-kpi-value">{openInquiryCount}</strong>
+            <span className="veloras-kpi-label">Offers &amp; Inquiries</span>
+            <strong className="veloras-kpi-value">
+              {allAdminOffers.length + openInquiryCount}
+            </strong>
+          </div>
+        </div>
+
+        <div className="veloras-mandate-mode-bar">
+          <div className="veloras-mandate-mode-copy">
+            <strong>
+              Public Portfolio Mode:{' '}
+              {liveMandatesOnly
+                ? 'Live Mandates Only (Demo Catalog Hidden)'
+                : 'Full Global Showcase (Demo + Live Mandates)'}
+            </strong>
+            <p>
+              {liveMandatesOnly
+                ? `Showing only your ${allAdminListings.filter((l) => l.visibility === 'public').length} real Admin-published public listings across the homepage, Buy/Rent pages, and Global Search.`
+                : 'Currently displaying curated showcase estates alongside your real Admin-published listings. Switch to Live Mandates Only whenever you are ready to show exclusively your own real inventory.'}
+            </p>
+          </div>
+          <div className="veloras-mandate-mode-actions">
+            <button
+              type="button"
+              disabled={togglingMandateMode}
+              className={`veloras-mandate-pill${!liveMandatesOnly ? ' is-active' : ''}`}
+              onClick={async () => {
+                if (!liveMandatesOnly) return;
+                setTogglingMandateMode(true);
+                try {
+                  await setLiveMandatesOnlyAdmin(false);
+                  setFeedback('Switched public storefront to Full Global Showcase mode.');
+                } finally {
+                  setTogglingMandateMode(false);
+                }
+              }}
+            >
+              Demo + Live
+            </button>
+            <button
+              type="button"
+              disabled={togglingMandateMode}
+              className={`veloras-mandate-pill${liveMandatesOnly ? ' is-active' : ''}`}
+              onClick={async () => {
+                if (liveMandatesOnly) return;
+                setTogglingMandateMode(true);
+                try {
+                  await setLiveMandatesOnlyAdmin(true);
+                  setFeedback(
+                    'Switched public storefront to Live Mandates Only. Built-in demo listings are now hidden from clients.'
+                  );
+                } finally {
+                  setTogglingMandateMode(false);
+                }
+              }}
+            >
+              Live Mandates Only
+            </button>
           </div>
         </div>
 
@@ -1420,8 +1481,11 @@ export function AdminDashboardPage({
           >
             <CalendarClock size={16} />
             <span>
-              Showings &amp; Valuations (
-              {allAdminShowings.length + allAdminValuations.length})
+              Deals, Offers &amp; Showings (
+              {allAdminOffers.length +
+                allAdminShowings.length +
+                allAdminValuations.length}
+              )
             </span>
           </button>
           <button

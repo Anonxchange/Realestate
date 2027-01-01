@@ -594,7 +594,7 @@ export const TESTIMONIALS_LIST: VelorasTestimonial[] = [
     content:
       '“Aurelian Private Estates handled our acquisition with a level of care and precision I didn\'t know was possible in this market. The process was entirely seamless — from the first call to closing. We never once felt like a number. Three properties shown, one offer made, accepted first time, truly extraordinary."',
     author: 'Isabelle Fontaine',
-    designation: 'VP of Haus',
+    designation: 'Managing Director, Private Family Office',
     authorImage: '/assets/veloras/images/img-046-b03615f16e.webp',
     brandLogo: '/assets/veloras/icons/icon-037-63b96eae78.svg',
   },
@@ -605,7 +605,7 @@ export const TESTIMONIALS_LIST: VelorasTestimonial[] = [
     content:
       'Aurelian guided us through every step with remarkable professionalism and attention to detail. The entire experience felt effortless — from our first consultation to the final signature. We always felt genuinely valued. Four homes viewed, one offer submitted.',
     author: 'Lucas Turner',
-    designation: 'VP of GardHouse',
+    designation: 'Principal, Sovereign Capital Partners',
     authorImage: '/assets/veloras/images/img-047-df7f911153.webp',
     brandLogo: '/assets/veloras/icons/icon-038-f7ca499610.svg',
   },
@@ -616,7 +616,7 @@ export const TESTIMONIALS_LIST: VelorasTestimonial[] = [
     content:
       '"Working with Aurelian exceeded every expectation we had. Their expertise, communication, and dedication made every stage feel incredibly smooth — from the initial meeting to closing day. We felt supported throughout. Three homes toured."',
     author: 'Zoe Coleman',
-    designation: 'VP of VINSMORE',
+    designation: 'Chief Investment Officer, Northbridge Holdings',
     authorImage: '/assets/veloras/images/img-048-0606d54371.webp',
     brandLogo: '/assets/veloras/images/img-049-7a10b3c156.webp',
   },

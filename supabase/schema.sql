@@ -769,4 +769,113 @@ create policy "client_docs_delete_owner_or_admin" on storage.objects
     )
   );
 
+-- ============================================================================
+-- 13. Confidential Offers & Executed Letters of Intent (LOI)
+-- ============================================================================
+create table if not exists public.offers (
+  id text primary key check (char_length(id) between 1 and 120),
+  reference_number text not null unique check (char_length(reference_number) between 3 and 60),
+  user_id uuid references auth.users (id) on delete set null,
+  buyer_name text not null check (char_length(buyer_name) between 1 and 140),
+  buyer_email text not null check (char_length(buyer_email) between 3 and 160),
+  buyer_phone text not null default '' check (char_length(buyer_phone) <= 40),
+  buyer_entity text not null default '' check (char_length(buyer_entity) <= 160),
+  property_id text not null check (char_length(property_id) between 1 and 120),
+  property_title text not null check (char_length(property_title) between 2 and 180),
+  property_location text not null default '' check (char_length(property_location) <= 180),
+  asking_price text not null default '' check (char_length(asking_price) <= 40),
+  currency text not null default 'USD' check (currency in ('USD', 'GBP', 'CAD')),
+  offer_amount numeric(14, 2) not null check (offer_amount > 0 and offer_amount <= 1000000000),
+  earnest_deposit numeric(14, 2) not null default 0 check (earnest_deposit >= 0 and earnest_deposit <= 1000000000),
+  financing_type text not null default 'All-Cash Acquisition' check (char_length(financing_type) <= 80),
+  closing_timeline text not null default '30 Days' check (char_length(closing_timeline) <= 60),
+  contingencies text not null default '' check (char_length(contingencies) <= 500),
+  pof_url text not null default '' check (char_length(pof_url) <= 600),
+  pof_file_name text not null default '' check (char_length(pof_file_name) <= 200),
+  signature_mode text not null default 'drawn' check (signature_mode in ('drawn', 'typed')),
+  signature_data text not null default '' check (char_length(signature_data) <= 250000),
+  signed_at timestamptz not null default now(),
+  notes text not null default '' check (char_length(notes) <= 2000),
+  status text not null default 'submitted' check (status in ('submitted', 'under_review', 'countered', 'accepted', 'declined', 'withdrawn')),
+  advisor_note text not null default '' check (char_length(advisor_note) <= 1500),
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now()
+);
+
+create index if not exists idx_offers_user on public.offers (user_id, created_at desc);
+create index if not exists idx_offers_email on public.offers (lower(buyer_email));
+create index if not exists idx_offers_created_at on public.offers (created_at desc);
+
+alter table public.offers enable row level security;
+
+drop policy if exists "offers_select_owner_or_admin" on public.offers;
+create policy "offers_select_owner_or_admin" on public.offers
+  for select using (
+    public.is_veloras_admin()
+    or (
+      auth.uid() is not null
+      and (
+        user_id = auth.uid()
+        or lower(buyer_email) = lower(coalesce(auth.jwt() ->> 'email', ''))
+      )
+    )
+  );
+
+drop policy if exists "offers_insert_public_or_auth" on public.offers;
+create policy "offers_insert_public_or_auth" on public.offers
+  for insert with check (
+    status = 'submitted'
+    and advisor_note = ''
+    and (user_id is null or user_id = auth.uid())
+  );
+
+drop policy if exists "offers_admin_update" on public.offers;
+create policy "offers_admin_update" on public.offers
+  for update using (public.is_veloras_admin()) with check (public.is_veloras_admin());
+
+drop policy if exists "offers_admin_delete" on public.offers;
+create policy "offers_admin_delete" on public.offers
+  for delete using (public.is_veloras_admin());
+
+-- ============================================================================
+-- 14. Site Settings (Live Mandates Only / Portfolio Mode Toggle)
+-- ============================================================================
+create table if not exists public.site_settings (
+  key text primary key check (char_length(key) between 1 and 80),
+  value jsonb not null default '{}'::jsonb,
+  updated_by uuid references auth.users (id) on delete set null,
+  updated_at timestamptz not null default now()
+);
+
+alter table public.site_settings enable row level security;
+
+drop policy if exists "site_settings_public_read" on public.site_settings;
+create policy "site_settings_public_read" on public.site_settings
+  for select using (true);
+
+drop policy if exists "site_settings_admin_write" on public.site_settings;
+create policy "site_settings_admin_write" on public.site_settings
+  for all using (public.is_veloras_admin()) with check (public.is_veloras_admin());
+
+-- Enable Realtime on offers and site_settings
+do $$
+declare
+  tbl text;
+begin
+  foreach tbl in array array['offers', 'site_settings']
+  loop
+    if not exists (
+      select 1
+      from pg_publication_tables
+      where pubname = 'supabase_realtime'
+        and schemaname = 'public'
+        and tablename = tbl
+    ) then
+      execute format('alter publication supabase_realtime add table public.%I', tbl);
+    end if;
+  end loop;
+end
+$$;
+
+
 

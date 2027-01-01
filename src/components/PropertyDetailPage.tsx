@@ -4,12 +4,14 @@ import {
   ChevronLeft,
   ChevronRight,
   FileDown,
+  FileSignature,
   Film,
   Hammer,
   Heart,
   Info,
   Layers,
   Maximize2,
+  MessageCircle,
   Ruler,
   Settings2,
   Share2,
@@ -39,6 +41,7 @@ import {
 } from '../context/FirebaseContext';
 import { parsePropertyVideoUrl } from './ListingMediaManager';
 import { MortgageCalculator } from './MortgageCalculator';
+import { OfferLoiModal } from './OfferLoiModal';
 import { PrivateShowingModal } from './PrivateShowingModal';
 import { PropertyBrochureModal } from './PropertyBrochureModal';
 import { PropertyMap } from './PropertyMap';
@@ -177,6 +180,7 @@ export function PropertyDetailPage({
   const [copiedLink, setCopiedLink] = useState(false);
   const [brochureOpen, setBrochureOpen] = useState(false);
   const [showingModalOpen, setShowingModalOpen] = useState(false);
+  const [offerModalOpen, setOfferModalOpen] = useState(false);
   const [adminBusy, setAdminBusy] = useState(false);
   const [adminNotice, setAdminNotice] = useState('');
   const carouselRef = useRef<HTMLDivElement | null>(null);
@@ -445,6 +449,16 @@ export function PropertyDetailPage({
                     />
                     <span>{isSaved ? 'Saved' : 'Save'}</span>
                   </button>
+                  {!isSold && (
+                    <button
+                      type="button"
+                      className="veloras-detail-action-btn is-offer-accent"
+                      onClick={() => setOfferModalOpen(true)}
+                    >
+                      <FileSignature size={15} />
+                      <span>Submit Offer / LOI</span>
+                    </button>
+                  )}
                   <button
                     type="button"
                     className="veloras-detail-action-btn"
@@ -1003,10 +1017,10 @@ export function PropertyDetailPage({
                         </a>
                         <a
                           aria-label="Email Sofia Delgado"
-                          href="mailto:sofia-delgado@gmail.com"
+                          href="mailto:sofia.delgado@aurelianestates.com"
                           className="agent-contact-card-link"
                         >
-                          sofia-delgado@gmail.com
+                          sofia.delgado@aurelianestates.com
                         </a>
                       </div>
                     </div>
@@ -1025,6 +1039,28 @@ export function PropertyDetailPage({
                       ? 'Inquire Similar Estates'
                       : 'Book Showing or Video Tour'}
                   </button>
+                  {!isSold && (
+                    <button
+                      type="button"
+                      className="veloras-agent-offer-btn"
+                      onClick={() => setOfferModalOpen(true)}
+                    >
+                      <FileSignature size={15} />
+                      <span>Submit Confidential Offer / LOI</span>
+                    </button>
+                  )}
+                  <a
+                    href={`https://wa.me/16452191559?text=${encodeURIComponent(
+                      `Hello Aurelian Private Estates, I am inquiring privately about ${property.title} (${property.price}).`
+                    )}`}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="veloras-concierge-direct-btn is-whatsapp"
+                    style={{ width: '100%', marginTop: 10, justifyContent: 'center' }}
+                  >
+                    <MessageCircle size={15} />
+                    <span>Direct Concierge (WhatsApp)</span>
+                  </a>
                   <button
                     type="button"
                     className="veloras-portal-outline-btn sm"
@@ -1153,9 +1189,11 @@ export function PropertyDetailPage({
         <button
           type="button"
           className="veloras-mobile-bar-contact"
-          onClick={() => onFinancingInquiry(property)}
+          onClick={() =>
+            isSold ? onFinancingInquiry(property) : setOfferModalOpen(true)
+          }
         >
-          Contact
+          {isSold ? 'Contact' : 'Submit Offer'}
         </button>
         <button
           type="button"
@@ -1265,6 +1303,12 @@ export function PropertyDetailPage({
       <PrivateShowingModal
         property={showingModalOpen ? property : null}
         onClose={() => setShowingModalOpen(false)}
+      />
+
+      <OfferLoiModal
+        open={offerModalOpen}
+        property={property}
+        onClose={() => setOfferModalOpen(false)}
       />
     </>
   );

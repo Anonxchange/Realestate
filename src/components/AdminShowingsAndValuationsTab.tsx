@@ -1,18 +1,27 @@
 import React, { useState } from 'react';
 import {
   CalendarClock,
+  ExternalLink,
+  FileSignature,
   Home,
   Lock,
   Mail,
   MapPin,
+  Printer,
   Trash2,
   Video,
 } from 'lucide-react';
 import {
   useFirebase,
+  type OfferRecord,
+  type OfferStatus,
   type ShowingStatus,
   type ValuationStatus,
 } from '../context/FirebaseContext';
+import {
+  ExecutedLoiPreviewModal,
+  formatOfferCurrency,
+} from './OfferLoiModal';
 
 interface AdminShowingsAndValuationsTabProps {
   onComposeEmail: (prefill: {
@@ -29,14 +38,23 @@ export function AdminShowingsAndValuationsTab({
   onComposeEmail,
 }: AdminShowingsAndValuationsTabProps) {
   const {
+    allAdminOffers,
     allAdminShowings,
     allAdminValuations,
+    updateOfferAdmin,
+    deleteOfferAdmin,
     updateShowingAdmin,
     deleteShowingAdmin,
     updateSellerValuationAdmin,
     deleteSellerValuationAdmin,
+    resolveClientDocumentUrl,
   } = useFirebase();
 
+  const [offerDrafts, setOfferDrafts] = useState<
+    Record<string, { status: OfferStatus; note: string }>
+  >({});
+  const [previewOffer, setPreviewOffer] = useState<OfferRecord | null>(null);
+  const [openingPofId, setOpeningPofId] = useState<string | null>(null);
   const [showingDrafts, setShowingDrafts] = useState<
     Record<string, { status: ShowingStatus; advisor: string; note: string }>
   >({});
@@ -45,6 +63,42 @@ export function AdminShowingsAndValuationsTab({
   >({});
   const [busyId, setBusyId] = useState<string | null>(null);
   const [notice, setNotice] = useState('');
+
+  async function handleSaveOffer(id: string) {
+    const existing = allAdminOffers.find((o) => o.id === id);
+    if (!existing) return;
+    const draft = offerDrafts[id] || {
+      status: existing.status,
+      note: existing.advisorNote,
+    };
+    setBusyId(id);
+    setNotice('');
+    try {
+      await updateOfferAdmin(id, draft.status, draft.note);
+      setNotice(`Offer ${existing.referenceNumber} updated to "${draft.status.replace('_', ' ')}".`);
+    } finally {
+      setBusyId(null);
+    }
+  }
+
+  async function handleOpenOfferPof(offer: OfferRecord) {
+    if (!offer.pofUrl) return;
+    setOpeningPofId(offer.id);
+    try {
+      const resolved = await resolveClientDocumentUrl(offer.pofUrl);
+      if (resolved) {
+        const anchor = document.createElement('a');
+        anchor.href = resolved;
+        anchor.target = '_blank';
+        anchor.rel = 'noopener noreferrer';
+        document.body.appendChild(anchor);
+        anchor.click();
+        document.body.removeChild(anchor);
+      }
+    } finally {
+      setOpeningPofId(null);
+    }
+  }
 
   async function handleSaveShowing(id: string) {
     const existing = allAdminShowings.find((s) => s.id === id);
@@ -96,6 +150,200 @@ export function AdminShowingsAndValuationsTab({
           {notice}
         </p>
       )}
+
+      {/* 0. Confidential Offers & Letters of Intent (LOI) */}
+      <div className="veloras-admin-form-card" style={{ marginBottom: 0 }}>
+        <h2 className="veloras-form-heading" style={{ marginBottom: 14 }}>
+          <FileSignature
+            size={18}
+            style={{ display: 'inline', marginRight: 8, verticalAlign: -3 }}
+          />
+          Confidential Offers &amp; Letters of Intent ({allAdminOffers.length})
+        </h2>
+
+        {allAdminOffers.length === 0 ? (
+          <div className="veloras-portal-empty">
+            <FileSignature size={28} />
+            <h3>No offers or LOIs received yet</h3>
+            <p>
+              When buyers execute and submit a Confidential Offer / Letter of
+              Intent on any residence, their signed offer terms, e-signature,
+              and POF appear here in real time.
+            </p>
+          </div>
+        ) : (
+          <div className="veloras-inquiry-list">
+            {allAdminOffers.map((offer) => {
+              const draft = offerDrafts[offer.id] || {
+                status: offer.status,
+                note: offer.advisorNote,
+              };
+              const formattedOffer = formatOfferCurrency(
+                offer.offerAmount,
+                offer.currency
+              );
+              const formattedDeposit = formatOfferCurrency(
+                offer.earnestDeposit,
+                offer.currency
+              );
+              return (
+                <article key={offer.id} className="veloras-inquiry-card">
+                  <div className="veloras-inquiry-top">
+                    <div>
+                      <div className="veloras-admin-row-badges" style={{ marginBottom: 6 }}>
+                        <span className="veloras-source-badge is-custom">
+                          {offer.referenceNumber}
+                        </span>
+                        <span className="veloras-receipt-type-tag">
+                          Offer: {formattedOffer}
+                        </span>
+                        <span className="veloras-receipt-type-tag">
+                          Deposit: {formattedDeposit}
+                        </span>
+                        <span className="veloras-receipt-type-tag">
+                          {offer.closingTimeline}
+                        </span>
+                      </div>
+                      <h3 className="veloras-inquiry-title">
+                        {offer.propertyTitle}
+                      </h3>
+                      <p className="veloras-inquiry-meta">
+                        Buyer: <strong>{offer.buyerName}</strong>
+                        {offer.buyerEntity ? ` (${offer.buyerEntity})` : ''} ·{' '}
+                        {offer.buyerEmail}
+                        {offer.buyerPhone ? ` · ${offer.buyerPhone}` : ''} ·{' '}
+                        {offer.financingType}
+                      </p>
+                    </div>
+                    <span
+                      className={`veloras-status-badge status-${
+                        offer.status === 'accepted'
+                          ? 'scheduled'
+                          : offer.status === 'countered' ||
+                              offer.status === 'under_review'
+                            ? 'in_review'
+                            : 'new'
+                      }`}
+                    >
+                      {offer.status.replace('_', ' ')}
+                    </span>
+                  </div>
+
+                  {(offer.contingencies || offer.notes) && (
+                    <p className="veloras-inquiry-message">
+                      <strong>Contingencies:</strong> {offer.contingencies}
+                      {offer.notes ? ` — Notes: ${offer.notes}` : ''}
+                    </p>
+                  )}
+
+                  <div className="veloras-admin-form-grid" style={{ marginTop: 12 }}>
+                    <div className="single-field-wrapper">
+                      <label>Offer Status</label>
+                      <select
+                        className="form-field w-select"
+                        value={draft.status}
+                        onChange={(e) =>
+                          setOfferDrafts((prev) => ({
+                            ...prev,
+                            [offer.id]: {
+                              ...draft,
+                              status: e.target.value as OfferStatus,
+                            },
+                          }))
+                        }
+                      >
+                        <option value="submitted">Submitted</option>
+                        <option value="under_review">Under Review</option>
+                        <option value="countered">Counter-Offered</option>
+                        <option value="accepted">Accepted — Move to PSA/Escrow</option>
+                        <option value="declined">Declined</option>
+                        <option value="withdrawn">Withdrawn</option>
+                      </select>
+                    </div>
+                    <div className="single-field-wrapper">
+                      <label>Managing Partner Response / Counter-Offer Terms</label>
+                      <input
+                        type="text"
+                        className="form-field w-input"
+                        placeholder="e.g. Seller counters at $12,450,000 with 30-day cash close"
+                        value={draft.note}
+                        onChange={(e) =>
+                          setOfferDrafts((prev) => ({
+                            ...prev,
+                            [offer.id]: { ...draft, note: e.target.value },
+                          }))
+                        }
+                      />
+                    </div>
+                  </div>
+
+                  <div className="veloras-admin-row-actions" style={{ marginTop: 12 }}>
+                    <button
+                      type="button"
+                      className="veloras-portal-primary-btn sm"
+                      disabled={busyId === offer.id}
+                      onClick={() => void handleSaveOffer(offer.id)}
+                    >
+                      {busyId === offer.id ? 'Saving...' : 'Save Decision'}
+                    </button>
+                    <button
+                      type="button"
+                      className="veloras-portal-outline-btn sm"
+                      onClick={() => setPreviewOffer(offer)}
+                    >
+                      <Printer size={13} />
+                      <span>View Signed LOI PDF</span>
+                    </button>
+                    {offer.pofUrl && (
+                      <button
+                        type="button"
+                        className="veloras-portal-outline-btn sm"
+                        disabled={openingPofId === offer.id}
+                        onClick={() => void handleOpenOfferPof(offer)}
+                      >
+                        <ExternalLink size={13} />
+                        <span>
+                          {openingPofId === offer.id ? 'Opening...' : 'View POF'}
+                        </span>
+                      </button>
+                    )}
+                    <button
+                      type="button"
+                      className="veloras-portal-outline-btn sm"
+                      onClick={() =>
+                        onComposeEmail({
+                          to: offer.buyerEmail,
+                          name: offer.buyerName,
+                          propertyTitle: offer.propertyTitle,
+                          subject: `Offer Update (${offer.referenceNumber}) — ${offer.propertyTitle}`,
+                          message: `Dear ${offer.buyerName},\n\nThank you for your Confidential Letter of Intent (${offer.referenceNumber}) in the amount of ${formattedOffer} for ${offer.propertyTitle} (${offer.propertyLocation}).\n\nCurrent Desk Status: ${draft.status
+                            .replace('_', ' ')
+                            .toUpperCase()}${
+                            draft.note
+                              ? `\n\nManaging Partner Terms / Notes:\n${draft.note}`
+                              : ''
+                          }\n\nPlease reply directly or sign in to your Aurelian Private Client Portal to review the executed LOI record and next escrow steps.\n\nWarm regards,\nAurelian Acquisitions Desk`,
+                          template: 'private_advisory',
+                        })
+                      }
+                    >
+                      <Mail size={13} />
+                      <span>Email Counter / Acceptance</span>
+                    </button>
+                    <button
+                      type="button"
+                      className="veloras-portal-danger-btn sm"
+                      onClick={() => void deleteOfferAdmin(offer.id)}
+                    >
+                      <Trash2 size={13} />
+                    </button>
+                  </div>
+                </article>
+              );
+            })}
+          </div>
+        )}
+      </div>
 
       {/* 1. Private Showings & Live Video Walkthroughs */}
       <div className="veloras-admin-form-card" style={{ marginBottom: 0 }}>
@@ -424,6 +672,11 @@ export function AdminShowingsAndValuationsTab({
           </div>
         )}
       </div>
+
+      <ExecutedLoiPreviewModal
+        offer={previewOffer}
+        onClose={() => setPreviewOffer(null)}
+      />
     </div>
   );
 }

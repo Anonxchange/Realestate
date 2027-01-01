@@ -1,10 +1,11 @@
 import React, { useEffect, useState } from 'react';
-import { Calendar, CheckCircle2, MapPin, Video, X } from 'lucide-react';
+import { Calendar, CalendarPlus, CheckCircle2, MapPin, Video, X } from 'lucide-react';
 import {
   useFirebase,
   type ShowingTourType,
 } from '../context/FirebaseContext';
 import type { VelorasProperty } from '../data/velorasData';
+import { downloadShowingCalendarInvite } from '../utils/calendarInvite';
 
 interface PrivateShowingModalProps {
   property: VelorasProperty | null;
@@ -148,13 +149,32 @@ export function PrivateShowingModal({
               received by our Private Desk.
             </p>
             <p className="veloras-showing-ref">Reference ID: {confirmedRef}</p>
-            <button
-              type="button"
-              className="veloras-portal-primary-btn"
-              onClick={onClose}
-            >
-              Return to Residence
-            </button>
+            <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10, justifyContent: 'center' }}>
+              <button
+                type="button"
+                className="veloras-portal-outline-btn"
+                onClick={() =>
+                  downloadShowingCalendarInvite({
+                    propertyTitle: property.title,
+                    propertyLocation: property.location,
+                    preferredDate,
+                    preferredTime,
+                    tourType,
+                    assignedAdvisor: 'Aurelian Private Office',
+                  })
+                }
+              >
+                <CalendarPlus size={15} />
+                <span>Add to Calendar (.ics)</span>
+              </button>
+              <button
+                type="button"
+                className="veloras-portal-primary-btn"
+                onClick={onClose}
+              >
+                Return to Residence
+              </button>
+            </div>
           </div>
         ) : (
           <form className="veloras-showing-form" onSubmit={handleSubmit}>

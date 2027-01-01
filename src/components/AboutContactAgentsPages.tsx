@@ -59,12 +59,11 @@ export function AboutPage() {
                 <h2 className="section-title">Our Story</h2>
                 <div className="about-03-inner-content">
                   <p className="about-03-content-subtitle">
-                    Nestled in one of San Francisco&apos;s most prestigious
-                    neighborhoods, this exceptional waterfront villa combines
-                    timeless architecture with contemporary elegance. Offering
-                    breathtaking ocean views, expansive indoor-outdoor living
-                    spaces, and world-class amenities, this residence is
-                    designed for those who appreciate luxury without compromise.
+                    Aurelian Private Estates was established as an independent
+                    international brokerage built for principals, family offices,
+                    and architectural collectors who demand absolute discretion,
+                    verified market intelligence, and senior-partner execution
+                    from first introduction to escrow closing.
                   </p>
                   <p className="about-03-content-subtitle">
                     Founded with a vision to elevate global luxury real estate
@@ -357,6 +356,32 @@ export function ContactPage({ prefilledMessage = '' }: ContactPageProps) {
                         {errorText ||
                           'Oops! Something went wrong while submitting the form.'}
                       </div>
+                    </div>
+                  </div>
+
+                  <div className="veloras-concierge-direct-box">
+                    <div>
+                      <strong>Direct Private Concierge Desk</strong>
+                      <p>
+                        Prefer immediate partner outreach for an off-market
+                        mandate, proof-of-funds review, or urgent viewing?
+                      </p>
+                    </div>
+                    <div className="veloras-concierge-direct-actions">
+                      <a
+                        href="https://wa.me/16452191559?text=Hello%20Aurelian%20Private%20Estates%2C%20I%20would%20like%20to%20arrange%20a%20private%20consultation."
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="veloras-concierge-direct-btn is-whatsapp"
+                      >
+                        WhatsApp Private Line
+                      </a>
+                      <a
+                        href="tel:+16452191559"
+                        className="veloras-concierge-direct-btn"
+                      >
+                        Call +1 645 219 1559
+                      </a>
                     </div>
                   </div>
                 </div>

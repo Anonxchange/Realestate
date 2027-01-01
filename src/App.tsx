@@ -15,6 +15,7 @@ import {
 } from './components/BlogsLicenseCareersPages';
 import { CtaSection, FooterSection } from './components/CtaAndFooter';
 import { HeroAndBrand } from './components/HeroAndBrand';
+import { PrivacyPolicyPage, TermsOfServicePage } from './components/LegalPages';
 import { ListingPageView } from './components/ListingPages';
 import {
   LocationsSection,
@@ -93,6 +94,8 @@ function parsePathname(pathname: string): ParsedLocation {
   if (lower === '/blogs') return { route: '/blogs', slug: null };
   if (lower === '/license') return { route: '/license', slug: null };
   if (lower === '/careers') return { route: '/careers', slug: null };
+  if (lower === '/privacy') return { route: '/privacy', slug: null };
+  if (lower === '/terms') return { route: '/terms', slug: null };
   if (lower === '/login') return { route: '/login', slug: null };
   if (lower === '/dashboard') return { route: '/dashboard', slug: null };
   if (lower === '/admin' || lower === '/admin/login') {
@@ -134,6 +137,8 @@ const ROUTE_TITLES: Record<VelorasRoute, string> = {
   '/blogs': 'Insight & Journal | Aurelian Private Estates',
   '/license': 'Brokerage Licenses | Aurelian Private Estates',
   '/careers': 'Careers | Aurelian Private Estates',
+  '/privacy': 'Privacy Policy | Aurelian Private Estates',
+  '/terms': 'Terms of Service & Compliance | Aurelian Private Estates',
   '/login': 'Sign in | Aurelian Private Estates',
   '/dashboard': 'Private Client Portal | Aurelian Private Estates',
   '/admin': 'Admin Listing Studio | Aurelian Private Estates',
@@ -151,6 +156,8 @@ const ROUTE_DEFAULT_SERVICE: Record<VelorasRoute, string> = {
   '/blogs': '',
   '/license': '',
   '/careers': '',
+  '/privacy': '',
+  '/terms': '',
   '/login': '',
   '/dashboard': '',
   '/admin': '',
@@ -165,6 +172,7 @@ export function App() {
     offMarketListings,
     allAdminListings,
     hiddenCatalogIds,
+    liveMandatesOnly,
     toggleSavedProperty,
   } = useFirebase();
 
@@ -336,31 +344,49 @@ export function App() {
   );
 
   const effectiveFeaturedProperties = useMemo(
-    () => applyPublicOverrides(FEATURED_PROPERTIES),
-    [applyPublicOverrides]
+    () =>
+      liveMandatesOnly
+        ? publicListings.slice(0, 6)
+        : applyPublicOverrides(FEATURED_PROPERTIES),
+    [applyPublicOverrides, liveMandatesOnly, publicListings]
   );
 
   const effectivePremiumProperties = useMemo(
-    () => applyPublicOverrides(PREMIUM_PROPERTIES),
-    [applyPublicOverrides]
+    () =>
+      liveMandatesOnly
+        ? publicListings.slice(0, 6)
+        : applyPublicOverrides(PREMIUM_PROPERTIES),
+    [applyPublicOverrides, liveMandatesOnly, publicListings]
   );
 
   const effectiveBuyCurated = useMemo(
-    () => applyPublicOverrides(BUY_PAGE_PROPERTIES),
-    [applyPublicOverrides]
+    () =>
+      liveMandatesOnly
+        ? publicListings.filter((item) => item.category !== 'For Rent')
+        : applyPublicOverrides(BUY_PAGE_PROPERTIES),
+    [applyPublicOverrides, liveMandatesOnly, publicListings]
   );
 
   const effectiveSellCurated = useMemo(
-    () => applyPublicOverrides(SELL_PAGE_PROPERTIES),
-    [applyPublicOverrides]
+    () =>
+      liveMandatesOnly
+        ? publicListings
+        : applyPublicOverrides(SELL_PAGE_PROPERTIES),
+    [applyPublicOverrides, liveMandatesOnly, publicListings]
   );
 
   const effectiveRentCurated = useMemo(
-    () => applyPublicOverrides(RENT_PAGE_PROPERTIES),
-    [applyPublicOverrides]
+    () =>
+      liveMandatesOnly
+        ? publicListings.filter((item) => item.category === 'For Rent')
+        : applyPublicOverrides(RENT_PAGE_PROPERTIES),
+    [applyPublicOverrides, liveMandatesOnly, publicListings]
   );
 
   const allLiveLuxury = useMemo(() => {
+    if (liveMandatesOnly) {
+      return [...publicListings];
+    }
     const seen = new Set<string>();
     const merged: VelorasProperty[] = [];
     for (const item of [
@@ -386,6 +412,7 @@ export function App() {
     }
     return merged;
   }, [
+    liveMandatesOnly,
     publicListings,
     liveAllApi,
     liveFeatured,
@@ -796,6 +823,7 @@ export function App() {
       {!isFullScreenLogin && (
         <Navbar
           currentRoute={navActiveRoute}
+          searchableProperties={allLiveLuxury}
           cartItems={cartItems}
           onRemoveCartItem={handleRemoveCartItem}
           onClearCart={handleClearCart}
@@ -803,7 +831,9 @@ export function App() {
           onNavigateSection={handleNavigateSection}
           onOpenDashboardSection={handleOpenDashboardSection}
           onOpenProperty={handleOpenProperty}
-          firstProperty={PREMIUM_PROPERTIES[2] || FEATURED_PROPERTIES[0]}
+          firstProperty={
+            allLiveLuxury[0] || PREMIUM_PROPERTIES[2] || FEATURED_PROPERTIES[0]
+          }
         />
       )}
 
@@ -921,6 +951,14 @@ export function App() {
 
       {!isNotFound && locationState.route === '/license' && <LicensePage />}
 
+      {!isNotFound && locationState.route === '/privacy' && (
+        <PrivacyPolicyPage onNavigateRoute={handleNavigateRoute} />
+      )}
+
+      {!isNotFound && locationState.route === '/terms' && (
+        <TermsOfServicePage onNavigateRoute={handleNavigateRoute} />
+      )}
+
       {!isNotFound && locationState.route === '/careers' && (
         <CareersPage onSelectCareer={handleOpenCareer} />
       )}
@@ -939,7 +977,7 @@ export function App() {
         <LoginPage
           mode="client"
           onBackHome={() => handleNavigateRoute('/')}
-          onOpenTerms={() => handleNavigateRoute('/license')}
+          onOpenTerms={() => handleNavigateRoute('/terms')}
         />
       )}
 
@@ -954,7 +992,7 @@ export function App() {
           onBrowseProperties={() => handleNavigateRoute('/buy')}
           onOpenAgent={handleOpenAgent}
           onBackHome={() => handleNavigateRoute('/')}
-          onOpenTerms={() => handleNavigateRoute('/license')}
+          onOpenTerms={() => handleNavigateRoute('/terms')}
         />
       )}
 
