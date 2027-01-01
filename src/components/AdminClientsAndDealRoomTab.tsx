@@ -1,5 +1,6 @@
 import React, { useMemo, useRef, useState } from 'react';
 import {
+  BellRing,
   CheckCircle2,
   Download,
   FolderLock,
@@ -36,10 +37,12 @@ export function AdminClientsAndDealRoomTab({
     allAdminShowings,
     allAdminReceipts,
     allAdminDocuments,
+    allAdminSavedSearches,
     verifyClientPofAdmin,
     uploadClientDocument,
     deleteClientDocument,
     resolveClientDocumentUrl,
+    deleteSavedSearch,
   } = useFirebase();
 
   const [search, setSearch] = useState('');
@@ -585,6 +588,90 @@ export function AdminClientsAndDealRoomTab({
                     type="button"
                     className="veloras-portal-danger-btn sm"
                     onClick={() => void deleteClientDocument(doc.id)}
+                  >
+                    <Trash2 size={13} />
+                  </button>
+                </div>
+              </article>
+            ))}
+          </div>
+        )}
+      </div>
+
+      {/* 4. Active Buyer Acquisition Briefs & Saved Search Demand */}
+      <div className="veloras-admin-form-card" style={{ marginBottom: 0 }}>
+        <h2 className="veloras-form-heading" style={{ marginBottom: 14 }}>
+          <BellRing
+            size={18}
+            style={{ display: 'inline', marginRight: 8, verticalAlign: -3 }}
+          />
+          Buyer Acquisition Briefs &amp; Saved Search Demand (
+          {allAdminSavedSearches.length})
+        </h2>
+        {allAdminSavedSearches.length === 0 ? (
+          <p className="veloras-admin-row-meta">
+            No saved buyer search alerts yet. When clients save search criteria
+            from the Global Search modal or Client Portal, their target markets,
+            budget, and off-market preferences appear here for instant matching.
+          </p>
+        ) : (
+          <div className="veloras-receipt-list">
+            {allAdminSavedSearches.map((srch) => (
+              <article key={srch.id} className="veloras-receipt-card">
+                <div className="veloras-receipt-card-main">
+                  <div className="veloras-admin-row-badges">
+                    <span className="veloras-source-badge">
+                      {srch.propertyStatus}
+                    </span>
+                    <span className="veloras-receipt-type-tag">
+                      {srch.currency}
+                    </span>
+                    {srch.minBeds > 0 && (
+                      <span className="veloras-receipt-type-tag">
+                        {srch.minBeds}+ Beds
+                      </span>
+                    )}
+                    {srch.offMarketPriority && (
+                      <span className="veloras-vis-badge vis-off_market">
+                        Off-Market Priority
+                      </span>
+                    )}
+                  </div>
+                  <h3 className="veloras-admin-row-title">{srch.label}</h3>
+                  <p className="veloras-admin-row-meta">
+                    Buyer: <strong>{srch.clientName}</strong> ({srch.clientEmail}
+                    ) · Target Markets: <strong>{srch.regions}</strong>
+                    {srch.minBudget || srch.maxBudget
+                      ? ` · Budget: ${srch.minBudget || 'Any'} – ${srch.maxBudget || 'Open'}`
+                      : ''}
+                    {srch.notes ? ` · Criteria: ${srch.notes}` : ''}
+                  </p>
+                </div>
+                <div className="veloras-admin-row-actions">
+                  <button
+                    type="button"
+                    className="veloras-portal-outline-btn sm"
+                    onClick={() =>
+                      onComposeEmail({
+                        to: srch.clientEmail,
+                        name: srch.clientName,
+                        subject: `Private Off-Market Match: ${srch.label}`,
+                        message: `Dear ${srch.clientName},\n\nOur acquisitions desk has identified a discreet private residence matching your saved brief "${srch.label}" (${srch.regions}${
+                          srch.minBudget || srch.maxBudget
+                            ? `, target ${srch.minBudget || 'Flexible'} – ${srch.maxBudget || 'Flexible'} ${srch.currency}`
+                            : ''
+                        }${srch.minBeds > 0 ? `, ${srch.minBeds}+ bedrooms` : ''}).\n\nPlease reply directly or log in to your Aurelian Off-Market Vault to review the confidential offering dossier and arrange a private viewing.\n\nWarm regards,\nAurelian Acquisitions Desk`,
+                        template: 'off_market_dossier',
+                      })
+                    }
+                  >
+                    <Mail size={13} />
+                    <span>Email Matching Dossier</span>
+                  </button>
+                  <button
+                    type="button"
+                    className="veloras-portal-danger-btn sm"
+                    onClick={() => void deleteSavedSearch(srch.id)}
                   >
                     <Trash2 size={13} />
                   </button>

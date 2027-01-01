@@ -324,6 +324,58 @@ export type OfferStatus =
   | 'declined'
   | 'withdrawn';
 
+export type ClosingStage =
+  | 'loi_executed'
+  | 'pof_verified'
+  | 'inspection_title'
+  | 'psa_signed'
+  | 'escrow_funded'
+  | 'closed';
+
+export const CLOSING_STAGES: readonly {
+  key: ClosingStage;
+  label: string;
+  shortLabel: string;
+  description: string;
+}[] = [
+  {
+    key: 'loi_executed',
+    label: 'LOI Executed',
+    shortLabel: 'LOI',
+    description: 'Confidential Letter of Intent signed and logged with advisory desk.',
+  },
+  {
+    key: 'pof_verified',
+    label: 'POF & KYC Verified',
+    shortLabel: 'POF Verified',
+    description: 'Liquid funds, purchasing entity, and private banking reference confirmed.',
+  },
+  {
+    key: 'inspection_title',
+    label: 'Inspection & Title',
+    shortLabel: 'Due Diligence',
+    description: 'Architectural survey, engineering review, and clean title commitment underway.',
+  },
+  {
+    key: 'psa_signed',
+    label: 'Definitive PSA',
+    shortLabel: 'PSA Signed',
+    description: 'Binding Purchase & Sale Agreement executed by buyer and seller counsel.',
+  },
+  {
+    key: 'escrow_funded',
+    label: 'Escrow Funded',
+    shortLabel: 'Escrow Wire',
+    description: 'Earnest deposit and closing funds cleared inside institutional escrow trust.',
+  },
+  {
+    key: 'closed',
+    label: 'Deed Recorded & Closed',
+    shortLabel: 'Closed',
+    description: 'Title transferred, settlement ledger finalized, and keys handed over.',
+  },
+] as const;
+
 export interface OfferRecord {
   id: string;
   referenceNumber: string;
@@ -349,9 +401,27 @@ export interface OfferRecord {
   signedAt: string;
   notes: string;
   status: OfferStatus;
+  closingStage: ClosingStage;
   advisorNote: string;
   createdAt?: TimestampLike | null;
   updatedAt?: TimestampLike | null;
+}
+
+export interface SavedSearchRecord {
+  id: string;
+  userId: string;
+  clientName: string;
+  clientEmail: string;
+  label: string;
+  regions: string;
+  minBudget: string;
+  maxBudget: string;
+  currency: 'USD' | 'GBP' | 'EUR' | 'CAD';
+  minBeds: number;
+  propertyStatus: 'For Sale' | 'For Rent' | 'Both';
+  offMarketPriority: boolean;
+  notes: string;
+  createdAt?: TimestampLike | null;
 }
 
 interface FirebaseContextValue {
@@ -381,6 +451,8 @@ interface FirebaseContextValue {
   allAdminValuations: SellerValuationRecord[];
   myOffers: OfferRecord[];
   allAdminOffers: OfferRecord[];
+  mySavedSearches: SavedSearchRecord[];
+  allAdminSavedSearches: SavedSearchRecord[];
   liveMandatesOnly: boolean;
   authRedirectError: string;
   signIn: (loginHint?: string) => Promise<void>;
@@ -540,9 +612,22 @@ interface FirebaseContextValue {
   updateOfferAdmin: (
     offerId: string,
     status: OfferStatus,
-    advisorNote: string
+    advisorNote: string,
+    closingStage?: ClosingStage
   ) => Promise<void>;
   deleteOfferAdmin: (offerId: string) => Promise<void>;
+  createSavedSearch: (payload: {
+    label: string;
+    regions: string;
+    minBudget?: string;
+    maxBudget?: string;
+    currency?: 'USD' | 'GBP' | 'EUR' | 'CAD';
+    minBeds?: number;
+    propertyStatus?: 'For Sale' | 'For Rent' | 'Both';
+    offMarketPriority?: boolean;
+    notes?: string;
+  }) => Promise<SavedSearchRecord>;
+  deleteSavedSearch: (searchId: string) => Promise<void>;
   setLiveMandatesOnlyAdmin: (enabled: boolean) => Promise<void>;
   refreshPublicListings: () => Promise<void>;
 }
@@ -1048,6 +1133,18 @@ function mapRowToOffer(row: Record<string, unknown>): OfferRecord {
   const status: OfferStatus = validStatuses.includes(rawStatus as OfferStatus)
     ? (rawStatus as OfferStatus)
     : 'submitted';
+  const validStages: ClosingStage[] = [
+    'loi_executed',
+    'pof_verified',
+    'inspection_title',
+    'psa_signed',
+    'escrow_funded',
+    'closed',
+  ];
+  const rawStage = String(row.closing_stage ?? row.closingStage ?? 'loi_executed');
+  const closingStage: ClosingStage = validStages.includes(rawStage as ClosingStage)
+    ? (rawStage as ClosingStage)
+    : 'loi_executed';
   const rawCurr = String(row.currency || 'USD').toUpperCase();
   const currency: 'USD' | 'GBP' | 'CAD' =
     rawCurr === 'GBP' ? 'GBP' : rawCurr === 'CAD' ? 'CAD' : 'USD';
@@ -1080,9 +1177,41 @@ function mapRowToOffer(row: Record<string, unknown>): OfferRecord {
     signedAt: String(row.signed_at ?? row.signedAt ?? ''),
     notes: String(row.notes ?? ''),
     status,
+    closingStage,
     advisorNote: String(row.advisor_note ?? row.advisorNote ?? ''),
     createdAt: toTimestampLike(row.created_at ?? row.createdAt),
     updatedAt: toTimestampLike(row.updated_at ?? row.updatedAt),
+  };
+}
+
+function mapRowToSavedSearch(row: Record<string, unknown>): SavedSearchRecord {
+  const rawCurr = String(row.currency || 'USD').toUpperCase();
+  const currency: 'USD' | 'GBP' | 'EUR' | 'CAD' =
+    rawCurr === 'GBP'
+      ? 'GBP'
+      : rawCurr === 'EUR'
+        ? 'EUR'
+        : rawCurr === 'CAD'
+          ? 'CAD'
+          : 'USD';
+  const rawStatus = String(row.property_status ?? row.propertyStatus ?? 'For Sale');
+  const propertyStatus: 'For Sale' | 'For Rent' | 'Both' =
+    rawStatus === 'For Rent' || rawStatus === 'Both' ? rawStatus : 'For Sale';
+  return {
+    id: String(row.id || ''),
+    userId: String(row.user_id ?? row.userId ?? ''),
+    clientName: String(row.client_name ?? row.clientName ?? 'Private Client'),
+    clientEmail: String(row.client_email ?? row.clientEmail ?? '').toLowerCase(),
+    label: String(row.label || 'Acquisition Brief'),
+    regions: String(row.regions || ''),
+    minBudget: String(row.min_budget ?? row.minBudget ?? ''),
+    maxBudget: String(row.max_budget ?? row.maxBudget ?? ''),
+    currency,
+    minBeds: Math.max(0, Number(row.min_beds ?? row.minBeds ?? 0) || 0),
+    propertyStatus,
+    offMarketPriority: Boolean(row.off_market_priority ?? row.offMarketPriority ?? true),
+    notes: String(row.notes || ''),
+    createdAt: toTimestampLike(row.created_at ?? row.createdAt),
   };
 }
 
@@ -1150,6 +1279,10 @@ export function FirebaseProvider({ children }: { children: React.ReactNode }) {
   >([]);
   const [myOffers, setMyOffers] = useState<OfferRecord[]>([]);
   const [allAdminOffers, setAllAdminOffers] = useState<OfferRecord[]>([]);
+  const [mySavedSearches, setMySavedSearches] = useState<SavedSearchRecord[]>([]);
+  const [allAdminSavedSearches, setAllAdminSavedSearches] = useState<
+    SavedSearchRecord[]
+  >([]);
   const [liveMandatesOnly, setLiveMandatesOnly] = useState<boolean>(() => {
     try {
       return window.localStorage.getItem('aurelian_live_mandates_only') === 'true';
@@ -1316,6 +1449,8 @@ export function FirebaseProvider({ children }: { children: React.ReactNode }) {
       setAllAdminValuations([]);
       setMyOffers([]);
       setAllAdminOffers([]);
+      setMySavedSearches([]);
+      setAllAdminSavedSearches([]);
       return;
     }
 
@@ -1496,7 +1631,7 @@ export function FirebaseProvider({ children }: { children: React.ReactNode }) {
     const safeEmail = userEmail
       ? userEmail.toLowerCase().replace(/[^a-z0-9@._+-]/g, '')
       : '';
-    const [ndaRes, showingsRes, docsRes, offersRes] = await Promise.all([
+    const [ndaRes, showingsRes, docsRes, offersRes, savedSearchesRes] = await Promise.all([
       supabase
         .from('off_market_access')
         .select('*')
@@ -1542,6 +1677,15 @@ export function FirebaseProvider({ children }: { children: React.ReactNode }) {
             .limit(40)
             .then((res) => res, () => ({ data: null, error: true }))
         : Promise.resolve({ data: null, error: null }),
+      isUuid(uid)
+        ? supabase
+            .from('saved_searches')
+            .select('*')
+            .eq('user_id', uid)
+            .order('created_at', { ascending: false })
+            .limit(30)
+            .then((res) => res, () => ({ data: null, error: true }))
+        : Promise.resolve({ data: null, error: null }),
     ]);
 
     if (!ndaRes.error && ndaRes.data) {
@@ -1568,6 +1712,13 @@ export function FirebaseProvider({ children }: { children: React.ReactNode }) {
     if (!offersRes.error && Array.isArray(offersRes.data)) {
       setMyOffers(
         offersRes.data.map((r) => mapRowToOffer(r as Record<string, unknown>))
+      );
+    }
+    if (!savedSearchesRes.error && Array.isArray(savedSearchesRes.data)) {
+      setMySavedSearches(
+        savedSearchesRes.data.map((r) =>
+          mapRowToSavedSearch(r as Record<string, unknown>)
+        )
       );
     }
   }, [uid, emailVerified, userEmail]);
@@ -1616,6 +1767,11 @@ export function FirebaseProvider({ children }: { children: React.ReactNode }) {
       )
       .on(
         'postgres_changes',
+        { event: '*', schema: 'public', table: 'saved_searches' },
+        () => void loadClientData()
+      )
+      .on(
+        'postgres_changes',
         { event: '*', schema: 'public', table: 'site_settings' },
         () => void refreshPublicListings()
       )
@@ -1650,6 +1806,7 @@ export function FirebaseProvider({ children }: { children: React.ReactNode }) {
       emailsAllRes,
       valuationsAllRes,
       offersAllRes,
+      savedSearchesAllRes,
     ] = await Promise.all([
       supabase
         .from('listings')
@@ -1711,6 +1868,12 @@ export function FirebaseProvider({ children }: { children: React.ReactNode }) {
         .select('*')
         .order('created_at', { ascending: false })
         .limit(120)
+        .then((res) => res, () => ({ data: null, error: true })),
+      supabase
+        .from('saved_searches')
+        .select('*')
+        .order('created_at', { ascending: false })
+        .limit(150)
         .then((res) => res, () => ({ data: null, error: true })),
     ]);
 
@@ -1804,6 +1967,14 @@ export function FirebaseProvider({ children }: { children: React.ReactNode }) {
         offersAllRes.data.map((r) => mapRowToOffer(r as Record<string, unknown>))
       );
     }
+
+    if (!savedSearchesAllRes.error && Array.isArray(savedSearchesAllRes.data)) {
+      setAllAdminSavedSearches(
+        savedSearchesAllRes.data.map((r) =>
+          mapRowToSavedSearch(r as Record<string, unknown>)
+        )
+      );
+    }
   }, [uid, isAdmin]);
 
   useEffect(() => {
@@ -1856,6 +2027,11 @@ export function FirebaseProvider({ children }: { children: React.ReactNode }) {
       .on(
         'postgres_changes',
         { event: '*', schema: 'public', table: 'offers' },
+        () => void loadAdminData()
+      )
+      .on(
+        'postgres_changes',
+        { event: '*', schema: 'public', table: 'saved_searches' },
         () => void loadAdminData()
       )
       .on(
@@ -3373,19 +3549,34 @@ export function FirebaseProvider({ children }: { children: React.ReactNode }) {
         signed_at: nowIso,
         notes: (payload.notes || '').trim().slice(0, 2000),
         status: 'submitted',
+        closing_stage: 'loi_executed',
         advisor_note: '',
         created_at: nowIso,
         updated_at: nowIso,
       };
 
-      const { error } = await client.from('offers').insert(row);
-      if (error) {
-        if (/relation .* does not exist|schema cache/i.test(error.message)) {
+      let insertErr: { message: string } | null = null;
+      const firstTry = await client.from('offers').insert(row);
+      insertErr = firstTry.error;
+
+      // Graceful fallback if closing_stage column has not been added to DB yet
+      if (
+        insertErr &&
+        /closing_stage/i.test(insertErr.message) &&
+        /column|schema cache/i.test(insertErr.message)
+      ) {
+        const { closing_stage: _ignored, ...fallbackRow } = row;
+        const retry = await client.from('offers').insert(fallbackRow);
+        insertErr = retry.error;
+      }
+
+      if (insertErr) {
+        if (/relation .* does not exist|schema cache/i.test(insertErr.message)) {
           throw new Error(
             'Run the latest SQL upgrade in Supabase SQL Editor to store Confidential Offers & LOIs.'
           );
         }
-        throw new Error(error.message);
+        throw new Error(insertErr.message);
       }
 
       const created = mapRowToOffer(row);
@@ -3401,23 +3592,55 @@ export function FirebaseProvider({ children }: { children: React.ReactNode }) {
   );
 
   const updateOfferAdmin = useCallback(
-    async (offerId: string, status: OfferStatus, advisorNote: string) => {
+    async (
+      offerId: string,
+      status: OfferStatus,
+      advisorNote: string,
+      closingStage?: ClosingStage
+    ) => {
       if (!uid || !isAdmin) throw new Error('Administrator access required.');
       const client = assertSupabaseClient();
       const safeId = sanitizeId(offerId);
       const nowIso = new Date().toISOString();
       const cleanNote = advisorNote.trim().slice(0, 1200);
-      const { error } = await client
+      const payload: Record<string, unknown> = {
+        status,
+        advisor_note: cleanNote,
+        updated_at: nowIso,
+      };
+      if (closingStage) {
+        payload.closing_stage = closingStage;
+      }
+
+      let updateErr: { message: string } | null = null;
+      const firstTry = await client
         .from('offers')
-        .update({ status, advisor_note: cleanNote, updated_at: nowIso })
+        .update(payload)
         .eq('id', safeId);
-      if (error) throw new Error(error.message);
+      updateErr = firstTry.error;
+
+      if (
+        updateErr &&
+        closingStage &&
+        /closing_stage/i.test(updateErr.message) &&
+        /column|schema cache/i.test(updateErr.message)
+      ) {
+        const { closing_stage: _ignored, ...fallbackPayload } = payload;
+        const retry = await client
+          .from('offers')
+          .update(fallbackPayload)
+          .eq('id', safeId);
+        updateErr = retry.error;
+      }
+
+      if (updateErr) throw new Error(updateErr.message);
       setAllAdminOffers((prev) =>
         prev.map((o) =>
           o.id === safeId
             ? {
                 ...o,
                 status,
+                closingStage: closingStage ?? o.closingStage,
                 advisorNote: cleanNote,
                 updatedAt: toTimestampLike(nowIso),
               }
@@ -3430,6 +3653,7 @@ export function FirebaseProvider({ children }: { children: React.ReactNode }) {
             ? {
                 ...o,
                 status,
+                closingStage: closingStage ?? o.closingStage,
                 advisorNote: cleanNote,
                 updatedAt: toTimestampLike(nowIso),
               }
@@ -3451,6 +3675,83 @@ export function FirebaseProvider({ children }: { children: React.ReactNode }) {
       setMyOffers((prev) => prev.filter((o) => o.id !== safeId));
     },
     [uid, isAdmin]
+  );
+
+  // Saved Search Criteria & Buyer Acquisition Briefs
+  const createSavedSearch = useCallback(
+    async (payload: {
+      label: string;
+      regions: string;
+      minBudget?: string;
+      maxBudget?: string;
+      currency?: 'USD' | 'GBP' | 'EUR' | 'CAD';
+      minBeds?: number;
+      propertyStatus?: 'For Sale' | 'For Rent' | 'Both';
+      offMarketPriority?: boolean;
+      notes?: string;
+    }): Promise<SavedSearchRecord> => {
+      if (!uid || !userEmail) {
+        throw new Error('Please sign in to save search alerts.');
+      }
+      const client = assertSupabaseClient();
+      const nowIso = new Date().toISOString();
+      const id = sanitizeId(
+        `srch-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`
+      );
+      const row = {
+        id,
+        user_id: uid,
+        client_name: (
+          profile?.displayName ||
+          user?.displayName ||
+          userEmail.split('@')[0] ||
+          'Private Client'
+        ).slice(0, 140),
+        client_email: userEmail.toLowerCase().slice(0, 160),
+        label: payload.label.trim().slice(0, 160) || 'Custom Acquisition Brief',
+        regions: payload.regions.trim().slice(0, 240),
+        min_budget: (payload.minBudget || '').trim().slice(0, 60),
+        max_budget: (payload.maxBudget || '').trim().slice(0, 60),
+        currency: payload.currency || 'USD',
+        min_beds: Math.max(0, Math.min(30, Math.round(Number(payload.minBeds) || 0))),
+        property_status: payload.propertyStatus || 'For Sale',
+        off_market_priority: payload.offMarketPriority !== false,
+        notes: (payload.notes || '').trim().slice(0, 1000),
+        created_at: nowIso,
+      };
+      const { error } = await client.from('saved_searches').insert(row);
+      if (error) {
+        if (/relation .* does not exist|schema cache/i.test(error.message)) {
+          throw new Error(
+            'Run the latest SQL upgrade in Supabase SQL Editor to enable Saved Search Alerts.'
+          );
+        }
+        throw new Error(error.message);
+      }
+      const created = mapRowToSavedSearch(row);
+      setMySavedSearches((prev) => [created, ...prev]);
+      if (isAdmin) {
+        setAllAdminSavedSearches((prev) => [created, ...prev]);
+      }
+      return created;
+    },
+    [uid, userEmail, profile?.displayName, user?.displayName, isAdmin]
+  );
+
+  const deleteSavedSearch = useCallback(
+    async (searchId: string) => {
+      if (!uid) return;
+      const client = assertSupabaseClient();
+      const safeId = sanitizeId(searchId);
+      const { error } = await client
+        .from('saved_searches')
+        .delete()
+        .eq('id', safeId);
+      if (error) throw new Error(error.message);
+      setMySavedSearches((prev) => prev.filter((s) => s.id !== safeId));
+      setAllAdminSavedSearches((prev) => prev.filter((s) => s.id !== safeId));
+    },
+    [uid]
   );
 
   // Portfolio Display Mode ("Live Mandates Only" toggle)
@@ -3512,6 +3813,8 @@ export function FirebaseProvider({ children }: { children: React.ReactNode }) {
       allAdminValuations,
       myOffers,
       allAdminOffers,
+      mySavedSearches,
+      allAdminSavedSearches,
       liveMandatesOnly,
       authRedirectError,
       signIn,
@@ -3549,6 +3852,8 @@ export function FirebaseProvider({ children }: { children: React.ReactNode }) {
       submitPropertyOffer,
       updateOfferAdmin,
       deleteOfferAdmin,
+      createSavedSearch,
+      deleteSavedSearch,
       setLiveMandatesOnlyAdmin,
       refreshPublicListings,
     }),
@@ -3578,6 +3883,8 @@ export function FirebaseProvider({ children }: { children: React.ReactNode }) {
       allAdminValuations,
       myOffers,
       allAdminOffers,
+      mySavedSearches,
+      allAdminSavedSearches,
       liveMandatesOnly,
       authRedirectError,
       signIn,
@@ -3615,6 +3922,8 @@ export function FirebaseProvider({ children }: { children: React.ReactNode }) {
       submitPropertyOffer,
       updateOfferAdmin,
       deleteOfferAdmin,
+      createSavedSearch,
+      deleteSavedSearch,
       setLiveMandatesOnlyAdmin,
       refreshPublicListings,
     ]

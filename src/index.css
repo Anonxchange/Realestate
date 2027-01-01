@@ -7851,6 +7851,758 @@ body {
   }
 }
 
+/* ============================================================================
+   Global Currency Switcher, Compare Matrix, Closing Tracker & Yield Tabs
+   ============================================================================ */
+.veloras-currency-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 0 10px;
+  height: 38px;
+  border-radius: 999px;
+  border: 1px solid rgba(22, 27, 76, 0.16);
+  background: #ffffff;
+  color: #161b4c;
+  cursor: pointer;
+  transition: border-color 0.16s ease, background-color 0.16s ease;
+}
+
+.veloras-currency-pill:hover {
+  border-color: #111eb2;
+  background: rgba(17, 30, 178, 0.04);
+}
+
+.veloras-currency-select {
+  border: 0;
+  background: transparent;
+  color: #161b4c;
+  font-size: 12.5px;
+  font-weight: 700;
+  outline: none;
+  cursor: pointer;
+  padding-right: 4px;
+}
+
+.veloras-mobile-currency-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 6px 0;
+}
+
+.veloras-mobile-currency-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 13.5px;
+  font-weight: 600;
+  color: #161b4c;
+}
+
+.veloras-currency-select.is-mobile {
+  border: 1px solid rgba(22, 27, 76, 0.18);
+  border-radius: 8px;
+  padding: 6px 10px;
+  background: #fafaf7;
+}
+
+.veloras-detail-native-price-note {
+  display: inline-block;
+  margin-left: 10px;
+  font-size: 13px;
+  font-weight: 500;
+  color: #5b6080;
+  vertical-align: middle;
+}
+
+.veloras-detail-action-btn.is-comparing,
+.veloras-portal-outline-btn.is-comparing {
+  border-color: #111eb2 !important;
+  background: rgba(17, 30, 178, 0.08) !important;
+  color: #111eb2 !important;
+}
+
+.veloras-card-compare-btn {
+  position: absolute;
+  right: 12px;
+  bottom: 12px;
+  z-index: 3;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 6px 11px;
+  border-radius: 999px;
+  border: 1px solid rgba(255, 255, 255, 0.45);
+  background: rgba(22, 27, 76, 0.78);
+  color: #ffffff;
+  font-size: 11.5px;
+  font-weight: 600;
+  backdrop-filter: blur(6px);
+  -webkit-backdrop-filter: blur(6px);
+  cursor: pointer;
+  transition: background-color 0.18s ease, transform 0.18s ease;
+}
+
+.veloras-card-compare-btn:hover {
+  background: #111eb2;
+  transform: translateY(-1px);
+}
+
+.veloras-card-compare-btn.is-active {
+  background: #111eb2;
+  border-color: #ffffff;
+}
+
+/* Floating Compare Tray & Modal */
+.veloras-compare-toast {
+  position: fixed;
+  bottom: 92px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 9500;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 18px;
+  border-radius: 999px;
+  background: #161b4c;
+  color: #ffffff;
+  font-size: 13px;
+  font-weight: 600;
+  box-shadow: 0 14px 36px rgba(10, 14, 42, 0.35);
+  cursor: pointer;
+  max-width: calc(100vw - 32px);
+}
+
+.veloras-compare-tray {
+  position: fixed;
+  bottom: 20px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 9000;
+  width: min(920px, calc(100vw - 28px));
+  background: #161b4c;
+  color: #ffffff;
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  border-radius: 18px;
+  padding: 12px 16px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  box-shadow: 0 22px 60px rgba(10, 14, 42, 0.38);
+  box-sizing: border-box;
+}
+
+.veloras-compare-tray-left {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+  flex: 1;
+  overflow: hidden;
+}
+
+.veloras-compare-tray-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 10px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.14);
+  font-size: 12px;
+  font-weight: 700;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+.veloras-compare-tray-thumbs {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  overflow-x: auto;
+  min-width: 0;
+}
+
+.veloras-compare-tray-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 4px 8px 4px 4px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.1);
+  max-width: 190px;
+  flex-shrink: 0;
+}
+
+.veloras-compare-tray-chip img {
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  object-fit: cover;
+  flex-shrink: 0;
+}
+
+.veloras-compare-tray-chip-title {
+  font-size: 12px;
+  font-weight: 500;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.veloras-compare-tray-chip-remove {
+  border: 0;
+  background: rgba(255, 255, 255, 0.16);
+  color: #ffffff;
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  flex-shrink: 0;
+}
+
+.veloras-compare-tray-actions {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-shrink: 0;
+}
+
+.veloras-compare-tray-clear {
+  border: 1px solid rgba(255, 255, 255, 0.25);
+  background: transparent;
+  color: #ffffff;
+  padding: 8px 13px;
+  border-radius: 10px;
+  font-size: 12.5px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.veloras-compare-tray-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  border: 0;
+  background: #ffffff;
+  color: #161b4c;
+  padding: 9px 15px;
+  border-radius: 10px;
+  font-size: 13px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.veloras-compare-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 9999;
+  background: rgba(10, 14, 42, 0.68);
+  backdrop-filter: blur(6px);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 20px 14px;
+  box-sizing: border-box;
+}
+
+.veloras-compare-modal {
+  width: min(1080px, 100%);
+  max-height: calc(100vh - 40px);
+  background: #ffffff;
+  border-radius: 20px;
+  border: 1px solid rgba(22, 27, 76, 0.14);
+  box-shadow: 0 32px 80px rgba(10, 14, 42, 0.36);
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  box-sizing: border-box;
+}
+
+.veloras-compare-modal-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  padding: 18px 22px;
+  border-bottom: 1px solid rgba(22, 27, 76, 0.1);
+  background: #fafaf7;
+  flex-wrap: wrap;
+}
+
+.veloras-compare-modal-eyebrow {
+  margin: 0 0 3px;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.09em;
+  text-transform: uppercase;
+  color: #111eb2;
+}
+
+.veloras-compare-modal-title {
+  margin: 0;
+  font-size: 20px;
+  font-weight: 700;
+  color: #161b4c;
+}
+
+.veloras-compare-modal-head-right {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.veloras-compare-currency-wrap {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 12.5px;
+  font-weight: 600;
+  color: #4f5574;
+}
+
+.veloras-compare-currency-select {
+  border: 1px solid rgba(22, 27, 76, 0.18);
+  border-radius: 9px;
+  padding: 6px 10px;
+  font-size: 12.5px;
+  font-weight: 700;
+  color: #161b4c;
+  background: #ffffff;
+}
+
+.veloras-compare-modal-close {
+  width: 36px;
+  height: 36px;
+  border-radius: 999px;
+  border: 1px solid rgba(22, 27, 76, 0.14);
+  background: #ffffff;
+  color: #161b4c;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+}
+
+.veloras-compare-grid-scroll {
+  overflow: auto;
+  padding: 20px 22px;
+}
+
+.veloras-compare-grid {
+  display: grid;
+  gap: 16px;
+  min-width: 0;
+}
+
+.veloras-compare-col {
+  border: 1px solid rgba(22, 27, 76, 0.12);
+  border-radius: 16px;
+  overflow: hidden;
+  background: #ffffff;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.veloras-compare-col-media {
+  position: relative;
+  aspect-ratio: 16 / 10;
+  background: #ecece6;
+}
+
+.veloras-compare-col-media img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+.veloras-compare-col-status {
+  position: absolute;
+  top: 10px;
+  left: 10px;
+  padding: 4px 10px;
+  border-radius: 999px;
+  background: rgba(22, 27, 76, 0.82);
+  color: #ffffff;
+  font-size: 11px;
+  font-weight: 700;
+}
+
+.veloras-compare-col-remove {
+  position: absolute;
+  top: 10px;
+  right: 10px;
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  border: 0;
+  background: rgba(255, 255, 255, 0.92);
+  color: #b91c1c;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+}
+
+.veloras-compare-col-body {
+  padding: 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  flex: 1;
+}
+
+.veloras-compare-col-title {
+  margin: 0;
+  font-size: 16px;
+  font-weight: 700;
+  color: #161b4c;
+  line-height: 1.3;
+}
+
+.veloras-compare-col-loc {
+  margin: 0;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 12.5px;
+  color: #5b6080;
+}
+
+.veloras-compare-col-price {
+  font-size: 21px;
+  font-weight: 700;
+  color: #111eb2;
+  font-variant-numeric: tabular-nums;
+}
+
+.veloras-compare-orig-price {
+  display: block;
+  font-size: 11.5px;
+  font-weight: 500;
+  color: #6b718f;
+}
+
+.veloras-compare-metrics {
+  margin: 4px 0 8px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  border-top: 1px solid rgba(22, 27, 76, 0.08);
+  padding-top: 10px;
+}
+
+.veloras-compare-metrics > div {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  font-size: 12.5px;
+}
+
+.veloras-compare-metrics dt {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  color: #5b6080;
+}
+
+.veloras-compare-metrics dd {
+  margin: 0;
+  font-weight: 700;
+  color: #161b4c;
+  font-variant-numeric: tabular-nums;
+}
+
+.veloras-compare-col-cta {
+  margin-top: auto;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  width: 100%;
+  padding: 10px 14px;
+  border-radius: 10px;
+  border: 0;
+  background: #161b4c;
+  color: #ffffff;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.veloras-compare-modal-foot {
+  padding: 12px 22px;
+  border-top: 1px solid rgba(22, 27, 76, 0.09);
+  background: #fafaf7;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  flex-wrap: wrap;
+}
+
+.veloras-compare-modal-foot p {
+  margin: 0;
+  font-size: 11.5px;
+  color: #5b6080;
+  max-width: 760px;
+}
+
+.veloras-compare-modal-foot .veloras-compare-tray-clear {
+  color: #161b4c;
+  border-color: rgba(22, 27, 76, 0.22);
+}
+
+/* Live Closing & Escrow Milestone Tracker */
+.veloras-milestone-tracker {
+  margin-top: 14px;
+  padding: 14px 16px;
+  border-radius: 14px;
+  background: #f8f9fc;
+  border: 1px solid rgba(22, 27, 76, 0.1);
+}
+
+.veloras-milestone-tracker.is-compact {
+  padding: 12px 14px;
+}
+
+.veloras-milestone-tracker.is-terminated {
+  opacity: 0.72;
+  background: #faf5f5;
+  border-color: rgba(185, 28, 28, 0.18);
+}
+
+.veloras-milestone-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+  margin-bottom: 12px;
+}
+
+.veloras-milestone-eyebrow {
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: #5b6080;
+}
+
+.veloras-milestone-current {
+  font-size: 12px;
+  font-weight: 700;
+  color: #111eb2;
+}
+
+.veloras-milestone-steps {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.veloras-milestone-step {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  gap: 6px;
+  position: relative;
+}
+
+.veloras-milestone-node {
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  border: 2px solid rgba(22, 27, 76, 0.2);
+  background: #ffffff;
+  color: #5b6080;
+  font-size: 11px;
+  font-weight: 700;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  transition: all 0.2s ease;
+}
+
+.veloras-milestone-step.is-complete .veloras-milestone-node {
+  background: #0d7a47;
+  border-color: #0d7a47;
+  color: #ffffff;
+}
+
+.veloras-milestone-step.is-active .veloras-milestone-node {
+  background: #111eb2;
+  border-color: #111eb2;
+  color: #ffffff;
+  box-shadow: 0 0 0 4px rgba(17, 30, 178, 0.18);
+}
+
+.veloras-milestone-label {
+  font-size: 11px;
+  font-weight: 600;
+  color: #5b6080;
+  line-height: 1.25;
+}
+
+.veloras-milestone-step.is-complete .veloras-milestone-label,
+.veloras-milestone-step.is-active .veloras-milestone-label {
+  color: #161b4c;
+  font-weight: 700;
+}
+
+.veloras-milestone-desc {
+  margin: 10px 0 0;
+  padding-top: 10px;
+  border-top: 1px dashed rgba(22, 27, 76, 0.12);
+  font-size: 12.5px;
+  color: #4f5574;
+}
+
+/* Saved Search Alerts & Search Modal Save Alert Button */
+.veloras-saved-search-section {
+  margin-top: 28px;
+  padding: 24px;
+  border-radius: 18px;
+  background: #ffffff;
+  border: 1px solid rgba(22, 27, 76, 0.12);
+  box-shadow: 0 10px 28px rgba(22, 27, 76, 0.05);
+  box-sizing: border-box;
+}
+
+.veloras-search-save-alert-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 5px 11px;
+  border-radius: 999px;
+  border: 1px solid rgba(17, 30, 178, 0.25);
+  background: rgba(17, 30, 178, 0.07);
+  color: #111eb2;
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.veloras-search-save-alert-btn:hover:not(:disabled) {
+  background: #111eb2;
+  color: #ffffff;
+}
+
+.veloras-search-alert-notice {
+  padding: 9px 18px;
+  background: rgba(17, 30, 178, 0.07);
+  color: #161b4c;
+  font-size: 12.5px;
+  font-weight: 600;
+  border-bottom: 1px solid rgba(22, 27, 76, 0.08);
+}
+
+/* Mortgage Calculator Mode Tabs & Active States */
+.veloras-calc-curr-btn.is-active {
+  background: #161b4c;
+  color: #ffffff;
+}
+
+.veloras-calc-term-btn.is-active {
+  background: #161b4c;
+  border-color: #161b4c;
+  color: #ffffff;
+}
+
+.veloras-calc-mode-tabs {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+  margin-bottom: 20px;
+  padding: 5px;
+  border-radius: 12px;
+  background: #f3f4f8;
+  border: 1px solid rgba(22, 27, 76, 0.08);
+}
+
+.veloras-calc-mode-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  border: 0;
+  background: transparent;
+  color: #4f5574;
+  padding: 10px 12px;
+  border-radius: 9px;
+  font-size: 13px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: all 0.16s ease;
+}
+
+.veloras-calc-mode-btn.is-active {
+  background: #161b4c;
+  color: #ffffff;
+  box-shadow: 0 4px 12px rgba(22, 27, 76, 0.16);
+}
+
+.veloras-calc-select {
+  height: 42px !important;
+  font-size: 13.5px !important;
+  border-radius: 10px !important;
+}
+
+.veloras-calc-ledger > div.is-highlight {
+  padding: 8px 10px;
+  border-radius: 9px;
+  background: rgba(17, 30, 178, 0.07);
+  color: #161b4c;
+  font-weight: 700;
+}
+
+.veloras-calc-ledger dd {
+  margin: 0;
+  font-weight: 700;
+  color: #161b4c;
+  text-align: right;
+}
+
+@media (max-width: 760px) {
+  .veloras-compare-tray {
+    flex-direction: column;
+    align-items: stretch;
+    bottom: 12px;
+    padding: 12px;
+  }
+
+  .veloras-compare-tray-actions {
+    justify-content: space-between;
+  }
+
+  .veloras-milestone-steps {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    row-gap: 12px;
+  }
+
+  .veloras-calc-mode-tabs {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .veloras-saved-search-section {
+    padding: 18px 14px;
+  }
+}
+
+
 
 
 

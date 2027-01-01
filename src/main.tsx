@@ -3,6 +3,7 @@ import { createRoot } from 'react-dom/client';
 import App from './App.tsx';
 import { ErrorBoundary } from './components/ErrorBoundary.tsx';
 import { FirebaseProvider } from './context/FirebaseContext.tsx';
+import { CurrencyProvider } from './context/CurrencyContext.tsx';
 import './index.css';
 
 // Tier 1 Google Maps Platform quota & auth failure monitoring
@@ -26,7 +27,9 @@ createRoot(document.getElementById('root')!).render(
   <StrictMode>
     <ErrorBoundary>
       <FirebaseProvider>
-        <App />
+        <CurrencyProvider>
+          <App />
+        </CurrencyProvider>
       </FirebaseProvider>
     </ErrorBoundary>
   </StrictMode>

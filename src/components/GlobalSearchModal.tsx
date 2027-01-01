@@ -1,6 +1,18 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { ArrowUpRight, BedDouble, Bath, MapPin, Maximize2, Search, X } from 'lucide-react';
+import {
+  ArrowUpRight,
+  BedDouble,
+  Bath,
+  BellPlus,
+  Check,
+  MapPin,
+  Maximize2,
+  Search,
+  X,
+} from 'lucide-react';
 import type { VelorasProperty } from '../data/velorasData';
+import { useCurrency } from '../context/CurrencyContext';
+import { useFirebase } from '../context/FirebaseContext';
 
 interface GlobalSearchModalProps {
   open: boolean;
@@ -28,12 +40,17 @@ export function GlobalSearchModal({
   onSelectProperty,
   onBrowseCategory,
 }: GlobalSearchModalProps) {
+  const { formatPropertyPrice, currency } = useCurrency();
+  const { user, createSavedSearch } = useFirebase();
   const [query, setQuery] = useState('');
   const [statusFilter, setStatusFilter] = useState<'all' | 'For Sale' | 'For Rent'>('all');
+  const [savingAlert, setSavingAlert] = useState(false);
+  const [savedAlertMsg, setSavedAlertMsg] = useState('');
   const inputRef = useRef<HTMLInputElement | null>(null);
 
   useEffect(() => {
     if (!open) return;
+    setSavedAlertMsg('');
     const timer = window.setTimeout(() => {
       inputRef.current?.focus();
     }, 40);
@@ -96,6 +113,36 @@ export function GlobalSearchModal({
     }).length;
   }, [properties, query, statusFilter]);
 
+  async function handleQuickSaveSearchAlert() {
+    if (!user) {
+      setSavedAlertMsg('Sign in via Client Portal to save alerts.');
+      return;
+    }
+    const cleanQuery = query.trim();
+    const label = cleanQuery
+      ? `${cleanQuery}${statusFilter !== 'all' ? ` (${statusFilter})` : ''} Alert`
+      : `${statusFilter !== 'all' ? statusFilter : 'Global'} Luxury Portfolio Alert`;
+    setSavingAlert(true);
+    setSavedAlertMsg('');
+    try {
+      await createSavedSearch({
+        label,
+        regions: cleanQuery || 'Global Prime Markets',
+        currency: currency === 'NATIVE' ? 'USD' : currency,
+        propertyStatus: statusFilter === 'all' ? 'Both' : statusFilter,
+        offMarketPriority: true,
+        notes: 'Saved from Global Property Search bar.',
+      });
+      setSavedAlertMsg('Alert saved to your Client Portal & Advisory Desk.');
+    } catch (err) {
+      setSavedAlertMsg(
+        err instanceof Error ? err.message : 'Unable to save alert right now.'
+      );
+    } finally {
+      setSavingAlert(false);
+    }
+  }
+
   if (!open) return null;
 
   return (
@@ -119,13 +166,19 @@ export function GlobalSearchModal({
               className="veloras-search-input"
               placeholder="Search residences by city, neighborhood, price, MLS #, or estate name..."
               value={query}
-              onChange={(e) => setQuery(e.target.value)}
+              onChange={(e) => {
+                setQuery(e.target.value);
+                setSavedAlertMsg('');
+              }}
             />
             {query && (
               <button
                 type="button"
                 className="veloras-search-clear-btn"
-                onClick={() => setQuery('')}
+                onClick={() => {
+                  setQuery('');
+                  setSavedAlertMsg('');
+                }}
                 aria-label="Clear search query"
               >
                 Clear
@@ -158,6 +211,7 @@ export function GlobalSearchModal({
                 type="button"
                 className={`veloras-search-chip${active ? ' is-active' : ''}`}
                 onClick={() => {
+                  setSavedAlertMsg('');
                   if (chip.query === '') {
                     setQuery('');
                     setStatusFilter('all');
@@ -182,6 +236,25 @@ export function GlobalSearchModal({
             <strong>{totalMatches}</strong> curated residences
           </span>
           <div className="veloras-search-quick-links">
+            <button
+              type="button"
+              className="veloras-search-save-alert-btn"
+              disabled={savingAlert}
+              onClick={() => void handleQuickSaveSearchAlert()}
+            >
+              {savedAlertMsg.startsWith('Alert saved') ? (
+                <Check size={13} />
+              ) : (
+                <BellPlus size={13} />
+              )}
+              <span>
+                {savingAlert
+                  ? 'Saving...'
+                  : savedAlertMsg.startsWith('Alert saved')
+                    ? 'Alert Saved'
+                    : 'Save Search Alert'}
+              </span>
+            </button>
             <button
               type="button"
               className="veloras-search-inline-link"
@@ -215,24 +288,45 @@ export function GlobalSearchModal({
           </div>
         </div>
 
+        {savedAlertMsg && (
+          <div
+            className="veloras-search-alert-notice"
+            role="status"
+          >
+            {savedAlertMsg}
+          </div>
+        )}
+
         <div className="veloras-search-results-list">
           {results.length === 0 ? (
             <div className="veloras-search-empty">
               <h4>No residences match &ldquo;{query}&rdquo;</h4>
               <p>
                 Try searching by city (London, New York, Miami, Beverly Hills,
-                Toronto), price range, or clear active filters.
+                Toronto), price range, or save this criteria as a private
+                off-market alert.
               </p>
-              <button
-                type="button"
-                className="veloras-btn-primary-sm"
-                onClick={() => {
-                  setQuery('');
-                  setStatusFilter('all');
-                }}
-              >
-                Reset Search Filters
-              </button>
+              <div style={{ display: 'flex', gap: 10, justifyContent: 'center', flexWrap: 'wrap' }}>
+                <button
+                  type="button"
+                  className="veloras-btn-primary-sm"
+                  onClick={() => {
+                    setQuery('');
+                    setStatusFilter('all');
+                  }}
+                >
+                  Reset Search Filters
+                </button>
+                {user && query.trim() && (
+                  <button
+                    type="button"
+                    className="veloras-btn-ghost-sm"
+                    onClick={() => void handleQuickSaveSearchAlert()}
+                  >
+                    <BellPlus size={14} /> Alert Me For &ldquo;{query.trim()}&rdquo;
+                  </button>
+                )}
+              </div>
             </div>
           ) : (
             results.map((prop) => (
@@ -254,7 +348,9 @@ export function GlobalSearchModal({
                 <div className="veloras-search-result-body">
                   <div className="veloras-search-result-top">
                     <span className="veloras-search-result-title">{prop.title}</span>
-                    <span className="veloras-search-result-price">{prop.price}</span>
+                    <span className="veloras-search-result-price">
+                      {formatPropertyPrice(prop)}
+                    </span>
                   </div>
                   <div className="veloras-search-result-loc">
                     <MapPin size={13} />
@@ -282,3 +378,4 @@ export function GlobalSearchModal({
     </div>
   );
 }
+

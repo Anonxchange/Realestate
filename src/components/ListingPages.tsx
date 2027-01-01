@@ -1,4 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
+import { Scale } from 'lucide-react';
 import {
   FEATURED_PROPERTIES,
   VELORAS_ICONS,
@@ -6,6 +7,7 @@ import {
   isSoldPropertyStatus,
   type VelorasProperty,
 } from '../data/velorasData';
+import { useCurrency } from '../context/CurrencyContext';
 import { LocationsSection } from './LocationsAndResults';
 import { SellerValuationSection } from './SellerValuationSection';
 
@@ -148,6 +150,8 @@ export function ListingPageView({
   initialSearch = '',
   onSelectProperty,
 }: ListingPageViewProps) {
+  const { formatPropertyPrice, toggleCompareProperty, isInCompare } =
+    useCurrency();
   const [searchQuery, setSearchQuery] = useState(initialSearch);
   const [marketFilter, setMarketFilter] = useState<MarketFilter>(() =>
     detectMarketFromQuery(initialSearch)
@@ -390,6 +394,7 @@ export function ListingPageView({
                     {pageItems.map((property) => {
                       const statusClass = getPropertyStatusClass(property.category);
                       const isSold = isSoldPropertyStatus(property.category);
+                      const comparing = isInCompare(property.id);
                       return (
                         <div
                           key={property.id}
@@ -420,11 +425,28 @@ export function ListingPageView({
                               >
                                 {property.category}
                               </p>
+                              <button
+                                type="button"
+                                className={`veloras-card-compare-btn${comparing ? ' is-active' : ''}`}
+                                aria-label={
+                                  comparing
+                                    ? `Remove ${property.title} from comparison`
+                                    : `Add ${property.title} to side-by-side comparison`
+                                }
+                                onClick={(e) => {
+                                  e.preventDefault();
+                                  e.stopPropagation();
+                                  toggleCompareProperty(property);
+                                }}
+                              >
+                                <Scale size={12} />
+                                <span>{comparing ? 'Comparing' : 'Compare'}</span>
+                              </button>
                             </div>
                           <div className="properties-content">
                             <div className="properties-price-wrapper">
                               <p className="properties-price">
-                                {property.price}
+                                {formatPropertyPrice(property)}
                               </p>
                               <p className="properties-name">
                                 {property.title}

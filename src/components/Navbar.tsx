@@ -1,6 +1,11 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { Search } from 'lucide-react';
+import { Globe, Search } from 'lucide-react';
 import { useFirebase } from '../context/FirebaseContext';
+import {
+  CURRENCY_OPTIONS,
+  useCurrency,
+  type DisplayCurrency,
+} from '../context/CurrencyContext';
 import {
   VELORAS_ICONS,
   VELORAS_IMAGES,
@@ -69,6 +74,7 @@ export function Navbar({
   firstProperty,
 }: NavbarProps) {
   const { user, isAdmin, profile, signOut } = useFirebase();
+  const { currency, setCurrency } = useCurrency();
   const [dropdownOpen, setDropdownOpen] = useState(false);
   const [profileMenuOpen, setProfileMenuOpen] = useState(false);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
@@ -643,7 +649,27 @@ export function Navbar({
                       <a href="tel:+16452191559" className="text-link">
                         +1 645 219 1559
                       </a>
-                      <div className="veloras-desktop-cart-slot">
+                      <div className="veloras-desktop-cart-slot" style={{ gap: 8 }}>
+                        <label
+                          className="veloras-currency-pill"
+                          title="Display currency across all estates"
+                        >
+                          <Globe size={13} aria-hidden="true" />
+                          <select
+                            aria-label="Display currency"
+                            className="veloras-currency-select"
+                            value={currency}
+                            onChange={(e) =>
+                              setCurrency(e.target.value as DisplayCurrency)
+                            }
+                          >
+                            {CURRENCY_OPTIONS.map((opt) => (
+                              <option key={opt.code} value={opt.code}>
+                                {opt.shortLabel}
+                              </option>
+                            ))}
+                          </select>
+                        </label>
                         <button
                           type="button"
                           className="veloras-nav-search-btn"
@@ -996,6 +1022,25 @@ export function Navbar({
                 </a>
               )}
               <div className="veloras-mobile-divider" />
+              <div className="veloras-mobile-currency-row">
+                <span className="veloras-mobile-currency-label">
+                  <Globe size={14} /> Display Currency
+                </span>
+                <select
+                  aria-label="Mobile display currency"
+                  className="veloras-currency-select is-mobile"
+                  value={currency}
+                  onChange={(e) =>
+                    setCurrency(e.target.value as DisplayCurrency)
+                  }
+                >
+                  {CURRENCY_OPTIONS.map((opt) => (
+                    <option key={opt.code} value={opt.code}>
+                      {opt.label}
+                    </option>
+                  ))}
+                </select>
+              </div>
               <a href="tel:+16452191559" className="text-link">
                 +1 645 219 1559
               </a>

@@ -1,5 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import {
+  BellPlus,
+  BellRing,
   CalendarClock,
   CalendarPlus,
   CheckCircle2,
@@ -14,6 +16,7 @@ import {
   Lock,
   MapPin,
   Printer,
+  Scale,
   Search,
   SearchCheck,
   Shield,
@@ -30,9 +33,11 @@ import {
   type OfferRecord,
   type ReceiptRecord,
 } from '../context/FirebaseContext';
+import { useCurrency } from '../context/CurrencyContext';
 import { VELORAS_ICONS, type VelorasProperty } from '../data/velorasData';
 import { VELORAS_AGENTS } from '../data/velorasPagesData';
 import { downloadShowingCalendarInvite } from '../utils/calendarInvite';
+import { ClosingMilestoneTracker } from './ClosingMilestoneTracker';
 import { LoginPage } from './LoginPage';
 import {
   ExecutedLoiPreviewModal,
@@ -191,6 +196,7 @@ export function ClientDashboardPage({
     myShowings,
     myDocuments,
     myOffers,
+    mySavedSearches,
     saveProfile,
     toggleSavedProperty,
     updateMyInquiryMessage,
@@ -198,12 +204,32 @@ export function ClientDashboardPage({
     uploadClientDocument,
     deleteClientDocument,
     resolveClientDocumentUrl,
+    createSavedSearch,
+    deleteSavedSearch,
   } = useFirebase();
+  const { formatPropertyPrice, toggleCompareProperty, isInCompare } =
+    useCurrency();
 
   const [selectedReceipt, setSelectedReceipt] = useState<ReceiptRecord | null>(
     null
   );
   const [selectedOffer, setSelectedOffer] = useState<OfferRecord | null>(null);
+
+  // Saved Search Criteria / Acquisition Brief state
+  const [alertLabel, setAlertLabel] = useState('');
+  const [alertRegions, setAlertRegions] = useState('');
+  const [alertMinBudget, setAlertMinBudget] = useState('');
+  const [alertMaxBudget, setAlertMaxBudget] = useState('');
+  const [alertCurrency, setAlertCurrency] = useState<'USD' | 'GBP' | 'EUR' | 'CAD'>('USD');
+  const [alertMinBeds, setAlertMinBeds] = useState('4');
+  const [alertStatus, setAlertStatus] = useState<'For Sale' | 'For Rent' | 'Both'>('For Sale');
+  const [alertOffMarket, setAlertOffMarket] = useState(true);
+  const [alertNotes, setAlertNotes] = useState('');
+  const [alertSaving, setAlertSaving] = useState(false);
+  const [alertNotice, setAlertNotice] = useState<{
+    type: 'success' | 'error';
+    text: string;
+  } | null>(null);
 
   // Off-Market NDA & Proof of Funds gate state
   const [ndaLegalName, setNdaLegalName] = useState('');
@@ -333,6 +359,51 @@ export function ClientDashboardPage({
     await updateMyInquiryMessage(inquiryId, editingMessage);
     setEditingInquiryId(null);
     setEditingMessage('');
+  }
+
+  async function handleCreateSavedSearch(e: React.FormEvent) {
+    e.preventDefault();
+    setAlertNotice(null);
+    if (!alertLabel.trim() || !alertRegions.trim()) {
+      setAlertNotice({
+        type: 'error',
+        text: 'Please provide an acquisition brief title and target cities or regions.',
+      });
+      return;
+    }
+    setAlertSaving(true);
+    try {
+      await createSavedSearch({
+        label: alertLabel.trim(),
+        regions: alertRegions.trim(),
+        minBudget: alertMinBudget.trim(),
+        maxBudget: alertMaxBudget.trim(),
+        currency: alertCurrency,
+        minBeds: Number(alertMinBeds) || 0,
+        propertyStatus: alertStatus,
+        offMarketPriority: alertOffMarket,
+        notes: alertNotes.trim(),
+      });
+      setAlertLabel('');
+      setAlertRegions('');
+      setAlertMinBudget('');
+      setAlertMaxBudget('');
+      setAlertNotes('');
+      setAlertNotice({
+        type: 'success',
+        text: 'Acquisition brief saved. Aurelian Private Desk will alert you first on matching pocket listings.',
+      });
+    } catch (err) {
+      setAlertNotice({
+        type: 'error',
+        text:
+          err instanceof Error
+            ? err.message
+            : 'Unable to save search alert right now.',
+      });
+    } finally {
+      setAlertSaving(false);
+    }
   }
 
   async function handleSubmitNda(e: React.FormEvent) {
@@ -704,7 +775,9 @@ export function ClientDashboardPage({
                         </div>
                         <div className="properties-content">
                           <div className="properties-price-wrapper">
-                            <p className="properties-price">{property.price}</p>
+                            <p className="properties-price">
+                              {formatPropertyPrice(property)}
+                            </p>
                             <p className="properties-category">
                               {property.category}
                             </p>
@@ -758,6 +831,18 @@ export function ClientDashboardPage({
                           onClick={() => onScheduleTour(property)}
                         >
                           Request a tour
+                        </button>
+                        <button
+                          type="button"
+                          className={`veloras-portal-outline-btn sm${
+                            isInCompare(property.id) ? ' is-comparing' : ''
+                          }`}
+                          onClick={() => toggleCompareProperty(property)}
+                        >
+                          <Scale size={13} />
+                          <span>
+                            {isInCompare(property.id) ? 'Comparing' : 'Compare'}
+                          </span>
                         </button>
                         <button
                           type="button"
@@ -983,6 +1068,10 @@ export function ClientDashboardPage({
                             {offer.status.replace('_', ' ')}
                           </span>
                         </div>
+                        <ClosingMilestoneTracker
+                          stage={offer.closingStage}
+                          status={offer.status}
+                        />
                         {offer.advisorNote && (
                           <div className="veloras-advisor-note-box">
                             <strong>Managing Partner Response / Counter-Terms</strong>
@@ -1604,6 +1693,236 @@ export function ClientDashboardPage({
                   )}
                 </>
               )}
+
+              {/* Saved Search Criteria & Private Acquisition Briefs */}
+              <div className="veloras-saved-search-section">
+                <div className="veloras-dealroom-head">
+                  <div>
+                    <h2 className="veloras-dealroom-subheading" style={{ marginBottom: 4 }}>
+                      <BellRing size={18} />
+                      <span>
+                        Saved Search Alerts &amp; Buyer Acquisition Briefs (
+                        {mySavedSearches.length})
+                      </span>
+                    </h2>
+                    <p className="veloras-dealroom-copy">
+                      Register your exact target enclaves, budget, and bedroom
+                      minimums. Our managing partners match incoming pocket
+                      listings directly against active buyer briefs.
+                    </p>
+                  </div>
+                </div>
+
+                {alertNotice && (
+                  <p
+                    className={
+                      alertNotice.type === 'error'
+                        ? 'veloras-portal-error'
+                        : 'veloras-saved-notice'
+                    }
+                    style={{ marginBottom: 14, maxWidth: 'none' }}
+                    role="status"
+                  >
+                    {alertNotice.text}
+                  </p>
+                )}
+
+                <form
+                  className="veloras-dealroom-upload-form"
+                  onSubmit={handleCreateSavedSearch}
+                >
+                  <div className="veloras-admin-form-grid">
+                    <div className="single-field-wrapper">
+                      <label htmlFor="saved-search-label">
+                        Acquisition Brief Title *
+                      </label>
+                      <input
+                        id="saved-search-label"
+                        type="text"
+                        className="form-field w-input"
+                        placeholder="e.g. Mayfair Townhouse or Malibu Oceanfront"
+                        required
+                        value={alertLabel}
+                        onChange={(e) => setAlertLabel(e.target.value)}
+                      />
+                    </div>
+                    <div className="single-field-wrapper">
+                      <label htmlFor="saved-search-regions">
+                        Target Cities / Neighborhoods *
+                      </label>
+                      <input
+                        id="saved-search-regions"
+                        type="text"
+                        className="form-field w-input"
+                        placeholder="e.g. Mayfair, Belgravia, Beverly Hills, Tribeca"
+                        required
+                        value={alertRegions}
+                        onChange={(e) => setAlertRegions(e.target.value)}
+                      />
+                    </div>
+                    <div className="single-field-wrapper">
+                      <label htmlFor="saved-search-min">Minimum Budget</label>
+                      <input
+                        id="saved-search-min"
+                        type="text"
+                        className="form-field w-input"
+                        placeholder="e.g. $5,000,000"
+                        value={alertMinBudget}
+                        onChange={(e) => setAlertMinBudget(e.target.value)}
+                      />
+                    </div>
+                    <div className="single-field-wrapper">
+                      <label htmlFor="saved-search-max">Maximum Budget</label>
+                      <input
+                        id="saved-search-max"
+                        type="text"
+                        className="form-field w-input"
+                        placeholder="e.g. $18,000,000"
+                        value={alertMaxBudget}
+                        onChange={(e) => setAlertMaxBudget(e.target.value)}
+                      />
+                    </div>
+                    <div className="single-field-wrapper">
+                      <label htmlFor="saved-search-curr">Currency &amp; Min Beds</label>
+                      <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8 }}>
+                        <select
+                          id="saved-search-curr"
+                          className="form-field w-select"
+                          value={alertCurrency}
+                          onChange={(e) =>
+                            setAlertCurrency(
+                              e.target.value as 'USD' | 'GBP' | 'EUR' | 'CAD'
+                            )
+                          }
+                        >
+                          <option value="USD">USD ($)</option>
+                          <option value="GBP">GBP (£)</option>
+                          <option value="EUR">EUR (€)</option>
+                          <option value="CAD">CAD (CA$)</option>
+                        </select>
+                        <select
+                          aria-label="Minimum bedrooms"
+                          className="form-field w-select"
+                          value={alertMinBeds}
+                          onChange={(e) => setAlertMinBeds(e.target.value)}
+                        >
+                          <option value="0">Any Beds</option>
+                          <option value="2">2+ Beds</option>
+                          <option value="3">3+ Beds</option>
+                          <option value="4">4+ Beds</option>
+                          <option value="5">5+ Beds</option>
+                          <option value="6">6+ Beds</option>
+                        </select>
+                      </div>
+                    </div>
+                    <div className="single-field-wrapper">
+                      <label htmlFor="saved-search-status">Mandate Type</label>
+                      <select
+                        id="saved-search-status"
+                        className="form-field w-select"
+                        value={alertStatus}
+                        onChange={(e) =>
+                          setAlertStatus(
+                            e.target.value as 'For Sale' | 'For Rent' | 'Both'
+                          )
+                        }
+                      >
+                        <option value="For Sale">Acquisition (For Sale)</option>
+                        <option value="For Rent">Private Lease (For Rent)</option>
+                        <option value="Both">Acquisition &amp; Lease</option>
+                      </select>
+                    </div>
+                    <div className="single-field-wrapper veloras-field-span-2">
+                      <label htmlFor="saved-search-notes">
+                        Architectural / Lifestyle Criteria (Optional)
+                      </label>
+                      <input
+                        id="saved-search-notes"
+                        type="text"
+                        className="form-field w-input"
+                        placeholder="e.g. Private dock, gated motor court, helipad, or full-floor penthouse"
+                        value={alertNotes}
+                        onChange={(e) => setAlertNotes(e.target.value)}
+                      />
+                    </div>
+                  </div>
+
+                  <label className="veloras-checkbox-row" style={{ marginTop: 12 }}>
+                    <input
+                      type="checkbox"
+                      checked={alertOffMarket}
+                      onChange={(e) => setAlertOffMarket(e.target.checked)}
+                    />
+                    <span>
+                      Prioritize discreet off-market pocket listings matching
+                      this brief
+                    </span>
+                  </label>
+
+                  <div className="veloras-form-footer-row">
+                    <button
+                      type="submit"
+                      className="veloras-portal-primary-btn sm"
+                      disabled={alertSaving}
+                    >
+                      <BellPlus size={14} />
+                      <span>
+                        {alertSaving
+                          ? 'Saving Alert...'
+                          : 'Save Acquisition Brief'}
+                      </span>
+                    </button>
+                  </div>
+                </form>
+
+                {mySavedSearches.length > 0 && (
+                  <div className="veloras-receipt-list" style={{ marginTop: 16 }}>
+                    {mySavedSearches.map((srch) => (
+                      <article key={srch.id} className="veloras-receipt-card">
+                        <div className="veloras-receipt-card-main">
+                          <div className="veloras-admin-row-badges">
+                            <span className="veloras-source-badge">
+                              {srch.propertyStatus}
+                            </span>
+                            <span className="veloras-receipt-type-tag">
+                              {srch.currency}
+                            </span>
+                            {srch.minBeds > 0 && (
+                              <span className="veloras-receipt-type-tag">
+                                {srch.minBeds}+ Beds
+                              </span>
+                            )}
+                            {srch.offMarketPriority && (
+                              <span className="veloras-vis-badge vis-off_market">
+                                Off-Market Priority
+                              </span>
+                            )}
+                          </div>
+                          <h3 className="veloras-admin-row-title">
+                            {srch.label}
+                          </h3>
+                          <p className="veloras-admin-row-meta">
+                            Markets: <strong>{srch.regions}</strong>
+                            {srch.minBudget || srch.maxBudget
+                              ? ` · Budget: ${srch.minBudget || 'Any'} – ${srch.maxBudget || 'No Cap'}`
+                              : ''}
+                            {srch.notes ? ` · ${srch.notes}` : ''}
+                          </p>
+                        </div>
+                        <div className="veloras-admin-row-actions">
+                          <button
+                            type="button"
+                            className="veloras-portal-danger-btn sm"
+                            onClick={() => void deleteSavedSearch(srch.id)}
+                          >
+                            <Trash2 size={14} />
+                          </button>
+                        </div>
+                      </article>
+                    ))}
+                  </div>
+                )}
+              </div>
             </div>
           )}
 

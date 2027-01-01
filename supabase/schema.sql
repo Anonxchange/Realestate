@@ -797,10 +797,16 @@ create table if not exists public.offers (
   signed_at timestamptz not null default now(),
   notes text not null default '' check (char_length(notes) <= 2000),
   status text not null default 'submitted' check (status in ('submitted', 'under_review', 'countered', 'accepted', 'declined', 'withdrawn')),
+  closing_stage text not null default 'loi_executed' check (closing_stage in ('loi_executed', 'pof_verified', 'inspection_title', 'psa_signed', 'escrow_funded', 'closed')),
   advisor_note text not null default '' check (char_length(advisor_note) <= 1500),
   created_at timestamptz not null default now(),
   updated_at timestamptz not null default now()
 );
+
+-- Idempotent upgrade for existing public.offers tables
+alter table public.offers
+  add column if not exists closing_stage text not null default 'loi_executed'
+  check (closing_stage in ('loi_executed', 'pof_verified', 'inspection_title', 'psa_signed', 'escrow_funded', 'closed'));
 
 create index if not exists idx_offers_user on public.offers (user_id, created_at desc);
 create index if not exists idx_offers_email on public.offers (lower(buyer_email));
@@ -857,12 +863,58 @@ drop policy if exists "site_settings_admin_write" on public.site_settings;
 create policy "site_settings_admin_write" on public.site_settings
   for all using (public.is_veloras_admin()) with check (public.is_veloras_admin());
 
--- Enable Realtime on offers and site_settings
+-- ============================================================================
+-- 15. Saved Search Alerts & Buyer Acquisition Briefs
+-- ============================================================================
+create table if not exists public.saved_searches (
+  id text primary key check (char_length(id) between 1 and 120),
+  user_id uuid not null references auth.users (id) on delete cascade,
+  client_name text not null default 'Private Client' check (char_length(client_name) <= 140),
+  client_email text not null check (char_length(client_email) between 3 and 160),
+  label text not null check (char_length(label) between 2 and 160),
+  regions text not null default '' check (char_length(regions) <= 240),
+  min_budget text not null default '' check (char_length(min_budget) <= 60),
+  max_budget text not null default '' check (char_length(max_budget) <= 60),
+  currency text not null default 'USD' check (currency in ('USD', 'GBP', 'EUR', 'CAD')),
+  min_beds integer not null default 0 check (min_beds >= 0 and min_beds <= 30),
+  property_status text not null default 'For Sale' check (property_status in ('For Sale', 'For Rent', 'Both')),
+  off_market_priority boolean not null default true,
+  notes text not null default '' check (char_length(notes) <= 1000),
+  created_at timestamptz not null default now()
+);
+
+create index if not exists idx_saved_searches_user on public.saved_searches (user_id, created_at desc);
+create index if not exists idx_saved_searches_created on public.saved_searches (created_at desc);
+
+alter table public.saved_searches enable row level security;
+
+drop policy if exists "saved_searches_select_owner_or_admin" on public.saved_searches;
+create policy "saved_searches_select_owner_or_admin" on public.saved_searches
+  for select using (
+    public.is_veloras_admin()
+    or user_id = auth.uid()
+  );
+
+drop policy if exists "saved_searches_insert_owner" on public.saved_searches;
+create policy "saved_searches_insert_owner" on public.saved_searches
+  for insert with check (
+    auth.uid() is not null
+    and user_id = auth.uid()
+  );
+
+drop policy if exists "saved_searches_delete_owner_or_admin" on public.saved_searches;
+create policy "saved_searches_delete_owner_or_admin" on public.saved_searches
+  for delete using (
+    public.is_veloras_admin()
+    or user_id = auth.uid()
+  );
+
+-- Enable Realtime on offers, site_settings, and saved_searches
 do $$
 declare
   tbl text;
 begin
-  foreach tbl in array array['offers', 'site_settings']
+  foreach tbl in array array['offers', 'site_settings', 'saved_searches']
   loop
     if not exists (
       select 1
@@ -876,6 +928,7 @@ begin
   end loop;
 end
 $$;
+
 
 
 

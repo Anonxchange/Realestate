@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import {
+  ArrowRight,
   CalendarClock,
   ExternalLink,
   FileSignature,
@@ -12,12 +13,15 @@ import {
   Video,
 } from 'lucide-react';
 import {
+  CLOSING_STAGES,
   useFirebase,
+  type ClosingStage,
   type OfferRecord,
   type OfferStatus,
   type ShowingStatus,
   type ValuationStatus,
 } from '../context/FirebaseContext';
+import { ClosingMilestoneTracker } from './ClosingMilestoneTracker';
 import {
   ExecutedLoiPreviewModal,
   formatOfferCurrency,
@@ -51,7 +55,7 @@ export function AdminShowingsAndValuationsTab({
   } = useFirebase();
 
   const [offerDrafts, setOfferDrafts] = useState<
-    Record<string, { status: OfferStatus; note: string }>
+    Record<string, { status: OfferStatus; closingStage: ClosingStage; note: string }>
   >({});
   const [previewOffer, setPreviewOffer] = useState<OfferRecord | null>(null);
   const [openingPofId, setOpeningPofId] = useState<string | null>(null);
@@ -64,18 +68,35 @@ export function AdminShowingsAndValuationsTab({
   const [busyId, setBusyId] = useState<string | null>(null);
   const [notice, setNotice] = useState('');
 
-  async function handleSaveOffer(id: string) {
+  async function handleSaveOffer(id: string, overrideStage?: ClosingStage) {
     const existing = allAdminOffers.find((o) => o.id === id);
     if (!existing) return;
     const draft = offerDrafts[id] || {
       status: existing.status,
+      closingStage: existing.closingStage,
       note: existing.advisorNote,
     };
+    const nextStage = overrideStage ?? draft.closingStage;
+    const nextStatus: OfferStatus =
+      overrideStage && existing.status === 'submitted'
+        ? 'accepted'
+        : draft.status;
     setBusyId(id);
     setNotice('');
     try {
-      await updateOfferAdmin(id, draft.status, draft.note);
-      setNotice(`Offer ${existing.referenceNumber} updated to "${draft.status.replace('_', ' ')}".`);
+      await updateOfferAdmin(id, nextStatus, draft.note, nextStage);
+      setOfferDrafts((prev) => ({
+        ...prev,
+        [id]: {
+          status: nextStatus,
+          closingStage: nextStage,
+          note: draft.note,
+        },
+      }));
+      const stageMeta = CLOSING_STAGES.find((s) => s.key === nextStage);
+      setNotice(
+        `Offer ${existing.referenceNumber} updated · ${nextStatus.replace('_', ' ')} · Milestone: ${stageMeta?.label || nextStage}.`
+      );
     } finally {
       setBusyId(null);
     }
@@ -176,8 +197,19 @@ export function AdminShowingsAndValuationsTab({
             {allAdminOffers.map((offer) => {
               const draft = offerDrafts[offer.id] || {
                 status: offer.status,
+                closingStage: offer.closingStage,
                 note: offer.advisorNote,
               };
+              const currentStageIdx = Math.max(
+                0,
+                CLOSING_STAGES.findIndex((s) => s.key === draft.closingStage)
+              );
+              const nextStageObj =
+                currentStageIdx < CLOSING_STAGES.length - 1
+                  ? CLOSING_STAGES[currentStageIdx + 1]
+                  : null;
+              const currentStageMeta =
+                CLOSING_STAGES[currentStageIdx] || CLOSING_STAGES[0];
               const formattedOffer = formatOfferCurrency(
                 offer.offerAmount,
                 offer.currency
@@ -229,6 +261,12 @@ export function AdminShowingsAndValuationsTab({
                     </span>
                   </div>
 
+                  <ClosingMilestoneTracker
+                    stage={draft.closingStage}
+                    status={draft.status}
+                    compact
+                  />
+
                   {(offer.contingencies || offer.notes) && (
                     <p className="veloras-inquiry-message">
                       <strong>Contingencies:</strong> {offer.contingencies}
@@ -261,6 +299,28 @@ export function AdminShowingsAndValuationsTab({
                       </select>
                     </div>
                     <div className="single-field-wrapper">
+                      <label>Escrow &amp; Closing Milestone Stage</label>
+                      <select
+                        className="form-field w-select"
+                        value={draft.closingStage}
+                        onChange={(e) =>
+                          setOfferDrafts((prev) => ({
+                            ...prev,
+                            [offer.id]: {
+                              ...draft,
+                              closingStage: e.target.value as ClosingStage,
+                            },
+                          }))
+                        }
+                      >
+                        {CLOSING_STAGES.map((st, idx) => (
+                          <option key={st.key} value={st.key}>
+                            {idx + 1}. {st.label}
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+                    <div className="single-field-wrapper veloras-field-span-2">
                       <label>Managing Partner Response / Counter-Offer Terms</label>
                       <input
                         type="text"
@@ -286,6 +346,21 @@ export function AdminShowingsAndValuationsTab({
                     >
                       {busyId === offer.id ? 'Saving...' : 'Save Decision'}
                     </button>
+                    {nextStageObj &&
+                      draft.status !== 'declined' &&
+                      draft.status !== 'withdrawn' && (
+                        <button
+                          type="button"
+                          className="veloras-portal-outline-btn sm"
+                          disabled={busyId === offer.id}
+                          onClick={() =>
+                            void handleSaveOffer(offer.id, nextStageObj.key)
+                          }
+                        >
+                          <ArrowRight size={13} />
+                          <span>Advance to {nextStageObj.shortLabel}</span>
+                        </button>
+                      )}
                     <button
                       type="button"
                       className="veloras-portal-outline-btn sm"
@@ -315,20 +390,20 @@ export function AdminShowingsAndValuationsTab({
                           to: offer.buyerEmail,
                           name: offer.buyerName,
                           propertyTitle: offer.propertyTitle,
-                          subject: `Offer Update (${offer.referenceNumber}) — ${offer.propertyTitle}`,
-                          message: `Dear ${offer.buyerName},\n\nThank you for your Confidential Letter of Intent (${offer.referenceNumber}) in the amount of ${formattedOffer} for ${offer.propertyTitle} (${offer.propertyLocation}).\n\nCurrent Desk Status: ${draft.status
+                          subject: `Closing Update (${offer.referenceNumber}) — ${offer.propertyTitle}`,
+                          message: `Dear ${offer.buyerName},\n\nWe are pleased to share an update on your Confidential Letter of Intent (${offer.referenceNumber}) in the amount of ${formattedOffer} for ${offer.propertyTitle} (${offer.propertyLocation}).\n\nCurrent Desk Status: ${draft.status
                             .replace('_', ' ')
-                            .toUpperCase()}${
+                            .toUpperCase()}\nEscrow & Closing Stage: ${currentStageMeta.label} (${currentStageMeta.description})${
                             draft.note
                               ? `\n\nManaging Partner Terms / Notes:\n${draft.note}`
                               : ''
-                          }\n\nPlease reply directly or sign in to your Aurelian Private Client Portal to review the executed LOI record and next escrow steps.\n\nWarm regards,\nAurelian Acquisitions Desk`,
+                          }\n\nPlease sign in to your Aurelian Private Client Portal to track live closing milestones, executed LOI documents, and escrow settlement instructions.\n\nWarm regards,\nAurelian Acquisitions Desk`,
                           template: 'private_advisory',
                         })
                       }
                     >
                       <Mail size={13} />
-                      <span>Email Counter / Acceptance</span>
+                      <span>Email Milestone Update</span>
                     </button>
                     <button
                       type="button"

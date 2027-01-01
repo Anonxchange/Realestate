@@ -8,6 +8,7 @@ import {
   type VelorasProperty,
 } from '../data/velorasData';
 import { VelorasButton } from './VelorasButton';
+import { useCurrency } from '../context/CurrencyContext';
 
 interface FeaturedPropertiesSectionProps {
   properties?: VelorasProperty[];
@@ -26,6 +27,7 @@ export function FeaturedPropertiesSection({
   onSelectProperty,
   onViewMore,
 }: FeaturedPropertiesSectionProps) {
+  const { formatPropertyPrice } = useCurrency();
   const filterMatches = activeFilter
     ? [...liveProperties, ...properties].filter(
         (prop) =>
@@ -104,7 +106,9 @@ export function FeaturedPropertiesSection({
                         </div>
                         <div className="properties-content">
                           <div className="properties-price-wrapper">
-                            <p className="properties-price">{property.price}</p>
+                            <p className="properties-price">
+                              {formatPropertyPrice(property)}
+                            </p>
                             <p className="properties-name">{property.title}</p>
                           </div>
                           <div className="properties-infos">
@@ -174,6 +178,7 @@ export function PremiumPropertiesSection({
   liveProperties = [],
   onSelectProperty,
 }: PremiumPropertiesSectionProps) {
+  const { formatPropertyPrice } = useCurrency();
   const [showMore, setShowMore] = useState(false);
 
   const displayedProperties =
@@ -232,7 +237,9 @@ export function PremiumPropertiesSection({
                         <div className="premium-properties-content">
                           <div className="properties-content premium">
                             <div className="properties-price-wrapper">
-                              <p className="properties-price">{property.price}</p>
+                              <p className="properties-price">
+                                {formatPropertyPrice(property)}
+                              </p>
                               <p className="properties-name">{property.title}</p>
                             </div>
                             <div className="properties-infos">

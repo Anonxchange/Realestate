@@ -14,6 +14,7 @@ import {
   LicensePage,
 } from './components/BlogsLicenseCareersPages';
 import { CtaSection, FooterSection } from './components/CtaAndFooter';
+import { ComparePropertiesModal } from './components/ComparePropertiesModal';
 import { HeroAndBrand } from './components/HeroAndBrand';
 import { PrivacyPolicyPage, TermsOfServicePage } from './components/LegalPages';
 import { ListingPageView } from './components/ListingPages';
@@ -1038,6 +1039,8 @@ export function App() {
           onNavigateSection={handleNavigateSection}
         />
       )}
+
+      <ComparePropertiesModal onSelectProperty={handleOpenProperty} />
     </div>
   );
 }

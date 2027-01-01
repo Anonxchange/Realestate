@@ -13,6 +13,7 @@ import {
   Maximize2,
   MessageCircle,
   Ruler,
+  Scale,
   Settings2,
   Share2,
   Shield,
@@ -39,6 +40,7 @@ import {
   useFirebase,
   type ListingVisibility,
 } from '../context/FirebaseContext';
+import { useCurrency } from '../context/CurrencyContext';
 import { parsePropertyVideoUrl } from './ListingMediaManager';
 import { MortgageCalculator } from './MortgageCalculator';
 import { OfferLoiModal } from './OfferLoiModal';
@@ -175,6 +177,15 @@ export function PropertyDetailPage({
     hiddenCatalogIds,
     upsertAnyProperty,
   } = useFirebase();
+  const {
+    formatPropertyPrice,
+    getConvertedNumericPrice,
+    toggleCompareProperty,
+    isInCompare,
+  } = useCurrency();
+  const comparing = isInCompare(property.id);
+  const convertedMeta = getConvertedNumericPrice(property);
+  const displayPrice = formatPropertyPrice(property);
   const [heroIndex, setHeroIndex] = useState(0);
   const [lightboxIndex, setLightboxIndex] = useState<number | null>(null);
   const [copiedLink, setCopiedLink] = useState(false);
@@ -449,6 +460,16 @@ export function PropertyDetailPage({
                     />
                     <span>{isSaved ? 'Saved' : 'Save'}</span>
                   </button>
+                  <button
+                    type="button"
+                    className={`veloras-detail-action-btn${
+                      comparing ? ' is-comparing' : ''
+                    }`}
+                    onClick={() => toggleCompareProperty(property)}
+                  >
+                    <Scale size={15} />
+                    <span>{comparing ? 'Comparing' : 'Compare'}</span>
+                  </button>
                   {!isSold && (
                     <button
                       type="button"
@@ -722,7 +743,12 @@ export function PropertyDetailPage({
 
                   <div className="properties-price-wrapper">
                     <p className="properties-price style-02 veloras-detail-price-lg">
-                      {property.price}
+                      {displayPrice}
+                      {convertedMeta.isConverted && (
+                        <span className="veloras-detail-native-price-note">
+                          (Listed {property.price})
+                        </span>
+                      )}
                     </p>
                     <h1 className="properties-name style-02">
                       {property.title}
