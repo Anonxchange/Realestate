@@ -23,9 +23,9 @@ export const EMAIL_TEMPLATES: readonly EmailTemplateMeta[] = [
     accent: '#111eb2',
     defaultCtaLabel: 'Open Private Client Portal',
     defaultCtaPath: '/dashboard',
-    sampleSubject: 'Private Advisory Follow-Up — Velora’s Real Estate',
+    sampleSubject: 'Private Advisory Follow-Up — Aurelian Private Estates',
     sampleBody:
-      'Thank you for connecting with Velora’s Private Advisory Desk. I have reviewed your acquisition criteria and curated a tailored selection of residences aligned with your preferred architecture, privacy, and location goals.\n\nPlease reply directly to this email with your preferred time for a confidential briefing, or access your Private Client Portal below to review saved estates.',
+      'Thank you for connecting with the Aurelian Private Advisory Desk. I have reviewed your acquisition criteria and curated a tailored selection of residences aligned with your preferred architecture, privacy, and location goals.\n\nPlease reply directly to this email with your preferred time for a confidential briefing, or access your Private Client Portal below to review saved estates.',
   },
   {
     id: 'viewing',
@@ -47,7 +47,7 @@ export const EMAIL_TEMPLATES: readonly EmailTemplateMeta[] = [
     defaultCtaPath: '/dashboard',
     sampleSubject: 'Confidential Pocket Listing — Private Preview',
     sampleBody:
-      'Ahead of public marketing, we are extending an exclusive preview of a discreetly represented residence matching your portfolio mandate.\n\nFull floor plans, photography, and pricing guidance are available privately inside your Velora’s Client Portal. Because this estate is held strictly off-market, we kindly ask that details remain confidential.',
+      'Ahead of public marketing, we are extending an exclusive preview of a discreetly represented residence matching your portfolio mandate.\n\nFull floor plans, photography, and pricing guidance are available privately inside your Aurelian Client Portal. Because this estate is held strictly off-market, we kindly ask that details remain confidential.',
   },
   {
     id: 'receipt',
@@ -58,7 +58,7 @@ export const EMAIL_TEMPLATES: readonly EmailTemplateMeta[] = [
     defaultCtaPath: '/dashboard',
     sampleSubject: 'Official Brokerage Receipt & Escrow Confirmation',
     sampleBody:
-      'Please find confirmation that your official transaction receipt has been issued and archived in your Velora’s Private Client Portal.\n\nYou may inspect, print, or save a PDF copy of your receipt at any time from the Receipts & Documents tab inside your portal.',
+      'Please find confirmation that your official transaction receipt has been issued and archived in your Aurelian Private Client Portal.\n\nYou may inspect, print, or save a PDF copy of your receipt at any time from the Receipts & Documents tab inside your portal.',
   },
 ] as const;
 
@@ -139,10 +139,10 @@ export function EmailTemplateCanvas({
       <div className="veloras-email-inbox-strip" aria-label="Inbox appearance preview">
         <div className="veloras-email-inbox-tag">Inbox View</div>
         <div className="veloras-email-inbox-row">
-          <div className="veloras-email-inbox-avatar">V</div>
+          <div className="veloras-email-inbox-avatar">A</div>
           <div className="veloras-email-inbox-copy">
             <div className="veloras-email-inbox-top">
-              <strong>Velora&apos;s Advisory</strong>
+              <strong>Aurelian Private Estates</strong>
               <span>
                 {sentBadge
                   ? new Date(sentBadge.sentAt).toLocaleTimeString([], {
@@ -165,7 +165,7 @@ export function EmailTemplateCanvas({
         <div className="veloras-email-env-row">
           <span className="veloras-email-env-label">From</span>
           <span className="veloras-email-env-val">
-            Velora&apos;s Advisory &lt;{senderEmail || 'advisory@veloras.com'}&gt;
+            Aurelian Private Estates &lt;{senderEmail || 'advisory@aurelianestates.com'}&gt;
           </span>
         </div>
         <div className="veloras-email-env-row">
@@ -202,7 +202,7 @@ export function EmailTemplateCanvas({
         <div className="veloras-email-brand-head">
           <img
             src={VELORAS_ICONS.siteLogo}
-            alt="Velora's"
+            alt="Aurelian Private Estates"
             className="veloras-email-brand-logo"
           />
           <span
@@ -258,7 +258,7 @@ export function EmailTemplateCanvas({
 
           <div className="veloras-email-signature">
             <p className="veloras-email-sig-title">
-              Velora&apos;s Private Advisory Desk
+              Aurelian Private Advisory Desk
             </p>
             <p className="veloras-email-sig-meta">
               Direct Advisor: <span>{senderEmail}</span> &middot; +1 645 219
@@ -272,7 +272,7 @@ export function EmailTemplateCanvas({
 
         <div className="veloras-email-footer">
           <p>
-            &copy; {new Date().getFullYear()} Velora&apos;s Real Estate, Inc.
+            &copy; {new Date().getFullYear()} Aurelian Private Estates, Inc.
             Confidential client correspondence intended solely for the named
             recipient.
           </p>
@@ -354,7 +354,7 @@ export function EmailPreviewModal({
               <p className="veloras-email-modal-sub">
                 {isPostSend
                   ? `Exact branded email delivered to ${snapshot.to}`
-                  : 'Inspect your Velora’s letterhead, logo, and copy before dispatching to the client.'}
+                  : 'Inspect your Aurelian Private Estates letterhead, logo, and copy before dispatching to the client.'}
               </p>
             </div>
           </div>

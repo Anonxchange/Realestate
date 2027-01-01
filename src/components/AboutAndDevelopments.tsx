@@ -51,7 +51,7 @@ export function AboutAndDevelopments({
               <img
                 src={VELORAS_IMAGES.aboutVideoThumb}
                 loading="lazy"
-                alt="Veloras luxury architectural showcase"
+                alt="Aurelian Private Estates luxury architectural showcase"
                 className="about-video-thumbnail"
               />
               <a
@@ -76,7 +76,7 @@ export function AboutAndDevelopments({
           className="veloras-modal-backdrop"
           role="dialog"
           aria-modal="true"
-          aria-label="Veloras Architectural Film"
+          aria-label="Aurelian Private Estates Architectural Film"
           onClick={() => setVideoModalOpen(false)}
         >
           <div

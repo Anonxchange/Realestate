@@ -2087,7 +2087,7 @@ function generateUniqueMarketProperties(
 
       const description = `Positioned along ${resolvedStreet} in ${market.city}, this distinguished ${style.toLowerCase()} spans ${sqftNum.toLocaleString()} sq.ft with ${bedsNum} bedroom suites and ${bathsNum} full baths. Highlights include ${highlight}, complemented by ${market.vista}. Offered ${
         isRent ? 'for private luxury lease' : 'for private acquisition'
-      } in ${market.currency === '£' ? 'GBP (£)' : 'USD ($)'} exclusively through Velora’s.`;
+      } in ${market.currency === '£' ? 'GBP (£)' : 'USD ($)'} exclusively through Aurelian Private Estates.`;
 
       items.push({
         id,

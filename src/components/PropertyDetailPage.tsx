@@ -3,10 +3,12 @@ import {
   Building2,
   ChevronLeft,
   ChevronRight,
+  FileDown,
   Film,
   Hammer,
   Heart,
   Info,
+  Layers,
   Maximize2,
   Ruler,
   Settings2,
@@ -36,6 +38,9 @@ import {
   type ListingVisibility,
 } from '../context/FirebaseContext';
 import { parsePropertyVideoUrl } from './ListingMediaManager';
+import { MortgageCalculator } from './MortgageCalculator';
+import { PrivateShowingModal } from './PrivateShowingModal';
+import { PropertyBrochureModal } from './PropertyBrochureModal';
 import { PropertyMap } from './PropertyMap';
 import { VelorasButton } from './VelorasButton';
 
@@ -170,6 +175,8 @@ export function PropertyDetailPage({
   const [heroIndex, setHeroIndex] = useState(0);
   const [lightboxIndex, setLightboxIndex] = useState<number | null>(null);
   const [copiedLink, setCopiedLink] = useState(false);
+  const [brochureOpen, setBrochureOpen] = useState(false);
+  const [showingModalOpen, setShowingModalOpen] = useState(false);
   const [adminBusy, setAdminBusy] = useState(false);
   const [adminNotice, setAdminNotice] = useState('');
   const carouselRef = useRef<HTMLDivElement | null>(null);
@@ -396,7 +403,7 @@ export function PropertyDetailPage({
     },
     {
       icon: TrendingUp,
-      label: `${property.price} Veloras Est.`,
+      label: `${property.price} Aurelian Est.`,
     },
     {
       icon: Ruler,
@@ -437,6 +444,14 @@ export function PropertyDetailPage({
                       fill={isSaved ? 'currentColor' : 'none'}
                     />
                     <span>{isSaved ? 'Saved' : 'Save'}</span>
+                  </button>
+                  <button
+                    type="button"
+                    className="veloras-detail-action-btn"
+                    onClick={() => setBrochureOpen(true)}
+                  >
+                    <FileDown size={15} />
+                    <span>PDF Brochure</span>
                   </button>
                   <button
                     type="button"
@@ -748,12 +763,16 @@ export function PropertyDetailPage({
                   className="button w-variant-031e50b0-174e-214b-66e9-e61e6b69688c w-inline-block veloras-desktop-tour-cta"
                   onClick={(e) => {
                     e.preventDefault();
-                    onScheduleTour(property);
+                    if (isSold) {
+                      onScheduleTour(property);
+                    } else {
+                      setShowingModalOpen(true);
+                    }
                   }}
                 >
                   <div className="button-content w-variant-031e50b0-174e-214b-66e9-e61e6b69688c">
                     <p className="button-text w-variant-031e50b0-174e-214b-66e9-e61e6b69688c">
-                      {isSold ? 'Inquire About Similar Estates' : 'Schedule a Tour'}
+                      {isSold ? 'Inquire About Similar Estates' : 'Schedule Private Showing'}
                     </p>
                     <div className="button-icon-box">
                       <img
@@ -859,7 +878,32 @@ export function PropertyDetailPage({
                   </div>
                 )}
 
+                {property.floorPlans && property.floorPlans.length > 0 && (
+                  <div className="veloras-detail-videos-section">
+                    <h2 className="veloras-detail-videos-heading">
+                      <Layers size={20} aria-hidden="true" />
+                      <span>Architectural Floor Plans</span>
+                    </h2>
+                    <div className="veloras-detail-floorplans-grid">
+                      {property.floorPlans.map((fp) => (
+                        <figure
+                          key={fp.id}
+                          className="veloras-detail-floorplan-card"
+                        >
+                          <img src={fp.url} alt={fp.title} loading="lazy" />
+                          <figcaption>{fp.title}</figcaption>
+                        </figure>
+                      ))}
+                    </div>
+                  </div>
+                )}
+
                 <PropertyMap property={property} />
+
+                <MortgageCalculator
+                  property={property}
+                  onRequestPreQualification={onFinancingInquiry}
+                />
 
                 <h2>Property Features</h2>
                 <ul role="list">
@@ -971,9 +1015,24 @@ export function PropertyDetailPage({
                   <button
                     type="button"
                     className="veloras-agent-tour-btn"
-                    onClick={() => onScheduleTour(property)}
+                    onClick={() =>
+                      isSold
+                        ? onScheduleTour(property)
+                        : setShowingModalOpen(true)
+                    }
                   >
-                    Request Private Showing
+                    {isSold
+                      ? 'Inquire Similar Estates'
+                      : 'Book Showing or Video Tour'}
+                  </button>
+                  <button
+                    type="button"
+                    className="veloras-portal-outline-btn sm"
+                    style={{ width: '100%', marginTop: 10 }}
+                    onClick={() => setBrochureOpen(true)}
+                  >
+                    <FileDown size={14} />
+                    <span>Download Branded PDF Brochure</span>
                   </button>
                 </div>
               </div>
@@ -1101,15 +1160,17 @@ export function PropertyDetailPage({
         <button
           type="button"
           className="veloras-mobile-bar-tour"
-          onClick={() => onScheduleTour(property)}
+          onClick={() =>
+            isSold ? onScheduleTour(property) : setShowingModalOpen(true)
+          }
         >
           <span className="veloras-mobile-bar-tour-title">
-            {isSold ? 'Inquire similar' : 'Request a tour'}
+            {isSold ? 'Inquire similar' : 'Book a showing'}
           </span>
           <span className="veloras-mobile-bar-tour-sub">
             {isSold
               ? 'This estate is Sold Out'
-              : 'Private showing available today'}
+              : 'In-person or live video tour'}
           </span>
         </button>
       </div>
@@ -1195,6 +1256,16 @@ export function PropertyDetailPage({
           </div>
         </div>
       )}
+      <PropertyBrochureModal
+        property={brochureOpen ? property : null}
+        photos={allPhotos}
+        onClose={() => setBrochureOpen(false)}
+      />
+
+      <PrivateShowingModal
+        property={showingModalOpen ? property : null}
+        onClose={() => setShowingModalOpen(false)}
+      />
     </>
   );
 }

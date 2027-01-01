@@ -4,6 +4,7 @@ import {
   ArrowRight,
   Film,
   Image as ImageIcon,
+  Layers,
   Link as LinkIcon,
   RefreshCw,
   Star,
@@ -11,13 +12,14 @@ import {
   Upload,
 } from 'lucide-react';
 import { supabase } from '../supabase';
-import type { PropertyVideo } from '../data/velorasData';
+import type { PropertyFloorPlan, PropertyVideo } from '../data/velorasData';
 
 const STORAGE_BUCKET = 'listing-media';
 const MAX_IMAGE_BYTES = 12 * 1024 * 1024; // 12 MB
 const MAX_VIDEO_BYTES = 50 * 1024 * 1024; // 50 MB
 const MAX_GALLERY_PHOTOS = 20;
 const MAX_VIDEOS = 8;
+const MAX_FLOOR_PLANS = 10;
 
 const ALLOWED_IMAGE_TYPES: Readonly<Record<string, string>> = {
   'image/jpeg': 'jpg',
@@ -183,30 +185,37 @@ interface ListingMediaManagerProps {
   coverImage: string;
   gallery: string[];
   videos: PropertyVideo[];
+  floorPlans?: PropertyFloorPlan[];
   photoPresets: readonly PhotoPreset[];
   onChangeCover: (nextUrl: string) => void;
   onChangeGallery: (nextGallery: string[]) => void;
   onChangeVideos: (nextVideos: PropertyVideo[]) => void;
+  onChangeFloorPlans?: (nextFloorPlans: PropertyFloorPlan[]) => void;
 }
 
 export function ListingMediaManager({
   coverImage,
   gallery,
   videos,
+  floorPlans = [],
   photoPresets,
   onChangeCover,
   onChangeGallery,
   onChangeVideos,
+  onChangeFloorPlans,
 }: ListingMediaManagerProps) {
   const [uploadingCover, setUploadingCover] = useState(false);
   const [uploadingGallery, setUploadingGallery] = useState(false);
   const [replacingPhotoIdx, setReplacingPhotoIdx] = useState<number | null>(null);
   const [uploadingVideo, setUploadingVideo] = useState(false);
   const [replacingVideoId, setReplacingVideoId] = useState<string | null>(null);
+  const [uploadingFloorPlan, setUploadingFloorPlan] = useState(false);
 
   const [newPhotoUrl, setNewPhotoUrl] = useState('');
   const [newVideoTitle, setNewVideoTitle] = useState('');
   const [newVideoUrl, setNewVideoUrl] = useState('');
+  const [newFloorPlanTitle, setNewFloorPlanTitle] = useState('');
+  const [newFloorPlanUrl, setNewFloorPlanUrl] = useState('');
   const [dragTarget, setDragTarget] = useState<'gallery' | 'video' | null>(null);
   const [mediaNotice, setMediaNotice] = useState<{
     type: 'success' | 'error';
@@ -218,6 +227,7 @@ export function ListingMediaManager({
   const replacePhotoInputRef = useRef<HTMLInputElement | null>(null);
   const videoInputRef = useRef<HTMLInputElement | null>(null);
   const replaceVideoInputRef = useRef<HTMLInputElement | null>(null);
+  const floorPlanInputRef = useRef<HTMLInputElement | null>(null);
   const pendingReplacePhotoIdxRef = useRef<number | null>(null);
   const pendingReplaceVideoIdRef = useRef<string | null>(null);
 
@@ -495,16 +505,103 @@ export function ListingMediaManager({
     setMediaNotice({ type: 'success', text: 'Video link added to listing.' });
   }
 
+  async function handleFloorPlanUploads(files: FileList | null) {
+    if (!files || files.length === 0 || !onChangeFloorPlans) return;
+    const remaining = Math.max(0, MAX_FLOOR_PLANS - floorPlans.length);
+    if (remaining === 0) {
+      setMediaNotice({
+        type: 'error',
+        text: `Maximum ${MAX_FLOOR_PLANS} floor plans per property reached.`,
+      });
+      return;
+    }
+
+    setUploadingFloorPlan(true);
+    setMediaNotice(null);
+    const batch = Array.from(files).slice(0, remaining);
+    const added: PropertyFloorPlan[] = [];
+    const errors: string[] = [];
+
+    for (const file of batch) {
+      try {
+        const publicUrl = await uploadMediaFileToSupabase(file, 'image');
+        const cleanTitle = file.name
+          .replace(/\.[^.]+$/, '')
+          .replace(/[_-]+/g, ' ')
+          .trim()
+          .slice(0, 90);
+        added.push({
+          id: `fp-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
+          url: publicUrl,
+          title:
+            cleanTitle || `Level ${floorPlans.length + added.length + 1} Floor Plan`,
+        });
+      } catch (err) {
+        errors.push(
+          err instanceof Error ? err.message : `Failed to upload ${file.name}.`
+        );
+      }
+    }
+
+    if (added.length > 0) {
+      onChangeFloorPlans([...floorPlans, ...added].slice(0, MAX_FLOOR_PLANS));
+    }
+    if (errors.length > 0) {
+      setMediaNotice({ type: 'error', text: errors[0] });
+    } else if (added.length > 0) {
+      setMediaNotice({
+        type: 'success',
+        text: `Uploaded ${added.length} architectural floor ${
+          added.length === 1 ? 'plan' : 'plans'
+        }. Click Save Changes to publish.`,
+      });
+    }
+    setUploadingFloorPlan(false);
+    if (floorPlanInputRef.current) floorPlanInputRef.current.value = '';
+  }
+
+  function handleAddFloorPlanByUrl() {
+    if (!onChangeFloorPlans) return;
+    const trimmed = newFloorPlanUrl.trim();
+    if (!isSafeMediaUrl(trimmed)) {
+      setMediaNotice({
+        type: 'error',
+        text: 'Enter a valid floor plan image URL starting with https:// or /.',
+      });
+      return;
+    }
+    if (floorPlans.length >= MAX_FLOOR_PLANS) {
+      setMediaNotice({
+        type: 'error',
+        text: `Maximum ${MAX_FLOOR_PLANS} floor plans reached.`,
+      });
+      return;
+    }
+    onChangeFloorPlans([
+      ...floorPlans,
+      {
+        id: `fp-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+        url: trimmed,
+        title:
+          newFloorPlanTitle.trim().slice(0, 120) ||
+          `Level ${floorPlans.length + 1} Floor Plan`,
+      },
+    ]);
+    setNewFloorPlanTitle('');
+    setNewFloorPlanUrl('');
+    setMediaNotice({ type: 'success', text: 'Floor plan added to listing.' });
+  }
+
   return (
     <div className="veloras-media-studio">
       <div className="veloras-media-studio-head">
         <div>
           <h3 className="veloras-media-studio-title">
-            Property Media Studio — Images, Existing Gallery &amp; Videos
+            Property Media Studio — Photos, Videos &amp; Floor Plans
           </h3>
           <p className="veloras-media-studio-sub">
-            Upload new photos &amp; videos directly from your device, replace or
-            reorder existing photos, or attach YouTube/Vimeo architectural tours.
+            Upload new photos, walkthrough videos, and architectural floor plans
+            directly from your device, or replace and reorder existing media.
           </p>
         </div>
         <div className="veloras-media-counts">
@@ -514,6 +611,11 @@ export function ListingMediaManager({
           <span>
             <Film size={14} /> {videos.length} / {MAX_VIDEOS} Videos
           </span>
+          {onChangeFloorPlans && (
+            <span>
+              <Layers size={14} /> {floorPlans.length} / {MAX_FLOOR_PLANS} Plans
+            </span>
+          )}
         </div>
       </div>
 
@@ -611,7 +713,7 @@ export function ListingMediaManager({
 
             <div className="veloras-preset-picker" style={{ marginTop: 10 }}>
               <span className="veloras-preset-label">
-                Or quick-pick from Velora&apos;s Architectural Library:
+                Or quick-pick from Aurelian&apos;s Architectural Library:
               </span>
               <div className="veloras-preset-thumbs">
                 {photoPresets.map((preset) => (
@@ -953,6 +1055,110 @@ export function ListingMediaManager({
           </div>
         )}
       </div>
+
+      {/* 4. Architectural Floor Plans */}
+      {onChangeFloorPlans && (
+        <div className="veloras-media-block">
+          <input
+            ref={floorPlanInputRef}
+            type="file"
+            accept="image/jpeg,image/png,image/webp,image/avif"
+            multiple
+            style={{ display: 'none' }}
+            onChange={(e) => void handleFloorPlanUploads(e.target.files)}
+          />
+          <div className="veloras-media-block-head">
+            <span className="veloras-media-block-label">
+              4. Architectural Floor Plans (Shown on Property Page &amp; PDF Brochure)
+            </span>
+            <button
+              type="button"
+              className="veloras-portal-primary-btn sm"
+              disabled={uploadingFloorPlan}
+              onClick={() => floorPlanInputRef.current?.click()}
+            >
+              <Layers size={14} />
+              <span>
+                {uploadingFloorPlan
+                  ? 'Uploading Floor Plan...'
+                  : 'Upload Floor Plan Image'}
+              </span>
+            </button>
+          </div>
+
+          <div className="veloras-media-video-url-grid">
+            <input
+              type="text"
+              className="form-field w-input"
+              placeholder="Level label (e.g. Main Residence Ground Floor)"
+              maxLength={120}
+              value={newFloorPlanTitle}
+              onChange={(e) => setNewFloorPlanTitle(e.target.value)}
+              aria-label="Floor plan title"
+            />
+            <input
+              type="text"
+              className="form-field w-input"
+              placeholder="Floor plan image URL (https://...)"
+              maxLength={600}
+              value={newFloorPlanUrl}
+              onChange={(e) => setNewFloorPlanUrl(e.target.value)}
+              aria-label="Floor plan URL"
+            />
+            <button
+              type="button"
+              className="veloras-portal-outline-btn sm"
+              onClick={handleAddFloorPlanByUrl}
+            >
+              <LinkIcon size={14} />
+              <span>Add Plan URL</span>
+            </button>
+          </div>
+
+          {floorPlans.length > 0 && (
+            <div className="veloras-media-gallery-grid">
+              {floorPlans.map((fp) => (
+                <div key={fp.id} className="veloras-media-photo-card">
+                  <div className="veloras-media-photo-frame">
+                    <img src={fp.url} alt={fp.title} />
+                  </div>
+                  <div style={{ padding: 10, display: 'flex', flexDirection: 'column', gap: 8 }}>
+                    <input
+                      type="text"
+                      className="form-field w-input"
+                      style={{ height: 36, fontSize: 13 }}
+                      maxLength={120}
+                      value={fp.title}
+                      onChange={(e) =>
+                        onChangeFloorPlans(
+                          floorPlans.map((item) =>
+                            item.id === fp.id
+                              ? { ...item, title: e.target.value }
+                              : item
+                          )
+                        )
+                      }
+                    />
+                    <button
+                      type="button"
+                      className="veloras-media-icon-btn is-danger"
+                      style={{ alignSelf: 'flex-end' }}
+                      aria-label={`Remove floor plan ${fp.title}`}
+                      onClick={() =>
+                        onChangeFloorPlans(
+                          floorPlans.filter((item) => item.id !== fp.id)
+                        )
+                      }
+                    >
+                      <Trash2 size={13} />
+                    </button>
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
+      )}
     </div>
   );
 }

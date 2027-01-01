@@ -43,13 +43,15 @@ export function AboutPage() {
                 <img
                   src={VELORAS_PAGE_ASSETS.ceoAbout}
                   loading="lazy"
-                  alt="Victor Lane — CEO Velora's"
+                  alt="Victor Lane — CEO Aurelian Private Estates"
                   className="about-03-image"
                 />
                 <div className="about-03-image-overlay" />
                 <div className="about-author-info">
                   <p className="about-author-info-name">Victor Lane</p>
-                  <p className="about-author-info-designation">CEO Velora’s</p>
+                  <p className="about-author-info-designation">
+                    CEO, Aurelian Private Estates
+                  </p>
                 </div>
               </div>
 
@@ -66,9 +68,10 @@ export function AboutPage() {
                   </p>
                   <p className="about-03-content-subtitle">
                     Founded with a vision to elevate global luxury real estate
-                    advisory, Velora’s unites architectural curation, discreet
-                    off-market access, and cinema-grade storytelling for
-                    discerning homeowners and collectors worldwide.
+                    advisory, Aurelian Private Estates unites architectural
+                    curation, discreet off-market access, and cinema-grade
+                    storytelling for discerning homeowners and collectors
+                    worldwide.
                   </p>
                   <p className="about-03-content-subtitle">
                     Over two decades, our regional directors have guided
@@ -187,7 +190,7 @@ export function ContactPage({ prefilledMessage = '' }: ContactPageProps) {
       if (user?.emailVerified) {
         try {
           await createClientInquiry({
-            fullName: fullName.trim() || user.displayName || 'Veloras Client',
+            fullName: fullName.trim() || user.displayName || 'Private Client',
             email: email.trim() || user.email || '',
             service: topic || 'General Inquiry',
             location: phone ? `Phone: ${phone}` : '',
@@ -221,13 +224,15 @@ export function ContactPage({ prefilledMessage = '' }: ContactPageProps) {
                 <img
                   src={VELORAS_PAGE_ASSETS.ceoContact}
                   loading="lazy"
-                  alt="Victor Lane — CEO Velora's"
+                  alt="Victor Lane — CEO Aurelian Private Estates"
                   className="contact-image"
                 />
                 <div className="contact-image-overlay" />
                 <div className="contact-author-info">
                   <p className="contact-author-info-title">Victor Lane</p>
-                  <p className="contact-author-designation">CEO Velora’s</p>
+                  <p className="contact-author-designation">
+                    CEO, Aurelian Private Estates
+                  </p>
                 </div>
               </div>
 
@@ -306,8 +311,8 @@ export function ContactPage({ prefilledMessage = '' }: ContactPageProps) {
                                 <option value="Private Rental & Advisory">
                                   Private Rental &amp; Advisory
                                 </option>
-                                <option value="Careers at Velora's">
-                                  Careers at Velora&apos;s
+                                <option value="Careers at Aurelian Private Estates">
+                                  Careers at Aurelian Private Estates
                                 </option>
                               </select>
                             </div>

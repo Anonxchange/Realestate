@@ -140,7 +140,7 @@ export const VELORAS_AGENTS: VelorasAgent[] = [
     phone: '+1 645 219 1559',
     experience: '5 Years',
     rating: '4.5',
-    bio: "Leading Velora's European Riviera advisory, Sofia curates coastal villas, sea-view estates, and contemporary retreats from Monaco to Saint-Tropez and Malibu. Her multilingual background and private collector network deliver extraordinary outcomes for buyers and sellers alike.",
+    bio: "Leading Aurelian's European Riviera advisory, Sofia curates coastal villas, sea-view estates, and contemporary retreats from Monaco to Saint-Tropez and Malibu. Her multilingual background and private collector network deliver extraordinary outcomes for buyers and sellers alike.",
   },
   {
     slug: 'james-whitman',
@@ -186,7 +186,7 @@ export const VELORAS_AGENTS: VelorasAgent[] = [
     phone: '+1 645 219 1559',
     experience: '6 Years',
     rating: '4.5',
-    bio: 'Zoe leads luxury real estate valuation research, prime yield modeling, and neighborhood capital-appreciation forecasting across Europe and North America, equipping Velora’s clients with institutional-grade clarity.',
+    bio: 'Zoe leads luxury real estate valuation research, prime yield modeling, and neighborhood capital-appreciation forecasting across Europe and North America, equipping Aurelian’s clients with institutional-grade clarity.',
   },
 ];
 
@@ -341,7 +341,7 @@ export const VELORAS_CAREERS: VelorasCareerOpening[] = [
       'Prepare, structure, and negotiate high-value purchase agreements.',
       'Build and maintain long-term relationships with buyers, sellers, and developers.',
       'Stay informed on luxury market trends, comparable sales, and neighborhood dynamics.',
-      'Collaborate with Velora’s editorial marketing and operations teams.',
+      'Collaborate with Aurelian’s editorial marketing and operations teams.',
       'Ensure full compliance with all regional real estate regulations.',
     ],
     requirements: [
@@ -354,7 +354,7 @@ export const VELORAS_CAREERS: VelorasCareerOpening[] = [
     benefits: [
       'Industry-leading commission structure and performance incentives.',
       'In-house cinema, branding, and global syndication marketing studio.',
-      'Direct mentorship from Velora’s senior regional directors.',
+      'Direct mentorship from Aurelian’s senior regional directors.',
     ],
   },
   {

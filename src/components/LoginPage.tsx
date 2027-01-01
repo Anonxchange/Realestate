@@ -162,7 +162,7 @@ export function LoginPage({
           <a
             href="/"
             className="veloras-zauth-logo-link"
-            aria-label="Velora's Homepage"
+            aria-label="Aurelian Private Estates Homepage"
             onClick={(e) => {
               e.preventDefault();
               onBackHome();
@@ -170,7 +170,7 @@ export function LoginPage({
           >
             <img
               src={VELORAS_ICONS.siteLogo}
-              alt="Veloras"
+              alt="Aurelian Private Estates"
               className="veloras-zauth-logo"
             />
           </a>
@@ -179,7 +179,7 @@ export function LoginPage({
             type="button"
             className="veloras-zauth-back"
             onClick={onBackHome}
-            aria-label="Back to Velora's"
+            aria-label="Back to Aurelian Private Estates"
           >
             <ArrowLeft size={18} aria-hidden="true" />
           </button>
@@ -195,8 +195,8 @@ export function LoginPage({
 
         {isAdminMode && (
           <p className="veloras-zauth-admin-note">
-            Sign in with your authorized Velora&apos;s administrator account.
-            New accounts cannot be registered here.
+            Sign in with your authorized Aurelian Private Estates administrator
+            account. New accounts cannot be registered here.
           </p>
         )}
 
@@ -339,7 +339,7 @@ export function LoginPage({
           <p className="veloras-zauth-switch">
             {isSignUp ? (
               <>
-                Have a Velora&apos;s account?{' '}
+                Have an Aurelian account?{' '}
                 <button
                   type="button"
                   className="veloras-zauth-switch-btn"
@@ -356,7 +356,7 @@ export function LoginPage({
               </>
             ) : (
               <>
-                New to Velora&apos;s?{' '}
+                New to Aurelian?{' '}
                 <button
                   type="button"
                   className="veloras-zauth-switch-btn"
@@ -392,7 +392,7 @@ export function LoginPage({
         </div>
 
         <p className="veloras-zauth-legal">
-          By submitting, I accept Velora&apos;s{' '}
+          By submitting, I accept Aurelian Private Estates&apos;{' '}
           <a
             href="/license"
             onClick={(e) => {

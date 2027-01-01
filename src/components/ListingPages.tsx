@@ -7,6 +7,7 @@ import {
   type VelorasProperty,
 } from '../data/velorasData';
 import { LocationsSection } from './LocationsAndResults';
+import { SellerValuationSection } from './SellerValuationSection';
 
 export type ListingPageVariant = 'buy' | 'sell' | 'rent';
 
@@ -544,6 +545,8 @@ export function ListingPageView({
           </div>
         </div>
       </section>
+
+      {variant === 'sell' && <SellerValuationSection />}
 
       {config.showLocations && (
         <LocationsSection onSelectRegion={handleSelectRegion} />

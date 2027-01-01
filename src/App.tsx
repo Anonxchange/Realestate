@@ -123,20 +123,20 @@ function parsePathname(pathname: string): ParsedLocation {
 }
 
 const ROUTE_TITLES: Record<VelorasRoute, string> = {
-  '/': 'Veloras - Luxury Real Estate',
-  '/buy': 'Buy | Veloras - Luxury Real Estate',
-  '/sell': 'Sell | Veloras - Luxury Real Estate',
-  '/rent': 'Rent | Veloras - Luxury Real Estate',
-  '/new-development': 'New Development | Veloras - Luxury Real Estate',
-  '/about': 'About Us | Veloras - Luxury Real Estate',
-  '/contact': 'Contact | Veloras - Luxury Real Estate',
-  '/agents': 'Our Agents | Veloras - Luxury Real Estate',
-  '/blogs': 'Insight & Blogs | Veloras - Luxury Real Estate',
-  '/license': 'License | Veloras - Luxury Real Estate',
-  '/careers': 'Careers | Veloras - Luxury Real Estate',
-  '/login': 'Sign in | Veloras - Luxury Real Estate',
-  '/dashboard': 'Private Client Portal | Veloras',
-  '/admin': 'Admin Listing Studio | Veloras',
+  '/': 'Aurelian Private Estates — Luxury Real Estate',
+  '/buy': 'Buy | Aurelian Private Estates',
+  '/sell': 'Sell | Aurelian Private Estates',
+  '/rent': 'Rent | Aurelian Private Estates',
+  '/new-development': 'New Development | Aurelian Private Estates',
+  '/about': 'About Us | Aurelian Private Estates',
+  '/contact': 'Contact | Aurelian Private Estates',
+  '/agents': 'Our Advisors | Aurelian Private Estates',
+  '/blogs': 'Insight & Journal | Aurelian Private Estates',
+  '/license': 'Brokerage Licenses | Aurelian Private Estates',
+  '/careers': 'Careers | Aurelian Private Estates',
+  '/login': 'Sign in | Aurelian Private Estates',
+  '/dashboard': 'Private Client Portal | Aurelian Private Estates',
+  '/admin': 'Admin Listing Studio | Aurelian Private Estates',
 };
 
 const ROUTE_DEFAULT_SERVICE: Record<VelorasRoute, string> = {
@@ -474,15 +474,15 @@ export function App() {
 
   useEffect(() => {
     if (isNotFound) {
-      document.title = 'Page Not Found | Veloras';
+      document.title = 'Page Not Found | Aurelian Private Estates';
     } else if (locationState.route === '/properties' && activeProperty) {
-      document.title = `${activeProperty.title} | Veloras`;
+      document.title = `${activeProperty.title} | Aurelian Private Estates`;
     } else if (locationState.route === '/agent-detail' && activeAgent) {
-      document.title = `${activeAgent.name} | Veloras Agents`;
+      document.title = `${activeAgent.name} | Aurelian Advisors`;
     } else if (locationState.route === '/blog-detail' && activeBlog) {
-      document.title = `${activeBlog.title} | Veloras Insight`;
+      document.title = `${activeBlog.title} | Aurelian Insight`;
     } else if (locationState.route === '/career-detail' && activeCareer) {
-      document.title = `${activeCareer.title} | Veloras Careers`;
+      document.title = `${activeCareer.title} | Aurelian Careers`;
     } else if (locationState.route in ROUTE_TITLES) {
       document.title = ROUTE_TITLES[locationState.route as VelorasRoute];
     }
@@ -588,7 +588,7 @@ export function App() {
 
   const handleApplyCareer = useCallback((roleTitle: string) => {
     setPrefilledMessage(
-      `I would like to apply for the ${roleTitle} position at Velora’s. Please share the next steps to submit my portfolio and credentials.`
+      `I would like to apply for the ${roleTitle} position at Aurelian Private Estates. Please share the next steps to submit my portfolio and credentials.`
     );
     if (window.location.pathname !== '/contact') {
       window.history.pushState({}, '', '/contact');

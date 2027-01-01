@@ -121,6 +121,7 @@ create table if not exists public.listings (
   image text not null check (char_length(image) <= 600),
   gallery jsonb not null default '[]'::jsonb,
   videos jsonb not null default '[]'::jsonb,
+  floor_plans jsonb not null default '[]'::jsonb,
   location text not null check (char_length(location) between 2 and 160),
   description text not null default '' check (char_length(description) <= 2000),
   mls_number text check (mls_number is null or char_length(mls_number) <= 40),
@@ -131,6 +132,7 @@ create table if not exists public.listings (
 
 -- Safe idempotent upgrades if public.listings already exists
 alter table public.listings add column if not exists videos jsonb not null default '[]'::jsonb;
+alter table public.listings add column if not exists floor_plans jsonb not null default '[]'::jsonb;
 alter table public.listings drop constraint if exists listings_category_check;
 alter table public.listings add constraint listings_category_check check (
   category in (
@@ -444,4 +446,327 @@ drop policy if exists "listing_media_admin_delete" on storage.objects;
 create policy "listing_media_admin_delete" on storage.objects
   for delete to authenticated
   using (bucket_id = 'listing-media' and public.is_veloras_admin());
+
+-- ============================================================================
+-- Private Luxury Brokerage Upgrade Tables
+-- (NDA/POF Gate, Private Showings, Deal Room Documents, Sent Emails, Seller Valuations)
+-- ============================================================================
+
+-- 8. Off-Market NDA & Proof-of-Funds Verification ----------------------------
+create table if not exists public.off_market_access (
+  user_id uuid primary key references auth.users (id) on delete cascade,
+  full_name text not null default 'Private Client' check (char_length(full_name) <= 120),
+  email text not null check (char_length(email) <= 160),
+  nda_accepted boolean not null default false,
+  nda_signed_at timestamptz,
+  pof_url text not null default '' check (char_length(pof_url) <= 600),
+  pof_file_name text not null default '' check (char_length(pof_file_name) <= 180),
+  pof_status text not null default 'none' check (pof_status in ('none', 'submitted', 'verified')),
+  advisor_note text not null default '' check (char_length(advisor_note) <= 500),
+  updated_at timestamptz not null default now()
+);
+
+create or replace function public.enforce_off_market_access_write()
+returns trigger
+language plpgsql
+security definer
+set search_path = public
+as $$
+begin
+  if not public.is_veloras_admin() then
+    if new.pof_status = 'verified' then
+      new.pof_status := case when new.pof_url <> '' then 'submitted' else 'none' end;
+    end if;
+    if tg_op = 'UPDATE' then
+      new.advisor_note := old.advisor_note;
+    else
+      new.advisor_note := '';
+    end if;
+  end if;
+  new.updated_at := now();
+  return new;
+end;
+$$;
+
+drop trigger if exists trg_enforce_off_market_access_write on public.off_market_access;
+create trigger trg_enforce_off_market_access_write
+  before insert or update on public.off_market_access
+  for each row execute function public.enforce_off_market_access_write();
+
+-- 9. Private Showings & Live Video Tour Appointments -------------------------
+create table if not exists public.showings (
+  id text primary key check (char_length(id) between 1 and 120),
+  user_id uuid references auth.users (id) on delete set null,
+  client_name text not null check (char_length(client_name) between 1 and 120),
+  client_email text not null check (char_length(client_email) between 3 and 160),
+  client_phone text not null default '' check (char_length(client_phone) <= 40),
+  property_id text not null check (char_length(property_id) between 1 and 120),
+  property_title text not null check (char_length(property_title) between 2 and 180),
+  property_location text not null default '' check (char_length(property_location) <= 180),
+  preferred_date text not null check (char_length(preferred_date) between 4 and 40),
+  preferred_time text not null check (char_length(preferred_time) between 2 and 60),
+  tour_type text not null default 'in_person' check (tour_type in ('in_person', 'video')),
+  notes text not null default '' check (char_length(notes) <= 1500),
+  status text not null default 'requested' check (status in ('requested', 'confirmed', 'rescheduled', 'completed', 'cancelled')),
+  assigned_advisor text not null default 'Sofia Delgado' check (char_length(assigned_advisor) <= 120),
+  advisor_note text not null default '' check (char_length(advisor_note) <= 1000),
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now()
+);
+
+create index if not exists idx_showings_user on public.showings (user_id, created_at desc);
+create index if not exists idx_showings_created_at on public.showings (created_at desc);
+
+-- 10. Client Deal Room & Document Vault --------------------------------------
+create table if not exists public.client_documents (
+  id text primary key check (char_length(id) between 1 and 120),
+  client_uid uuid references auth.users (id) on delete set null,
+  client_email text not null check (char_length(client_email) between 3 and 160),
+  client_name text not null default 'Private Client' check (char_length(client_name) <= 120),
+  uploaded_by uuid references auth.users (id) on delete set null,
+  uploaded_by_role text not null default 'admin' check (uploaded_by_role in ('admin', 'client')),
+  category text not null default 'Contract & Agreement' check (char_length(category) <= 80),
+  title text not null check (char_length(title) between 2 and 180),
+  file_url text not null check (char_length(file_url) between 5 and 600),
+  file_name text not null default '' check (char_length(file_name) <= 200),
+  notes text not null default '' check (char_length(notes) <= 1000),
+  created_at timestamptz not null default now()
+);
+
+create index if not exists idx_client_documents_client on public.client_documents (client_uid, created_at desc);
+create index if not exists idx_client_documents_email on public.client_documents (lower(client_email));
+
+-- 11. Persistent Admin Sent Email Log ----------------------------------------
+create table if not exists public.sent_emails (
+  id text primary key check (char_length(id) between 1 and 120),
+  recipient_email text not null check (char_length(recipient_email) between 3 and 160),
+  recipient_name text not null default '' check (char_length(recipient_name) <= 120),
+  property_title text not null default '' check (char_length(property_title) <= 180),
+  subject text not null check (char_length(subject) between 1 and 200),
+  message text not null check (char_length(message) <= 6000),
+  template text not null default 'private_advisory' check (char_length(template) <= 40),
+  include_cta boolean not null default true,
+  cta_label text not null default '' check (char_length(cta_label) <= 120),
+  sender_email text not null default '' check (char_length(sender_email) <= 160),
+  sent_at timestamptz not null default now()
+);
+
+create index if not exists idx_sent_emails_sent_at on public.sent_emails (sent_at desc);
+
+-- 12. Confidential Seller Valuation Requests ---------------------------------
+create table if not exists public.seller_valuations (
+  id text primary key check (char_length(id) between 1 and 120),
+  user_id uuid references auth.users (id) on delete set null,
+  full_name text not null check (char_length(full_name) between 1 and 120),
+  email text not null check (char_length(email) between 3 and 160),
+  phone text not null default '' check (char_length(phone) <= 40),
+  property_address text not null check (char_length(property_address) between 3 and 220),
+  market_currency text not null default 'USD' check (market_currency in ('USD', 'GBP', 'CAD')),
+  estimated_value text not null default '' check (char_length(estimated_value) <= 80),
+  beds text not null default '' check (char_length(beds) <= 40),
+  baths text not null default '' check (char_length(baths) <= 40),
+  sqft text not null default '' check (char_length(sqft) <= 40),
+  timeline text not null default '3-6 Months' check (char_length(timeline) <= 60),
+  discreet_off_market boolean not null default true,
+  notes text not null default '' check (char_length(notes) <= 2000),
+  status text not null default 'new' check (status in ('new', 'reviewing', 'valuation_sent', 'listed')),
+  advisor_note text not null default '' check (char_length(advisor_note) <= 1000),
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now()
+);
+
+create index if not exists idx_seller_valuations_created_at on public.seller_valuations (created_at desc);
+
+-- Enable RLS on all upgrade tables
+alter table public.off_market_access enable row level security;
+alter table public.showings enable row level security;
+alter table public.client_documents enable row level security;
+alter table public.sent_emails enable row level security;
+alter table public.seller_valuations enable row level security;
+
+-- Off-Market Access policies
+drop policy if exists "off_market_access_select_own_or_admin" on public.off_market_access;
+create policy "off_market_access_select_own_or_admin" on public.off_market_access
+  for select using (user_id = auth.uid() or public.is_veloras_admin());
+
+drop policy if exists "off_market_access_insert_own_or_admin" on public.off_market_access;
+create policy "off_market_access_insert_own_or_admin" on public.off_market_access
+  for insert with check (user_id = auth.uid() or public.is_veloras_admin());
+
+drop policy if exists "off_market_access_update_own_or_admin" on public.off_market_access;
+create policy "off_market_access_update_own_or_admin" on public.off_market_access
+  for update using (user_id = auth.uid() or public.is_veloras_admin())
+  with check (user_id = auth.uid() or public.is_veloras_admin());
+
+-- Showings policies
+drop policy if exists "showings_select_owner_or_admin" on public.showings;
+create policy "showings_select_owner_or_admin" on public.showings
+  for select using (
+    public.is_veloras_admin()
+    or (
+      auth.uid() is not null
+      and (
+        user_id = auth.uid()
+        or lower(client_email) = lower(coalesce(auth.jwt() ->> 'email', ''))
+      )
+    )
+  );
+
+drop policy if exists "showings_insert_public_or_auth" on public.showings;
+create policy "showings_insert_public_or_auth" on public.showings
+  for insert with check (
+    status = 'requested'
+    and advisor_note = ''
+    and (user_id is null or user_id = auth.uid())
+  );
+
+drop policy if exists "showings_admin_update" on public.showings;
+create policy "showings_admin_update" on public.showings
+  for update using (public.is_veloras_admin()) with check (public.is_veloras_admin());
+
+drop policy if exists "showings_admin_delete" on public.showings;
+create policy "showings_admin_delete" on public.showings
+  for delete using (public.is_veloras_admin());
+
+-- Client Documents (Deal Room) policies
+drop policy if exists "client_documents_select_owner_or_admin" on public.client_documents;
+create policy "client_documents_select_owner_or_admin" on public.client_documents
+  for select using (
+    public.is_veloras_admin()
+    or (
+      auth.uid() is not null
+      and (
+        client_uid = auth.uid()
+        or lower(client_email) = lower(coalesce(auth.jwt() ->> 'email', ''))
+      )
+    )
+  );
+
+drop policy if exists "client_documents_insert_owner_or_admin" on public.client_documents;
+create policy "client_documents_insert_owner_or_admin" on public.client_documents
+  for insert with check (
+    public.is_veloras_admin()
+    or (
+      auth.uid() is not null
+      and client_uid = auth.uid()
+      and uploaded_by = auth.uid()
+      and uploaded_by_role = 'client'
+    )
+  );
+
+drop policy if exists "client_documents_delete_owner_or_admin" on public.client_documents;
+create policy "client_documents_delete_owner_or_admin" on public.client_documents
+  for delete using (
+    public.is_veloras_admin()
+    or (auth.uid() is not null and uploaded_by = auth.uid())
+  );
+
+-- Sent Emails policies (Admin only)
+drop policy if exists "sent_emails_admin_all" on public.sent_emails;
+create policy "sent_emails_admin_all" on public.sent_emails
+  for all using (public.is_veloras_admin()) with check (public.is_veloras_admin());
+
+-- Seller Valuations policies
+drop policy if exists "seller_valuations_insert_public" on public.seller_valuations;
+create policy "seller_valuations_insert_public" on public.seller_valuations
+  for insert with check (
+    status = 'new'
+    and advisor_note = ''
+    and (user_id is null or user_id = auth.uid())
+  );
+
+drop policy if exists "seller_valuations_select_owner_or_admin" on public.seller_valuations;
+create policy "seller_valuations_select_owner_or_admin" on public.seller_valuations
+  for select using (
+    public.is_veloras_admin()
+    or (auth.uid() is not null and user_id = auth.uid())
+  );
+
+drop policy if exists "seller_valuations_admin_update" on public.seller_valuations;
+create policy "seller_valuations_admin_update" on public.seller_valuations
+  for update using (public.is_veloras_admin()) with check (public.is_veloras_admin());
+
+drop policy if exists "seller_valuations_admin_delete" on public.seller_valuations;
+create policy "seller_valuations_admin_delete" on public.seller_valuations
+  for delete using (public.is_veloras_admin());
+
+-- Add new tables to Realtime publication (safe to re-run)
+do $$
+declare
+  tbl text;
+begin
+  foreach tbl in array array[
+    'off_market_access',
+    'showings',
+    'client_documents',
+    'sent_emails',
+    'seller_valuations'
+  ]
+  loop
+    if not exists (
+      select 1
+      from pg_publication_tables
+      where pubname = 'supabase_realtime'
+        and schemaname = 'public'
+        and tablename = tbl
+    ) then
+      execute format('alter publication supabase_realtime add table public.%I', tbl);
+    end if;
+  end loop;
+end
+$$;
+
+-- Private Storage Bucket: client-documents (Signed URLs only, Owner + Admin RLS)
+insert into storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
+values (
+  'client-documents',
+  'client-documents',
+  false,
+  15728640,
+  array[
+    'application/pdf',
+    'image/jpeg',
+    'image/png',
+    'image/webp'
+  ]
+)
+on conflict (id) do update
+set
+  public = excluded.public,
+  file_size_limit = excluded.file_size_limit,
+  allowed_mime_types = excluded.allowed_mime_types;
+
+drop policy if exists "client_docs_select_owner_or_admin" on storage.objects;
+create policy "client_docs_select_owner_or_admin" on storage.objects
+  for select to authenticated
+  using (
+    bucket_id = 'client-documents'
+    and (
+      public.is_veloras_admin()
+      or (storage.foldername(name))[1] = auth.uid()::text
+    )
+  );
+
+drop policy if exists "client_docs_insert_owner_or_admin" on storage.objects;
+create policy "client_docs_insert_owner_or_admin" on storage.objects
+  for insert to authenticated
+  with check (
+    bucket_id = 'client-documents'
+    and (
+      public.is_veloras_admin()
+      or (storage.foldername(name))[1] = auth.uid()::text
+    )
+  );
+
+drop policy if exists "client_docs_delete_owner_or_admin" on storage.objects;
+create policy "client_docs_delete_owner_or_admin" on storage.objects
+  for delete to authenticated
+  using (
+    bucket_id = 'client-documents'
+    and (
+      public.is_veloras_admin()
+      or (storage.foldername(name))[1] = auth.uid()::text
+    )
+  );
+
 

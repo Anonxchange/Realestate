@@ -29,6 +29,12 @@ export interface PropertyVideo {
   kind?: 'upload' | 'external';
 }
 
+export interface PropertyFloorPlan {
+  id: string;
+  url: string;
+  title: string;
+}
+
 export interface VelorasProperty {
   id: string;
   slug: string;
@@ -42,6 +48,7 @@ export interface VelorasProperty {
   image: string;
   gallery?: string[];
   videos?: PropertyVideo[];
+  floorPlans?: PropertyFloorPlan[];
   location: string;
   description: string;
   mlsNumber?: string;
@@ -585,7 +592,7 @@ export const TESTIMONIALS_LIST: VelorasTestimonial[] = [
     title:
       '“Three properties shown, one offer made, we accepted first time, truly extraordinary."',
     content:
-      '“Velora’s handled our acquisition with a level of care and precision I didn\'t know was possible in this market. The process was entirely seamless — from the first call to closing. We never once felt like a number. Three properties shown, one offer made, accepted first time, truly extraordinary."',
+      '“Aurelian Private Estates handled our acquisition with a level of care and precision I didn\'t know was possible in this market. The process was entirely seamless — from the first call to closing. We never once felt like a number. Three properties shown, one offer made, accepted first time, truly extraordinary."',
     author: 'Isabelle Fontaine',
     designation: 'VP of Haus',
     authorImage: '/assets/veloras/images/img-046-b03615f16e.webp',
@@ -596,7 +603,7 @@ export const TESTIMONIALS_LIST: VelorasTestimonial[] = [
     title:
       'Three properties viewed, one offer made, accepted on the first attempt, truly extraordinary.',
     content:
-      'Velora guided us through every step with remarkable professionalism and attention to detail. The entire experience felt effortless — from our first consultation to the final signature. We always felt genuinely valued. Four homes viewed, one offer submitted.',
+      'Aurelian guided us through every step with remarkable professionalism and attention to detail. The entire experience felt effortless — from our first consultation to the final signature. We always felt genuinely valued. Four homes viewed, one offer submitted.',
     author: 'Lucas Turner',
     designation: 'VP of GardHouse',
     authorImage: '/assets/veloras/images/img-047-df7f911153.webp',
@@ -607,7 +614,7 @@ export const TESTIMONIALS_LIST: VelorasTestimonial[] = [
     title:
       'Three properties shown, one offer submitted, accepted immediately, truly extraordinary.',
     content:
-      '"Working with Velora exceeded every expectation we had. Their expertise, communication, and dedication made every stage feel incredibly smooth — from the initial meeting to closing day. We felt supported throughout. Three homes toured."',
+      '"Working with Aurelian exceeded every expectation we had. Their expertise, communication, and dedication made every stage feel incredibly smooth — from the initial meeting to closing day. We felt supported throughout. Three homes toured."',
     author: 'Zoe Coleman',
     designation: 'VP of VINSMORE',
     authorImage: '/assets/veloras/images/img-048-0606d54371.webp',

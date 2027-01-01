@@ -65,7 +65,7 @@ export function ReceiptDocumentModal({
         <div className="veloras-receipt-toolbar no-print">
           <div className="veloras-receipt-toolbar-left">
             <ShieldCheck size={18} />
-            <span>Official Velora&apos;s Document · {receipt.receiptNumber}</span>
+            <span>Official Aurelian Document · {receipt.receiptNumber}</span>
           </div>
           <div className="veloras-receipt-toolbar-actions">
             {isAdmin && onEmailReceipt && (
@@ -103,7 +103,9 @@ export function ReceiptDocumentModal({
               <p className="veloras-receipt-brand-kicker">
                 PRIVATE LUXURY REAL ESTATE ADVISORY
               </p>
-              <h2 className="veloras-receipt-brand-name">Velora&apos;s Estates</h2>
+              <h2 className="veloras-receipt-brand-name">
+                Aurelian Private Estates
+              </h2>
               <p className="veloras-receipt-brand-sub">
                 United States ($) &amp; United Kingdom (£) Private Brokerage · +1 645 219 1559
               </p>
@@ -229,7 +231,7 @@ export function ReceiptDocumentModal({
               </p>
               <p className="veloras-receipt-notes-text">
                 {receipt.termsAndNotes?.trim() ||
-                  'This official receipt acknowledges the above real estate transaction record with Velora’s Private Real Estate Advisory. All deposits and closing funds are subject to the executed Purchase Agreement, Reservation Terms, or Tenancy Agreement governing the referenced property.'}
+                  'This official receipt acknowledges the above real estate transaction record with Aurelian Private Estates Advisory. All deposits and closing funds are subject to the executed Purchase Agreement, Reservation Terms, or Tenancy Agreement governing the referenced property.'}
               </p>
             </div>
 
@@ -237,7 +239,7 @@ export function ReceiptDocumentModal({
               <div className="veloras-receipt-auth-sig">
                 <CheckCircle2 size={18} />
                 <div>
-                  <strong>Authorized by Velora&apos;s Private Advisory</strong>
+                  <strong>Authorized by Aurelian Private Estates</strong>
                   <p>
                     Issued by {receipt.issuedByEmail} · Confidential Client Record
                   </p>
@@ -245,7 +247,7 @@ export function ReceiptDocumentModal({
               </div>
               <div className="veloras-receipt-doc-stamp">
                 <span>Ref ID: {receipt.id}</span>
-                <span>Velora&apos;s Private Real Estate</span>
+                <span>Aurelian Private Estates</span>
               </div>
             </footer>
           </div>

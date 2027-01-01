@@ -41,7 +41,7 @@ export class ErrorBoundary extends React.Component<
       return (
         <div className="veloras-error-boundary">
           <div className="veloras-error-boundary-card">
-            <p className="section-label">Velora&apos;s Advisory</p>
+            <p className="section-label">Aurelian Advisory</p>
             <h2 className="section-title" style={{ marginTop: '8px' }}>
               Something needs your attention
             </h2>

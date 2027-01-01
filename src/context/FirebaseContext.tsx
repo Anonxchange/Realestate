@@ -22,6 +22,7 @@ import {
   PREMIUM_PROPERTIES,
   PROPERTY_STATUS_OPTIONS,
   VELORAS_IMAGES,
+  type PropertyFloorPlan,
   type PropertyStatus,
   type PropertyVideo,
   type VelorasProperty,
@@ -185,6 +186,7 @@ export interface AdminListingInput {
   image: string;
   gallery: string[];
   videos?: PropertyVideo[];
+  floorPlans?: PropertyFloorPlan[];
   location: string;
   description: string;
   mlsNumber?: string;
@@ -206,6 +208,114 @@ export interface ClientInquiryRecord {
   updatedAt?: TimestampLike | null;
 }
 
+export type PofStatus = 'none' | 'submitted' | 'verified';
+
+export interface OffMarketAccessRecord {
+  userId: string;
+  fullName: string;
+  email: string;
+  ndaAccepted: boolean;
+  ndaSignedAt?: TimestampLike | null;
+  pofUrl: string;
+  pofFileName: string;
+  pofStatus: PofStatus;
+  advisorNote: string;
+  updatedAt?: TimestampLike | null;
+}
+
+export type ShowingTourType = 'in_person' | 'video';
+export type ShowingStatus =
+  | 'requested'
+  | 'confirmed'
+  | 'rescheduled'
+  | 'completed'
+  | 'cancelled';
+
+export interface ShowingRecord {
+  id: string;
+  userId?: string;
+  clientName: string;
+  clientEmail: string;
+  clientPhone: string;
+  propertyId: string;
+  propertyTitle: string;
+  propertyLocation: string;
+  preferredDate: string;
+  preferredTime: string;
+  tourType: ShowingTourType;
+  notes: string;
+  status: ShowingStatus;
+  assignedAdvisor: string;
+  advisorNote: string;
+  createdAt?: TimestampLike | null;
+  updatedAt?: TimestampLike | null;
+}
+
+export const DEAL_ROOM_CATEGORIES = [
+  'Contract & Agreement',
+  'Property Disclosure',
+  'Inspection & Survey',
+  'Escrow & Wire Instructions',
+  'Proof of Funds',
+  'Mortgage Pre-Approval',
+  'Government ID / KYC',
+  'Signed NDA',
+] as const;
+
+export type DealRoomCategory = (typeof DEAL_ROOM_CATEGORIES)[number];
+
+export interface ClientDocumentRecord {
+  id: string;
+  clientUid?: string;
+  clientEmail: string;
+  clientName: string;
+  uploadedBy?: string;
+  uploadedByRole: 'admin' | 'client';
+  category: string;
+  title: string;
+  fileUrl: string;
+  fileName: string;
+  notes: string;
+  createdAt?: TimestampLike | null;
+}
+
+export interface SentEmailRecord {
+  id: string;
+  recipientEmail: string;
+  recipientName: string;
+  propertyTitle: string;
+  subject: string;
+  message: string;
+  template: string;
+  includeCta: boolean;
+  ctaLabel: string;
+  senderEmail: string;
+  sentAt?: TimestampLike | null;
+}
+
+export type ValuationStatus = 'new' | 'reviewing' | 'valuation_sent' | 'listed';
+
+export interface SellerValuationRecord {
+  id: string;
+  userId?: string;
+  fullName: string;
+  email: string;
+  phone: string;
+  propertyAddress: string;
+  marketCurrency: 'USD' | 'GBP' | 'CAD';
+  estimatedValue: string;
+  beds: string;
+  baths: string;
+  sqft: string;
+  timeline: string;
+  discreetOffMarket: boolean;
+  notes: string;
+  status: ValuationStatus;
+  advisorNote: string;
+  createdAt?: TimestampLike | null;
+  updatedAt?: TimestampLike | null;
+}
+
 interface FirebaseContextValue {
   supabaseConfigured: boolean;
   authReady: boolean;
@@ -222,6 +332,15 @@ interface FirebaseContextValue {
   allAdminInquiries: ClientInquiryRecord[];
   myReceipts: ReceiptRecord[];
   allAdminReceipts: ReceiptRecord[];
+  myOffMarketAccess: OffMarketAccessRecord | null;
+  allAdminOffMarketAccess: OffMarketAccessRecord[];
+  myShowings: ShowingRecord[];
+  allAdminShowings: ShowingRecord[];
+  myDocuments: ClientDocumentRecord[];
+  allAdminDocuments: ClientDocumentRecord[];
+  allAdminClients: UserProfileRecord[];
+  allAdminSentEmails: SentEmailRecord[];
+  allAdminValuations: SellerValuationRecord[];
   authRedirectError: string;
   signIn: (loginHint?: string) => Promise<void>;
   signInWithRedirect: (loginHint?: string) => Promise<void>;
@@ -282,6 +401,81 @@ interface FirebaseContextValue {
     existing: ReceiptRecord
   ) => Promise<void>;
   deleteReceipt: (receiptId: string) => Promise<void>;
+  submitOffMarketNdaAndPof: (payload: {
+    fullName: string;
+    ndaAccepted: boolean;
+    pofFile?: File | null;
+  }) => Promise<OffMarketAccessRecord>;
+  verifyClientPofAdmin: (
+    targetUserId: string,
+    pofStatus: PofStatus,
+    advisorNote?: string
+  ) => Promise<void>;
+  createShowingRequest: (payload: {
+    clientName: string;
+    clientEmail: string;
+    clientPhone?: string;
+    propertyId: string;
+    propertyTitle: string;
+    propertyLocation: string;
+    preferredDate: string;
+    preferredTime: string;
+    tourType: ShowingTourType;
+    notes?: string;
+  }) => Promise<ShowingRecord>;
+  updateShowingAdmin: (
+    showingId: string,
+    updates: {
+      status: ShowingStatus;
+      assignedAdvisor: string;
+      advisorNote: string;
+      preferredDate?: string;
+      preferredTime?: string;
+    }
+  ) => Promise<void>;
+  deleteShowingAdmin: (showingId: string) => Promise<void>;
+  uploadClientDocument: (payload: {
+    clientUid?: string;
+    clientEmail: string;
+    clientName: string;
+    category: string;
+    title: string;
+    notes?: string;
+    file?: File | null;
+    externalUrl?: string;
+  }) => Promise<ClientDocumentRecord>;
+  deleteClientDocument: (docId: string) => Promise<void>;
+  resolveClientDocumentUrl: (fileUrl: string) => Promise<string>;
+  saveSentEmailRecord: (payload: {
+    recipientEmail: string;
+    recipientName: string;
+    propertyTitle: string;
+    subject: string;
+    message: string;
+    template: string;
+    includeCta: boolean;
+    ctaLabel: string;
+  }) => Promise<SentEmailRecord>;
+  submitSellerValuation: (payload: {
+    fullName: string;
+    email: string;
+    phone?: string;
+    propertyAddress: string;
+    marketCurrency: 'USD' | 'GBP' | 'CAD';
+    estimatedValue?: string;
+    beds?: string;
+    baths?: string;
+    sqft?: string;
+    timeline: string;
+    discreetOffMarket: boolean;
+    notes?: string;
+  }) => Promise<SellerValuationRecord>;
+  updateSellerValuationAdmin: (
+    valuationId: string,
+    status: ValuationStatus,
+    advisorNote: string
+  ) => Promise<void>;
+  deleteSellerValuationAdmin: (valuationId: string) => Promise<void>;
   refreshPublicListings: () => Promise<void>;
 }
 
@@ -391,10 +585,90 @@ function sanitizeVideos(raw: unknown): PropertyVideo[] {
   return results;
 }
 
-function isMissingVideosColumnError(message: string | undefined): boolean {
+function sanitizeFloorPlans(raw: unknown): PropertyFloorPlan[] {
+  if (!Array.isArray(raw)) return [];
+  const results: PropertyFloorPlan[] = [];
+  for (let i = 0; i < raw.length && results.length < 10; i++) {
+    const item = raw[i];
+    if (!item || typeof item !== 'object') continue;
+    const rec = item as Record<string, unknown>;
+    const rawUrl = typeof rec.url === 'string' ? rec.url : '';
+    const safeUrl = sanitizeUrl(rawUrl, '');
+    if (!safeUrl) continue;
+    const rawTitle =
+      typeof rec.title === 'string' && rec.title.trim()
+        ? rec.title.trim().slice(0, 120)
+        : `Floor Plan ${results.length + 1}`;
+    const rawId =
+      typeof rec.id === 'string' && rec.id.trim()
+        ? sanitizeId(rec.id)
+        : `fp-${i + 1}-${Date.now()}`;
+    results.push({ id: rawId, url: safeUrl, title: rawTitle });
+  }
+  return results;
+}
+
+function isMissingOptionalColumnError(message: string | undefined): boolean {
   if (!message) return false;
   const lower = message.toLowerCase();
-  return lower.includes('videos') && (lower.includes('column') || lower.includes('schema cache'));
+  return (
+    (lower.includes('videos') || lower.includes('floor_plans')) &&
+    (lower.includes('column') || lower.includes('schema cache'))
+  );
+}
+
+const CLIENT_DOC_BUCKET = 'client-documents';
+const CLIENT_DOC_MAX_BYTES = 15 * 1024 * 1024; // 15 MB
+const ALLOWED_CLIENT_DOC_TYPES: Readonly<Record<string, string>> = {
+  'application/pdf': 'pdf',
+  'image/jpeg': 'jpg',
+  'image/jpg': 'jpg',
+  'image/png': 'png',
+  'image/webp': 'webp',
+};
+
+async function uploadPrivateClientDocFile(
+  file: File,
+  folderPrefix: string
+): Promise<{ storageRef: string; fileName: string }> {
+  const client = assertSupabaseClient();
+  const extFromType = ALLOWED_CLIENT_DOC_TYPES[file.type.toLowerCase()];
+  const match = file.name.toLowerCase().match(/\.([a-z0-9]+)$/);
+  const extFromName = match ? match[1] : '';
+  const validExts = new Set(Object.values(ALLOWED_CLIENT_DOC_TYPES));
+  const ext = extFromType || (validExts.has(extFromName) ? extFromName : '');
+  if (!ext) {
+    throw new Error('Unsupported document format. Upload a PDF, JPG, PNG, or WebP file.');
+  }
+  if (file.size > CLIENT_DOC_MAX_BYTES) {
+    throw new Error(`"${file.name}" exceeds the 15 MB secure document upload limit.`);
+  }
+  const rand =
+    typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function'
+      ? crypto.randomUUID().slice(0, 12)
+      : Math.random().toString(36).slice(2, 12);
+  const safePrefix = folderPrefix.replace(/[^a-zA-Z0-9_-]/g, '');
+  const objectPath = `${safePrefix}/${Date.now()}-${rand}.${ext}`;
+  const { error } = await client.storage
+    .from(CLIENT_DOC_BUCKET)
+    .upload(objectPath, file, {
+      cacheControl: '3600',
+      contentType:
+        file.type || (ext === 'pdf' ? 'application/pdf' : `image/${ext}`),
+      upsert: false,
+    });
+  if (error) {
+    if (/bucket.*not found|row-level security|not authorized/i.test(error.message)) {
+      throw new Error(
+        'Private Storage bucket "client-documents" needs to be initialized. Run the SQL upgrade block in Supabase SQL Editor first.'
+      );
+    }
+    throw new Error(error.message);
+  }
+  return {
+    storageRef: `storage://${CLIENT_DOC_BUCKET}/${objectPath}`,
+    fileName: file.name.slice(0, 180),
+  };
 }
 
 function mapRowToAdminListing(row: Record<string, unknown>): AdminListingRecord {
@@ -409,6 +683,7 @@ function mapRowToAdminListing(row: Record<string, unknown>): AdminListingRecord 
       ? rawGallery.filter((x): x is string => typeof x === 'string')
       : [image];
   const videos = sanitizeVideos(row.videos);
+  const floorPlans = sanitizeFloorPlans(row.floor_plans ?? row.floorPlans);
 
   return {
     id,
@@ -425,6 +700,7 @@ function mapRowToAdminListing(row: Record<string, unknown>): AdminListingRecord 
     image,
     gallery,
     videos,
+    floorPlans,
     location: String(row.location || 'Beverly Hills, CA'),
     description: String(row.description || ''),
     mlsNumber: row.mls_number
@@ -435,6 +711,154 @@ function mapRowToAdminListing(row: Record<string, unknown>): AdminListingRecord 
     createdBy: String(row.created_by ?? row.createdBy ?? ''),
     createdAt: toTimestampLike(row.created_at ?? row.createdAt),
     updatedAt: toTimestampLike(row.updated_at ?? row.updatedAt),
+  };
+}
+
+function mapRowToOffMarketAccess(
+  row: Record<string, unknown>
+): OffMarketAccessRecord {
+  const rawStatus = String(row.pof_status ?? row.pofStatus ?? 'none');
+  const pofStatus: PofStatus =
+    rawStatus === 'verified' || rawStatus === 'submitted' ? rawStatus : 'none';
+  return {
+    userId: String(row.user_id ?? row.userId ?? ''),
+    fullName: String(row.full_name ?? row.fullName ?? 'Private Client'),
+    email: String(row.email || '').toLowerCase(),
+    ndaAccepted: Boolean(row.nda_accepted ?? row.ndaAccepted),
+    ndaSignedAt: toTimestampLike(row.nda_signed_at ?? row.ndaSignedAt),
+    pofUrl: String(row.pof_url ?? row.pofUrl ?? ''),
+    pofFileName: String(row.pof_file_name ?? row.pofFileName ?? ''),
+    pofStatus,
+    advisorNote: String(row.advisor_note ?? row.advisorNote ?? ''),
+    updatedAt: toTimestampLike(row.updated_at ?? row.updatedAt),
+  };
+}
+
+function mapRowToShowing(row: Record<string, unknown>): ShowingRecord {
+  const rawType = String(row.tour_type ?? row.tourType ?? 'in_person');
+  const tourType: ShowingTourType = rawType === 'video' ? 'video' : 'in_person';
+  const rawStatus = String(row.status || 'requested');
+  const validStatuses: ShowingStatus[] = [
+    'requested',
+    'confirmed',
+    'rescheduled',
+    'completed',
+    'cancelled',
+  ];
+  const status: ShowingStatus = validStatuses.includes(rawStatus as ShowingStatus)
+    ? (rawStatus as ShowingStatus)
+    : 'requested';
+  return {
+    id: String(row.id || ''),
+    userId: row.user_id ? String(row.user_id) : undefined,
+    clientName: String(row.client_name ?? row.clientName ?? 'Private Client'),
+    clientEmail: String(row.client_email ?? row.clientEmail ?? '').toLowerCase(),
+    clientPhone: String(row.client_phone ?? row.clientPhone ?? ''),
+    propertyId: String(row.property_id ?? row.propertyId ?? ''),
+    propertyTitle: String(row.property_title ?? row.propertyTitle ?? 'Residence'),
+    propertyLocation: String(row.property_location ?? row.propertyLocation ?? ''),
+    preferredDate: String(row.preferred_date ?? row.preferredDate ?? ''),
+    preferredTime: String(row.preferred_time ?? row.preferredTime ?? ''),
+    tourType,
+    notes: String(row.notes || ''),
+    status,
+    assignedAdvisor: String(row.assigned_advisor ?? row.assignedAdvisor ?? 'Sofia Delgado'),
+    advisorNote: String(row.advisor_note ?? row.advisorNote ?? ''),
+    createdAt: toTimestampLike(row.created_at ?? row.createdAt),
+    updatedAt: toTimestampLike(row.updated_at ?? row.updatedAt),
+  };
+}
+
+function mapRowToClientDocument(
+  row: Record<string, unknown>
+): ClientDocumentRecord {
+  return {
+    id: String(row.id || ''),
+    clientUid: row.client_uid ? String(row.client_uid) : undefined,
+    clientEmail: String(row.client_email ?? row.clientEmail ?? '').toLowerCase(),
+    clientName: String(row.client_name ?? row.clientName ?? 'Private Client'),
+    uploadedBy: row.uploaded_by ? String(row.uploaded_by) : undefined,
+    uploadedByRole:
+      (row.uploaded_by_role ?? row.uploadedByRole) === 'client'
+        ? 'client'
+        : 'admin',
+    category: String(row.category || 'Contract & Agreement'),
+    title: String(row.title || 'Private Document'),
+    fileUrl: String(row.file_url ?? row.fileUrl ?? ''),
+    fileName: String(row.file_name ?? row.fileName ?? ''),
+    notes: String(row.notes || ''),
+    createdAt: toTimestampLike(row.created_at ?? row.createdAt),
+  };
+}
+
+function mapRowToSentEmail(row: Record<string, unknown>): SentEmailRecord {
+  return {
+    id: String(row.id || ''),
+    recipientEmail: String(row.recipient_email ?? row.recipientEmail ?? ''),
+    recipientName: String(row.recipient_name ?? row.recipientName ?? ''),
+    propertyTitle: String(row.property_title ?? row.propertyTitle ?? ''),
+    subject: String(row.subject || ''),
+    message: String(row.message || ''),
+    template: String(row.template || 'private_advisory'),
+    includeCta: Boolean(row.include_cta ?? row.includeCta ?? true),
+    ctaLabel: String(row.cta_label ?? row.ctaLabel ?? ''),
+    senderEmail: String(row.sender_email ?? row.senderEmail ?? ''),
+    sentAt: toTimestampLike(row.sent_at ?? row.sentAt),
+  };
+}
+
+function mapRowToSellerValuation(
+  row: Record<string, unknown>
+): SellerValuationRecord {
+  const rawCurr = String(row.market_currency ?? row.marketCurrency ?? 'USD');
+  const marketCurrency: 'USD' | 'GBP' | 'CAD' =
+    rawCurr === 'GBP' || rawCurr === 'CAD' ? rawCurr : 'USD';
+  const rawStatus = String(row.status || 'new');
+  const validStatuses: ValuationStatus[] = [
+    'new',
+    'reviewing',
+    'valuation_sent',
+    'listed',
+  ];
+  const status: ValuationStatus = validStatuses.includes(
+    rawStatus as ValuationStatus
+  )
+    ? (rawStatus as ValuationStatus)
+    : 'new';
+  return {
+    id: String(row.id || ''),
+    userId: row.user_id ? String(row.user_id) : undefined,
+    fullName: String(row.full_name ?? row.fullName ?? 'Property Owner'),
+    email: String(row.email || '').toLowerCase(),
+    phone: String(row.phone || ''),
+    propertyAddress: String(row.property_address ?? row.propertyAddress ?? ''),
+    marketCurrency,
+    estimatedValue: String(row.estimated_value ?? row.estimatedValue ?? ''),
+    beds: String(row.beds || ''),
+    baths: String(row.baths || ''),
+    sqft: String(row.sqft || ''),
+    timeline: String(row.timeline || '3-6 Months'),
+    discreetOffMarket: Boolean(
+      row.discreet_off_market ?? row.discreetOffMarket ?? true
+    ),
+    notes: String(row.notes || ''),
+    status,
+    advisorNote: String(row.advisor_note ?? row.advisorNote ?? ''),
+    createdAt: toTimestampLike(row.created_at ?? row.createdAt),
+    updatedAt: toTimestampLike(row.updated_at ?? row.updatedAt),
+  };
+}
+
+function mapRowToProfile(row: Record<string, unknown>): UserProfileRecord {
+  return {
+    uid: String(row.id || ''),
+    displayName: String(row.display_name || 'Private Client'),
+    email: String(row.email || '').toLowerCase(),
+    phone: String(row.phone || ''),
+    preferredRegions: String(row.preferred_regions || ''),
+    budgetRange: String(row.budget_range || ''),
+    createdAt: toTimestampLike(row.created_at),
+    updatedAt: toTimestampLike(row.updated_at),
   };
 }
 
@@ -585,6 +1009,26 @@ export function FirebaseProvider({ children }: { children: React.ReactNode }) {
   >([]);
   const [myReceipts, setMyReceipts] = useState<ReceiptRecord[]>([]);
   const [allAdminReceipts, setAllAdminReceipts] = useState<ReceiptRecord[]>([]);
+  const [myOffMarketAccess, setMyOffMarketAccess] =
+    useState<OffMarketAccessRecord | null>(null);
+  const [allAdminOffMarketAccess, setAllAdminOffMarketAccess] = useState<
+    OffMarketAccessRecord[]
+  >([]);
+  const [myShowings, setMyShowings] = useState<ShowingRecord[]>([]);
+  const [allAdminShowings, setAllAdminShowings] = useState<ShowingRecord[]>([]);
+  const [myDocuments, setMyDocuments] = useState<ClientDocumentRecord[]>([]);
+  const [allAdminDocuments, setAllAdminDocuments] = useState<
+    ClientDocumentRecord[]
+  >([]);
+  const [allAdminClients, setAllAdminClients] = useState<UserProfileRecord[]>(
+    []
+  );
+  const [allAdminSentEmails, setAllAdminSentEmails] = useState<
+    SentEmailRecord[]
+  >([]);
+  const [allAdminValuations, setAllAdminValuations] = useState<
+    SellerValuationRecord[]
+  >([]);
   const [authRedirectError, setAuthRedirectError] = useState('');
 
   // Subscribe to Supabase Auth state
@@ -708,6 +1152,15 @@ export function FirebaseProvider({ children }: { children: React.ReactNode }) {
       setAllAdminInquiries([]);
       setMyReceipts([]);
       setAllAdminReceipts([]);
+      setMyOffMarketAccess(null);
+      setAllAdminOffMarketAccess([]);
+      setMyShowings([]);
+      setAllAdminShowings([]);
+      setMyDocuments([]);
+      setAllAdminDocuments([]);
+      setAllAdminClients([]);
+      setAllAdminSentEmails([]);
+      setAllAdminValuations([]);
       return;
     }
 
@@ -883,6 +1336,67 @@ export function FirebaseProvider({ children }: { children: React.ReactNode }) {
         )
       );
     }
+
+    // Load optional upgrade tables gracefully (never fail if SQL upgrade hasn't been applied yet)
+    const safeEmail = userEmail
+      ? userEmail.toLowerCase().replace(/[^a-z0-9@._+-]/g, '')
+      : '';
+    const [ndaRes, showingsRes, docsRes] = await Promise.all([
+      supabase
+        .from('off_market_access')
+        .select('*')
+        .eq('user_id', uid)
+        .maybeSingle()
+        .then((res) => res, () => ({ data: null, error: true })),
+      isUuid(uid)
+        ? supabase
+            .from('showings')
+            .select('*')
+            .or(
+              safeEmail
+                ? `user_id.eq.${uid},client_email.eq.${safeEmail}`
+                : `user_id.eq.${uid}`
+            )
+            .order('created_at', { ascending: false })
+            .limit(40)
+            .then((res) => res, () => ({ data: null, error: true }))
+        : Promise.resolve({ data: null, error: null }),
+      isUuid(uid)
+        ? supabase
+            .from('client_documents')
+            .select('*')
+            .or(
+              safeEmail
+                ? `client_uid.eq.${uid},client_email.eq.${safeEmail}`
+                : `client_uid.eq.${uid}`
+            )
+            .order('created_at', { ascending: false })
+            .limit(50)
+            .then((res) => res, () => ({ data: null, error: true }))
+        : Promise.resolve({ data: null, error: null }),
+    ]);
+
+    if (!ndaRes.error && ndaRes.data) {
+      setMyOffMarketAccess(
+        mapRowToOffMarketAccess(ndaRes.data as Record<string, unknown>)
+      );
+    } else if (!ndaRes.error && !ndaRes.data) {
+      setMyOffMarketAccess(null);
+    }
+    if (!showingsRes.error && Array.isArray(showingsRes.data)) {
+      setMyShowings(
+        showingsRes.data.map((r) =>
+          mapRowToShowing(r as Record<string, unknown>)
+        )
+      );
+    }
+    if (!docsRes.error && Array.isArray(docsRes.data)) {
+      setMyDocuments(
+        docsRes.data.map((r) =>
+          mapRowToClientDocument(r as Record<string, unknown>)
+        )
+      );
+    }
   }, [uid, emailVerified, userEmail]);
 
   useEffect(() => {
@@ -909,6 +1423,21 @@ export function FirebaseProvider({ children }: { children: React.ReactNode }) {
       )
       .on(
         'postgres_changes',
+        { event: '*', schema: 'public', table: 'off_market_access' },
+        () => void loadClientData()
+      )
+      .on(
+        'postgres_changes',
+        { event: '*', schema: 'public', table: 'showings' },
+        () => void loadClientData()
+      )
+      .on(
+        'postgres_changes',
+        { event: '*', schema: 'public', table: 'client_documents' },
+        () => void loadClientData()
+      )
+      .on(
+        'postgres_changes',
         { event: '*', schema: 'public', table: 'listings' },
         () => {
           void loadClientData();
@@ -926,28 +1455,74 @@ export function FirebaseProvider({ children }: { children: React.ReactNode }) {
   const loadAdminData = useCallback(async () => {
     if (!supabase || !uid || !isAdmin) return;
 
-    const [listingsRes, inquiriesRes, hiddenRes, receiptsRes] =
-      await Promise.all([
-        supabase
-          .from('listings')
-          .select('*')
-          .order('updated_at', { ascending: false })
-          .limit(500),
-        supabase
-          .from('inquiries')
-          .select('*')
-          .order('created_at', { ascending: false })
-          .limit(80),
-        supabase
-          .from('hidden_catalog')
-          .select('listing_id, hidden')
-          .limit(500),
-        supabase
-          .from('receipts')
-          .select('*')
-          .order('created_at', { ascending: false })
-          .limit(100),
-      ]);
+    const [
+      listingsRes,
+      inquiriesRes,
+      hiddenRes,
+      receiptsRes,
+      clientsRes,
+      ndaAllRes,
+      showingsAllRes,
+      docsAllRes,
+      emailsAllRes,
+      valuationsAllRes,
+    ] = await Promise.all([
+      supabase
+        .from('listings')
+        .select('*')
+        .order('updated_at', { ascending: false })
+        .limit(500),
+      supabase
+        .from('inquiries')
+        .select('*')
+        .order('created_at', { ascending: false })
+        .limit(80),
+      supabase
+        .from('hidden_catalog')
+        .select('listing_id, hidden')
+        .limit(500),
+      supabase
+        .from('receipts')
+        .select('*')
+        .order('created_at', { ascending: false })
+        .limit(100),
+      supabase
+        .from('profiles')
+        .select('*')
+        .order('created_at', { ascending: false })
+        .limit(200)
+        .then((res) => res, () => ({ data: null, error: true })),
+      supabase
+        .from('off_market_access')
+        .select('*')
+        .order('updated_at', { ascending: false })
+        .limit(200)
+        .then((res) => res, () => ({ data: null, error: true })),
+      supabase
+        .from('showings')
+        .select('*')
+        .order('created_at', { ascending: false })
+        .limit(120)
+        .then((res) => res, () => ({ data: null, error: true })),
+      supabase
+        .from('client_documents')
+        .select('*')
+        .order('created_at', { ascending: false })
+        .limit(200)
+        .then((res) => res, () => ({ data: null, error: true })),
+      supabase
+        .from('sent_emails')
+        .select('*')
+        .order('sent_at', { ascending: false })
+        .limit(100)
+        .then((res) => res, () => ({ data: null, error: true })),
+      supabase
+        .from('seller_valuations')
+        .select('*')
+        .order('created_at', { ascending: false })
+        .limit(100)
+        .then((res) => res, () => ({ data: null, error: true })),
+    ]);
 
     if (!listingsRes.error && Array.isArray(listingsRes.data)) {
       const mapped = listingsRes.data.map((r) =>
@@ -985,6 +1560,54 @@ export function FirebaseProvider({ children }: { children: React.ReactNode }) {
         )
       );
     }
+
+    if (!clientsRes.error && Array.isArray(clientsRes.data)) {
+      setAllAdminClients(
+        clientsRes.data.map((r) =>
+          mapRowToProfile(r as Record<string, unknown>)
+        )
+      );
+    }
+
+    if (!ndaAllRes.error && Array.isArray(ndaAllRes.data)) {
+      setAllAdminOffMarketAccess(
+        ndaAllRes.data.map((r) =>
+          mapRowToOffMarketAccess(r as Record<string, unknown>)
+        )
+      );
+    }
+
+    if (!showingsAllRes.error && Array.isArray(showingsAllRes.data)) {
+      setAllAdminShowings(
+        showingsAllRes.data.map((r) =>
+          mapRowToShowing(r as Record<string, unknown>)
+        )
+      );
+    }
+
+    if (!docsAllRes.error && Array.isArray(docsAllRes.data)) {
+      setAllAdminDocuments(
+        docsAllRes.data.map((r) =>
+          mapRowToClientDocument(r as Record<string, unknown>)
+        )
+      );
+    }
+
+    if (!emailsAllRes.error && Array.isArray(emailsAllRes.data)) {
+      setAllAdminSentEmails(
+        emailsAllRes.data.map((r) =>
+          mapRowToSentEmail(r as Record<string, unknown>)
+        )
+      );
+    }
+
+    if (!valuationsAllRes.error && Array.isArray(valuationsAllRes.data)) {
+      setAllAdminValuations(
+        valuationsAllRes.data.map((r) =>
+          mapRowToSellerValuation(r as Record<string, unknown>)
+        )
+      );
+    }
   }, [uid, isAdmin]);
 
   useEffect(() => {
@@ -1012,6 +1635,26 @@ export function FirebaseProvider({ children }: { children: React.ReactNode }) {
       .on(
         'postgres_changes',
         { event: '*', schema: 'public', table: 'receipts' },
+        () => void loadAdminData()
+      )
+      .on(
+        'postgres_changes',
+        { event: '*', schema: 'public', table: 'showings' },
+        () => void loadAdminData()
+      )
+      .on(
+        'postgres_changes',
+        { event: '*', schema: 'public', table: 'client_documents' },
+        () => void loadAdminData()
+      )
+      .on(
+        'postgres_changes',
+        { event: '*', schema: 'public', table: 'off_market_access' },
+        () => void loadAdminData()
+      )
+      .on(
+        'postgres_changes',
+        { event: '*', schema: 'public', table: 'seller_valuations' },
         () => void loadAdminData()
       )
       .subscribe();
@@ -1293,6 +1936,7 @@ export function FirebaseProvider({ children }: { children: React.ReactNode }) {
         if (safeGallery.length > 20) safeGallery.length = 20;
       }
       const safeVideos = sanitizeVideos(input.videos);
+      const safeFloorPlans = sanitizeFloorPlans(input.floorPlans);
 
       const nowIso = new Date().toISOString();
       const row = {
@@ -1313,6 +1957,7 @@ export function FirebaseProvider({ children }: { children: React.ReactNode }) {
         image: safeImage,
         gallery: safeGallery,
         videos: safeVideos,
+        floor_plans: safeFloorPlans,
         location: input.location.trim().slice(0, 160) || 'Prime Location',
         description: input.description.trim().slice(0, 2000),
         mls_number: input.mlsNumber?.trim()
@@ -1325,8 +1970,12 @@ export function FirebaseProvider({ children }: { children: React.ReactNode }) {
 
       const { error } = await client.from('listings').insert(row);
       if (error) {
-        if (isMissingVideosColumnError(error.message) && safeVideos.length === 0) {
-          const { videos: _omit, ...legacyRow } = row;
+        if (isMissingOptionalColumnError(error.message)) {
+          const {
+            videos: _omitV,
+            floor_plans: _omitFp,
+            ...legacyRow
+          } = row;
           const retry = await client.from('listings').insert(legacyRow);
           if (retry.error) throw new Error(retry.error.message);
         } else {
@@ -1461,6 +2110,9 @@ export function FirebaseProvider({ children }: { children: React.ReactNode }) {
         if (safeGallery.length > 20) safeGallery.length = 20;
       }
       const safeVideos = sanitizeVideos(input.videos ?? existingDoc.videos);
+      const safeFloorPlans = sanitizeFloorPlans(
+        input.floorPlans ?? existingDoc.floorPlans
+      );
 
       const safeTitle = input.title.trim().slice(0, 180) || 'Luxury Residence';
       const safePrice = input.price.trim().slice(0, 40) || '$1,000,000';
@@ -1488,6 +2140,7 @@ export function FirebaseProvider({ children }: { children: React.ReactNode }) {
         image: safeImage,
         gallery: safeGallery,
         videos: safeVideos,
+        floor_plans: safeFloorPlans,
         location: safeLocation.length >= 2 ? safeLocation : 'Prime Location',
         description: safeDesc,
         mls_number: input.mlsNumber?.trim()
@@ -1501,8 +2154,12 @@ export function FirebaseProvider({ children }: { children: React.ReactNode }) {
         .update(updates)
         .eq('id', safeId);
       if (error) {
-        if (isMissingVideosColumnError(error.message) && safeVideos.length === 0) {
-          const { videos: _omit, ...legacyUpdates } = updates;
+        if (isMissingOptionalColumnError(error.message)) {
+          const {
+            videos: _omitV,
+            floor_plans: _omitFp,
+            ...legacyUpdates
+          } = updates;
           const retry = await client
             .from('listings')
             .update(legacyUpdates)
@@ -1560,6 +2217,10 @@ export function FirebaseProvider({ children }: { children: React.ReactNode }) {
           overrides.videos ??
           existingDoc?.videos ??
           baseProperty.videos ?? [],
+        floorPlans:
+          overrides.floorPlans ??
+          existingDoc?.floorPlans ??
+          baseProperty.floorPlans ?? [],
         location:
           overrides.location ?? existingDoc?.location ?? baseProperty.location,
         description:
@@ -1590,6 +2251,7 @@ export function FirebaseProvider({ children }: { children: React.ReactNode }) {
         if (safeGallery.length > 20) safeGallery.length = 20;
       }
       const safeVideos = sanitizeVideos(mergedInput.videos);
+      const safeFloorPlans = sanitizeFloorPlans(mergedInput.floorPlans);
 
       const safeTitle =
         mergedInput.title.trim().slice(0, 180) || 'Luxury Residence';
@@ -1626,6 +2288,7 @@ export function FirebaseProvider({ children }: { children: React.ReactNode }) {
         image: safeImage,
         gallery: safeGallery,
         videos: safeVideos,
+        floor_plans: safeFloorPlans,
         location: safeLocation.length >= 2 ? safeLocation : 'Prime Location',
         description: safeDesc,
         mls_number: mergedInput.mlsNumber?.trim()
@@ -1640,8 +2303,12 @@ export function FirebaseProvider({ children }: { children: React.ReactNode }) {
         .from('listings')
         .upsert(row, { onConflict: 'id' });
       if (error) {
-        if (isMissingVideosColumnError(error.message) && safeVideos.length === 0) {
-          const { videos: _omit, ...legacyRow } = row;
+        if (isMissingOptionalColumnError(error.message)) {
+          const {
+            videos: _omitV,
+            floor_plans: _omitFp,
+            ...legacyRow
+          } = row;
           const retry = await client
             .from('listings')
             .upsert(legacyRow, { onConflict: 'id' });
@@ -1922,6 +2589,516 @@ export function FirebaseProvider({ children }: { children: React.ReactNode }) {
     [uid, isAdmin]
   );
 
+  // Off-Market NDA & Proof of Funds mutations
+  const submitOffMarketNdaAndPof = useCallback(
+    async (payload: {
+      fullName: string;
+      ndaAccepted: boolean;
+      pofFile?: File | null;
+    }): Promise<OffMarketAccessRecord> => {
+      if (!uid || !userEmail) {
+        throw new Error('Please sign in to sign the confidentiality agreement.');
+      }
+      const client = assertSupabaseClient();
+      const nowIso = new Date().toISOString();
+      let pofUrl = myOffMarketAccess?.pofUrl || '';
+      let pofFileName = myOffMarketAccess?.pofFileName || '';
+      let pofStatus: PofStatus = myOffMarketAccess?.pofStatus || 'none';
+
+      if (payload.pofFile) {
+        const uploaded = await uploadPrivateClientDocFile(payload.pofFile, uid);
+        pofUrl = uploaded.storageRef;
+        pofFileName = uploaded.fileName;
+        pofStatus = 'submitted';
+      }
+
+      const row = {
+        user_id: uid,
+        full_name: payload.fullName.trim().slice(0, 120) || 'Private Client',
+        email: userEmail.toLowerCase().slice(0, 160),
+        nda_accepted: Boolean(payload.ndaAccepted),
+        nda_signed_at: payload.ndaAccepted ? nowIso : null,
+        pof_url: pofUrl,
+        pof_file_name: pofFileName,
+        pof_status: pofStatus,
+        updated_at: nowIso,
+      };
+
+      const { error } = await client
+        .from('off_market_access')
+        .upsert(row, { onConflict: 'user_id' });
+      if (error) {
+        if (/relation .* does not exist|schema cache/i.test(error.message)) {
+          throw new Error(
+            'Run the latest SQL upgrade in Supabase SQL Editor to activate persistent NDA & Proof-of-Funds records.'
+          );
+        }
+        throw new Error(error.message);
+      }
+
+      const mapped = mapRowToOffMarketAccess(row);
+      setMyOffMarketAccess(mapped);
+      return mapped;
+    },
+    [uid, userEmail, myOffMarketAccess]
+  );
+
+  const verifyClientPofAdmin = useCallback(
+    async (
+      targetUserId: string,
+      pofStatus: PofStatus,
+      advisorNote = ''
+    ) => {
+      if (!uid || !isAdmin) throw new Error('Administrator access required.');
+      const client = assertSupabaseClient();
+      const nowIso = new Date().toISOString();
+      const { error } = await client
+        .from('off_market_access')
+        .update({
+          pof_status: pofStatus,
+          advisor_note: advisorNote.trim().slice(0, 500),
+          updated_at: nowIso,
+        })
+        .eq('user_id', targetUserId);
+      if (error) throw new Error(error.message);
+
+      setAllAdminOffMarketAccess((prev) =>
+        prev.map((rec) =>
+          rec.userId === targetUserId
+            ? {
+                ...rec,
+                pofStatus,
+                advisorNote: advisorNote.trim().slice(0, 500),
+                updatedAt: toTimestampLike(nowIso),
+              }
+            : rec
+        )
+      );
+    },
+    [uid, isAdmin]
+  );
+
+  // Private Showing & Video Tour Scheduler
+  const createShowingRequest = useCallback(
+    async (payload: {
+      clientName: string;
+      clientEmail: string;
+      clientPhone?: string;
+      propertyId: string;
+      propertyTitle: string;
+      propertyLocation: string;
+      preferredDate: string;
+      preferredTime: string;
+      tourType: ShowingTourType;
+      notes?: string;
+    }): Promise<ShowingRecord> => {
+      const client = assertSupabaseClient();
+      const nowIso = new Date().toISOString();
+      const id = sanitizeId(
+        `shw-${Date.now()}-${Math.floor(1000 + Math.random() * 9000)}`
+      );
+      const row = {
+        id,
+        user_id: uid && isUuid(uid) ? uid : null,
+        client_name: payload.clientName.trim().slice(0, 120) || 'Private Client',
+        client_email: payload.clientEmail.trim().toLowerCase().slice(0, 160),
+        client_phone: (payload.clientPhone || '').trim().slice(0, 40),
+        property_id: sanitizeId(payload.propertyId),
+        property_title: payload.propertyTitle.trim().slice(0, 180) || 'Luxury Residence',
+        property_location: payload.propertyLocation.trim().slice(0, 180),
+        preferred_date: payload.preferredDate.trim().slice(0, 40),
+        preferred_time: payload.preferredTime.trim().slice(0, 60),
+        tour_type: payload.tourType === 'video' ? 'video' : 'in_person',
+        notes: (payload.notes || '').trim().slice(0, 1500),
+        status: 'requested',
+        assigned_advisor: 'Sofia Delgado',
+        advisor_note: '',
+        created_at: nowIso,
+        updated_at: nowIso,
+      };
+
+      const { error } = await client.from('showings').insert(row);
+      if (error) {
+        if (/relation .* does not exist|schema cache/i.test(error.message)) {
+          throw new Error(
+            'Run the latest SQL upgrade in Supabase SQL Editor to enable Private Showing booking.'
+          );
+        }
+        throw new Error(error.message);
+      }
+
+      const created = mapRowToShowing(row);
+      if (uid) {
+        setMyShowings((prev) => [created, ...prev]);
+      }
+      if (isAdmin) {
+        setAllAdminShowings((prev) => [created, ...prev]);
+      }
+      return created;
+    },
+    [uid, isAdmin]
+  );
+
+  const updateShowingAdmin = useCallback(
+    async (
+      showingId: string,
+      updates: {
+        status: ShowingStatus;
+        assignedAdvisor: string;
+        advisorNote: string;
+        preferredDate?: string;
+        preferredTime?: string;
+      }
+    ) => {
+      if (!uid || !isAdmin) throw new Error('Administrator access required.');
+      const client = assertSupabaseClient();
+      const safeId = sanitizeId(showingId);
+      const nowIso = new Date().toISOString();
+      const patch: Record<string, unknown> = {
+        status: updates.status,
+        assigned_advisor: updates.assignedAdvisor.trim().slice(0, 120) || 'Sofia Delgado',
+        advisor_note: updates.advisorNote.trim().slice(0, 1000),
+        updated_at: nowIso,
+      };
+      if (updates.preferredDate?.trim()) {
+        patch.preferred_date = updates.preferredDate.trim().slice(0, 40);
+      }
+      if (updates.preferredTime?.trim()) {
+        patch.preferred_time = updates.preferredTime.trim().slice(0, 60);
+      }
+
+      const { error } = await client
+        .from('showings')
+        .update(patch)
+        .eq('id', safeId);
+      if (error) throw new Error(error.message);
+
+      setAllAdminShowings((prev) =>
+        prev.map((s) =>
+          s.id === safeId
+            ? {
+                ...s,
+                status: updates.status,
+                assignedAdvisor: String(patch.assigned_advisor),
+                advisorNote: String(patch.advisor_note),
+                preferredDate:
+                  (patch.preferred_date as string | undefined) ?? s.preferredDate,
+                preferredTime:
+                  (patch.preferred_time as string | undefined) ?? s.preferredTime,
+                updatedAt: toTimestampLike(nowIso),
+              }
+            : s
+        )
+      );
+    },
+    [uid, isAdmin]
+  );
+
+  const deleteShowingAdmin = useCallback(
+    async (showingId: string) => {
+      if (!uid || !isAdmin) return;
+      const client = assertSupabaseClient();
+      const safeId = sanitizeId(showingId);
+      const { error } = await client.from('showings').delete().eq('id', safeId);
+      if (error) throw new Error(error.message);
+      setAllAdminShowings((prev) => prev.filter((s) => s.id !== safeId));
+    },
+    [uid, isAdmin]
+  );
+
+  // Client Deal Room & Document Vault
+  const uploadClientDocument = useCallback(
+    async (payload: {
+      clientUid?: string;
+      clientEmail: string;
+      clientName: string;
+      category: string;
+      title: string;
+      notes?: string;
+      file?: File | null;
+      externalUrl?: string;
+    }): Promise<ClientDocumentRecord> => {
+      if (!uid || !userEmail) {
+        throw new Error('Please sign in to upload documents.');
+      }
+      const client = assertSupabaseClient();
+      const uploaderRole: 'admin' | 'client' =
+        isAdmin && payload.clientEmail.toLowerCase() !== userEmail.toLowerCase()
+          ? 'admin'
+          : isAdmin && payload.clientUid && payload.clientUid !== uid
+            ? 'admin'
+            : isAdmin
+              ? 'admin'
+              : 'client';
+
+      const targetUid =
+        uploaderRole === 'client'
+          ? uid
+          : isUuid(payload.clientUid)
+            ? payload.clientUid!.trim()
+            : null;
+      const folderOwner = targetUid || 'shared-admin';
+
+      let fileUrl = '';
+      let fileName = '';
+
+      if (payload.file) {
+        const uploaded = await uploadPrivateClientDocFile(
+          payload.file,
+          folderOwner
+        );
+        fileUrl = uploaded.storageRef;
+        fileName = uploaded.fileName;
+      } else if (payload.externalUrl?.trim()) {
+        const safeExt = sanitizeUrl(payload.externalUrl, '');
+        if (!safeExt) {
+          throw new Error('Enter a valid document URL starting with https://.');
+        }
+        fileUrl = safeExt;
+        fileName = payload.title.trim().slice(0, 120);
+      } else {
+        throw new Error('Select a PDF/image file or provide a document URL.');
+      }
+
+      const id = sanitizeId(
+        `doc-${Date.now()}-${Math.floor(1000 + Math.random() * 9000)}`
+      );
+      const nowIso = new Date().toISOString();
+      const row = {
+        id,
+        client_uid: targetUid,
+        client_email: (
+          uploaderRole === 'client' ? userEmail : payload.clientEmail
+        )
+          .trim()
+          .toLowerCase()
+          .slice(0, 160),
+        client_name: payload.clientName.trim().slice(0, 120) || 'Private Client',
+        uploaded_by: uid,
+        uploaded_by_role: uploaderRole,
+        category: payload.category.trim().slice(0, 80) || 'Contract & Agreement',
+        title: payload.title.trim().slice(0, 180) || fileName || 'Private Document',
+        file_url: fileUrl,
+        file_name: fileName,
+        notes: (payload.notes || '').trim().slice(0, 1000),
+        created_at: nowIso,
+      };
+
+      const { error } = await client.from('client_documents').insert(row);
+      if (error) {
+        if (/relation .* does not exist|schema cache/i.test(error.message)) {
+          throw new Error(
+            'Run the latest SQL upgrade in Supabase SQL Editor to activate the Deal Room.'
+          );
+        }
+        throw new Error(error.message);
+      }
+
+      const created = mapRowToClientDocument(row);
+      if (uploaderRole === 'client' || created.clientEmail === userEmail.toLowerCase()) {
+        setMyDocuments((prev) => [created, ...prev]);
+      }
+      if (isAdmin) {
+        setAllAdminDocuments((prev) => [created, ...prev]);
+      }
+      return created;
+    },
+    [uid, userEmail, isAdmin]
+  );
+
+  const deleteClientDocument = useCallback(
+    async (docId: string) => {
+      if (!uid) return;
+      const client = assertSupabaseClient();
+      const safeId = sanitizeId(docId);
+      const { error } = await client
+        .from('client_documents')
+        .delete()
+        .eq('id', safeId);
+      if (error) throw new Error(error.message);
+      setMyDocuments((prev) => prev.filter((d) => d.id !== safeId));
+      setAllAdminDocuments((prev) => prev.filter((d) => d.id !== safeId));
+    },
+    [uid]
+  );
+
+  const resolveClientDocumentUrl = useCallback(
+    async (fileUrl: string): Promise<string> => {
+      const trimmed = fileUrl.trim();
+      if (!trimmed) throw new Error('Document link is empty.');
+      const prefix = `storage://${CLIENT_DOC_BUCKET}/`;
+      if (trimmed.startsWith(prefix)) {
+        const client = assertSupabaseClient();
+        const objectPath = trimmed.slice(prefix.length);
+        const { data, error } = await client.storage
+          .from(CLIENT_DOC_BUCKET)
+          .createSignedUrl(objectPath, 3600);
+        if (error || !data?.signedUrl) {
+          throw new Error(
+            error?.message || 'Unable to generate secure download link.'
+          );
+        }
+        return data.signedUrl;
+      }
+      const safe = sanitizeUrl(trimmed, '');
+      if (!safe) throw new Error('Invalid document URL.');
+      return safe;
+    },
+    []
+  );
+
+  // Persistent Admin Sent Email Log
+  const saveSentEmailRecord = useCallback(
+    async (payload: {
+      recipientEmail: string;
+      recipientName: string;
+      propertyTitle: string;
+      subject: string;
+      message: string;
+      template: string;
+      includeCta: boolean;
+      ctaLabel: string;
+    }): Promise<SentEmailRecord> => {
+      const nowIso = new Date().toISOString();
+      const id = sanitizeId(
+        `eml-${Date.now()}-${Math.floor(1000 + Math.random() * 9000)}`
+      );
+      const row = {
+        id,
+        recipient_email: payload.recipientEmail.trim().toLowerCase().slice(0, 160),
+        recipient_name: payload.recipientName.trim().slice(0, 120),
+        property_title: payload.propertyTitle.trim().slice(0, 180),
+        subject: payload.subject.trim().slice(0, 200),
+        message: payload.message.trim().slice(0, 6000),
+        template: payload.template.trim().slice(0, 40) || 'private_advisory',
+        include_cta: Boolean(payload.includeCta),
+        cta_label: payload.ctaLabel.trim().slice(0, 120),
+        sender_email: (userEmail || '').toLowerCase().slice(0, 160),
+        sent_at: nowIso,
+      };
+      const mapped = mapRowToSentEmail(row);
+      setAllAdminSentEmails((prev) => [mapped, ...prev].slice(0, 100));
+
+      if (supabase && isAdmin) {
+        try {
+          await supabase.from('sent_emails').insert(row);
+        } catch {
+          // Graceful fallback to local session history if table is not migrated yet
+        }
+      }
+      return mapped;
+    },
+    [userEmail, isAdmin]
+  );
+
+  // Confidential Seller Valuations
+  const submitSellerValuation = useCallback(
+    async (payload: {
+      fullName: string;
+      email: string;
+      phone?: string;
+      propertyAddress: string;
+      marketCurrency: 'USD' | 'GBP' | 'CAD';
+      estimatedValue?: string;
+      beds?: string;
+      baths?: string;
+      sqft?: string;
+      timeline: string;
+      discreetOffMarket: boolean;
+      notes?: string;
+    }): Promise<SellerValuationRecord> => {
+      const client = assertSupabaseClient();
+      const id = sanitizeId(
+        `val-${Date.now()}-${Math.floor(1000 + Math.random() * 9000)}`
+      );
+      const nowIso = new Date().toISOString();
+      const row = {
+        id,
+        user_id: uid && isUuid(uid) ? uid : null,
+        full_name: payload.fullName.trim().slice(0, 120) || 'Property Owner',
+        email: payload.email.trim().toLowerCase().slice(0, 160),
+        phone: (payload.phone || '').trim().slice(0, 40),
+        property_address: payload.propertyAddress.trim().slice(0, 220),
+        market_currency: payload.marketCurrency,
+        estimated_value: (payload.estimatedValue || '').trim().slice(0, 80),
+        beds: (payload.beds || '').trim().slice(0, 40),
+        baths: (payload.baths || '').trim().slice(0, 40),
+        sqft: (payload.sqft || '').trim().slice(0, 40),
+        timeline: payload.timeline.trim().slice(0, 60) || '3-6 Months',
+        discreet_off_market: Boolean(payload.discreetOffMarket),
+        notes: (payload.notes || '').trim().slice(0, 2000),
+        status: 'new',
+        advisor_note: '',
+        created_at: nowIso,
+        updated_at: nowIso,
+      };
+
+      const { error } = await client.from('seller_valuations').insert(row);
+      if (error) {
+        if (/relation .* does not exist|schema cache/i.test(error.message)) {
+          throw new Error(
+            'Run the latest SQL upgrade in Supabase SQL Editor to store seller valuation requests.'
+          );
+        }
+        throw new Error(error.message);
+      }
+
+      const created = mapRowToSellerValuation(row);
+      if (isAdmin) {
+        setAllAdminValuations((prev) => [created, ...prev]);
+      }
+      return created;
+    },
+    [uid, isAdmin]
+  );
+
+  const updateSellerValuationAdmin = useCallback(
+    async (
+      valuationId: string,
+      status: ValuationStatus,
+      advisorNote: string
+    ) => {
+      if (!uid || !isAdmin) throw new Error('Administrator access required.');
+      const client = assertSupabaseClient();
+      const safeId = sanitizeId(valuationId);
+      const nowIso = new Date().toISOString();
+      const cleanNote = advisorNote.trim().slice(0, 1000);
+      const { error } = await client
+        .from('seller_valuations')
+        .update({ status, advisor_note: cleanNote, updated_at: nowIso })
+        .eq('id', safeId);
+      if (error) throw new Error(error.message);
+      setAllAdminValuations((prev) =>
+        prev.map((v) =>
+          v.id === safeId
+            ? {
+                ...v,
+                status,
+                advisorNote: cleanNote,
+                updatedAt: toTimestampLike(nowIso),
+              }
+            : v
+        )
+      );
+    },
+    [uid, isAdmin]
+  );
+
+  const deleteSellerValuationAdmin = useCallback(
+    async (valuationId: string) => {
+      if (!uid || !isAdmin) return;
+      const client = assertSupabaseClient();
+      const safeId = sanitizeId(valuationId);
+      const { error } = await client
+        .from('seller_valuations')
+        .delete()
+        .eq('id', safeId);
+      if (error) throw new Error(error.message);
+      setAllAdminValuations((prev) => prev.filter((v) => v.id !== safeId));
+    },
+    [uid, isAdmin]
+  );
+
   const value = useMemo<FirebaseContextValue>(
     () => ({
       supabaseConfigured: isSupabaseConfigured,
@@ -1939,6 +3116,15 @@ export function FirebaseProvider({ children }: { children: React.ReactNode }) {
       allAdminInquiries,
       myReceipts,
       allAdminReceipts,
+      myOffMarketAccess,
+      allAdminOffMarketAccess,
+      myShowings,
+      allAdminShowings,
+      myDocuments,
+      allAdminDocuments,
+      allAdminClients,
+      allAdminSentEmails,
+      allAdminValuations,
       authRedirectError,
       signIn,
       signInWithRedirect,
@@ -1960,6 +3146,18 @@ export function FirebaseProvider({ children }: { children: React.ReactNode }) {
       createReceipt,
       updateReceipt,
       deleteReceipt,
+      submitOffMarketNdaAndPof,
+      verifyClientPofAdmin,
+      createShowingRequest,
+      updateShowingAdmin,
+      deleteShowingAdmin,
+      uploadClientDocument,
+      deleteClientDocument,
+      resolveClientDocumentUrl,
+      saveSentEmailRecord,
+      submitSellerValuation,
+      updateSellerValuationAdmin,
+      deleteSellerValuationAdmin,
       refreshPublicListings,
     }),
     [
@@ -1977,6 +3175,15 @@ export function FirebaseProvider({ children }: { children: React.ReactNode }) {
       allAdminInquiries,
       myReceipts,
       allAdminReceipts,
+      myOffMarketAccess,
+      allAdminOffMarketAccess,
+      myShowings,
+      allAdminShowings,
+      myDocuments,
+      allAdminDocuments,
+      allAdminClients,
+      allAdminSentEmails,
+      allAdminValuations,
       authRedirectError,
       signIn,
       signInWithRedirect,
@@ -1998,6 +3205,18 @@ export function FirebaseProvider({ children }: { children: React.ReactNode }) {
       createReceipt,
       updateReceipt,
       deleteReceipt,
+      submitOffMarketNdaAndPof,
+      verifyClientPofAdmin,
+      createShowingRequest,
+      updateShowingAdmin,
+      deleteShowingAdmin,
+      uploadClientDocument,
+      deleteClientDocument,
+      resolveClientDocumentUrl,
+      saveSentEmailRecord,
+      submitSellerValuation,
+      updateSellerValuationAdmin,
+      deleteSellerValuationAdmin,
       refreshPublicListings,
     ]
   );

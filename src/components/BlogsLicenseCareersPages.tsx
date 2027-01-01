@@ -311,8 +311,8 @@ export function LicensePage() {
             <h1 className="hero-title">Real Estate Brokerage License</h1>
             <p className="hero-subtitle license">
               State and provincial real estate brokerage license directory for
-              Velora&apos;s operating entities across the United States and
-              Canada.
+              Aurelian Private Estates operating entities across the United
+              States and Canada.
             </p>
           </div>
         </div>
@@ -356,7 +356,8 @@ export function LicensePage() {
                   <div className="veloras-license-block">
                     <div className="veloras-license-block-head">
                       <h2 className="veloras-license-heading">
-                        Velora&apos;s, Inc. — Real Estate Brokerage Licenses
+                        Aurelian Private Estates, Inc. — Real Estate Brokerage
+                        Licenses
                       </h2>
                       <p className="veloras-license-sub">
                         State brokerage registrations across U.S. jurisdictions.
@@ -393,10 +394,11 @@ export function LicensePage() {
                   <div className="veloras-license-block">
                     <div className="veloras-license-block-head">
                       <h2 className="veloras-license-heading">
-                        Velora&apos;s Homes, Inc.
+                        Aurelian Homes, Inc.
                       </h2>
                       <p className="veloras-license-sub">
-                        Real estate brokerage licenses held by Homes, Inc.
+                        Real estate brokerage licenses held by Aurelian Homes,
+                        Inc.
                       </p>
                     </div>
                     <LicenseTable label="State" rows={homesFiltered} />
@@ -407,7 +409,8 @@ export function LicensePage() {
                   <div className="veloras-license-block">
                     <div className="veloras-license-block-head">
                       <h2 className="veloras-license-heading">
-                        Velora&apos;s (Canada), Inc. — Provincial Licenses
+                        Aurelian Private Estates (Canada), Inc. — Provincial
+                        Licenses
                       </h2>
                       <p className="veloras-license-sub">
                         Provincial real estate brokerage registrations across
@@ -441,9 +444,9 @@ export function CareersPage({ onSelectCareer }: CareersPageProps) {
             </h1>
             <div className="hero-subtitle-wrapper">
               <p className="hero-subtitle">
-                At Velora’s, we’re reimagining real estate for the neighborhoods
-                of tomorrow. As the most followed real estate brand in the
-                world, we give ambitious agents, creatives, strategists,
+                At Aurelian Private Estates, we’re reimagining real estate for
+                the neighborhoods of tomorrow. As a premier private luxury
+                brokerage, we give ambitious advisors, creatives, strategists,
                 analysts, and operators the platform, resources, and audience to
                 grow.
               </p>

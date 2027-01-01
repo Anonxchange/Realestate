@@ -1,6 +1,7 @@
 import React, { useMemo, useState } from 'react';
 import {
   Building2,
+  CalendarClock,
   CheckCircle2,
   Eye,
   EyeOff,
@@ -19,6 +20,7 @@ import {
   Smartphone,
   Star,
   Trash2,
+  Users,
 } from 'lucide-react';
 import {
   BUILT_IN_PROPERTY_IDS,
@@ -61,6 +63,8 @@ import {
   type SentEmailSnapshot,
 } from './EmailTemplatePreview';
 import { ListingMediaManager } from './ListingMediaManager';
+import { AdminClientsAndDealRoomTab } from './AdminClientsAndDealRoomTab';
+import { AdminShowingsAndValuationsTab } from './AdminShowingsAndValuationsTab';
 
 interface UnifiedAdminProperty extends VelorasProperty {
   visibility: ListingVisibility;
@@ -95,7 +99,13 @@ interface AdminDashboardPageProps {
   onBackHome: () => void;
 }
 
-type AdminTab = 'listings' | 'inquiries' | 'receipts' | 'email';
+type AdminTab =
+  | 'listings'
+  | 'inquiries'
+  | 'showings'
+  | 'clients'
+  | 'receipts'
+  | 'email';
 
 function createEmptyReceiptForm(): ReceiptInput {
   return {
@@ -113,7 +123,7 @@ function createEmptyReceiptForm(): ReceiptInput {
     amount: 50000,
     paymentMethod: 'Wire Transfer',
     paymentReference: '',
-    escrowAgent: "Velora's Private Client Escrow Trust",
+    escrowAgent: 'Aurelian Private Client Escrow Trust',
     transactionDate: new Date().toISOString().slice(0, 10),
     termsAndNotes:
       'Deposit funds are held in accordance with the executed Private Reservation / Purchase Agreement and applied toward closing upon completion.',
@@ -166,6 +176,7 @@ const EMPTY_FORM: AdminListingInput = {
     PHOTO_PRESETS[5].url,
   ],
   videos: [],
+  floorPlans: [],
   location: 'Beverly Hills, CA',
   description: '',
   mlsNumber: '',
@@ -185,6 +196,10 @@ export function AdminDashboardPage({
     hiddenCatalogIds,
     allAdminInquiries,
     allAdminReceipts,
+    allAdminClients,
+    allAdminShowings,
+    allAdminValuations,
+    allAdminSentEmails,
     signOut,
     createListing,
     upsertAnyProperty,
@@ -195,6 +210,7 @@ export function AdminDashboardPage({
     createReceipt,
     updateReceipt,
     deleteReceipt,
+    saveSentEmailRecord,
   } = useFirebase();
 
   const [activeTab, setActiveTab] = useState<AdminTab>('listings');
@@ -397,6 +413,7 @@ export function AdminDashboardPage({
       image: item.image,
       gallery: item.gallery && item.gallery.length > 0 ? item.gallery : [item.image],
       videos: item.videos ? [...item.videos] : [],
+      floorPlans: item.floorPlans ? [...item.floorPlans] : [],
       location: item.location,
       description: item.description,
       mlsNumber: item.mlsNumber || '',
@@ -466,6 +483,7 @@ export function AdminDashboardPage({
           ? cleanGallery
           : [form.image || VELORAS_IMAGES.propertyGalleryDefaults[0]],
       videos: (form.videos || []).slice(0, 8),
+      floorPlans: (form.floorPlans || []).slice(0, 10),
     };
 
     try {
@@ -581,6 +599,42 @@ export function AdminDashboardPage({
     }
   }
 
+  function openEmailStudioWithPrefill(prefill: {
+    to: string;
+    name?: string;
+    propertyTitle?: string;
+    subject: string;
+    message: string;
+    template?:
+      | 'private_advisory'
+      | 'private_viewing'
+      | 'off_market_dossier'
+      | 'official_receipt';
+  }) {
+    const mappedTemplate: EmailTemplateId =
+      prefill.template === 'private_viewing'
+        ? 'viewing'
+        : prefill.template === 'off_market_dossier'
+          ? 'off_market'
+          : prefill.template === 'official_receipt'
+            ? 'receipt'
+            : 'advisory';
+    setEmailTemplate(mappedTemplate);
+    setEmailTo(prefill.to);
+    setEmailRecipientName(prefill.name || '');
+    setEmailPropertyTitle(prefill.propertyTitle || '');
+    setEmailSubject(prefill.subject);
+    setEmailBody(prefill.message);
+    setEmailIncludeCta(true);
+    setEmailCtaLabel('');
+    setLastSentEmail(null);
+    setEmailStatus(null);
+    setFormOpen(false);
+    setReceiptFormOpen(false);
+    setActiveTab('email');
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  }
+
   function openEmailForInquiry(inq: ClientInquiryRecord) {
     setEmailTemplate(inq.propertyTitle ? 'viewing' : 'advisory');
     setEmailTo(inq.email);
@@ -589,10 +643,10 @@ export function AdminDashboardPage({
     setEmailSubject(
       inq.propertyTitle
         ? `Private Showing Update: ${inq.propertyTitle}`
-        : `Velora's Advisory Response: ${inq.service || 'Your Inquiry'}`
+        : `Aurelian Private Estates Response: ${inq.service || 'Your Inquiry'}`
     );
     setEmailBody(
-      `Thank you for reaching out to Velora's regarding ${
+      `Thank you for reaching out to Aurelian Private Estates regarding ${
         inq.propertyTitle || inq.service || 'your real estate search'
       }.\n\nWe would be delighted to arrange a private viewing at your earliest convenience. Please reply with two preferred times and our senior advisor will confirm immediately.`
     );
@@ -744,7 +798,7 @@ export function AdminDashboardPage({
       `Official ${rcpt.documentType} (${rcpt.receiptNumber}) — ${rcpt.propertyTitle}`
     );
     setEmailBody(
-      `Please find below the official record for your ${rcpt.documentType} issued by Velora's Private Real Estate Advisory.\n\n` +
+      `Please find below the official record for your ${rcpt.documentType} issued by Aurelian Private Estates Advisory.\n\n` +
         `Receipt Number: ${rcpt.receiptNumber}\n` +
         `Document Type: ${rcpt.documentType}\n` +
         `Status: ${rcpt.status}\n` +
@@ -756,7 +810,7 @@ export function AdminDashboardPage({
           : '') +
         (rcpt.escrowAgent ? `Escrow / Trust: ${rcpt.escrowAgent}\n` : '') +
         `Date: ${rcpt.transactionDate}\n\n` +
-        `You may view and download your printable PDF copy at any time by signing into your Velora's Client Portal and opening the Receipts & Documents tab.`
+        `You may view and download your printable PDF copy at any time by signing into your Aurelian Client Portal and opening the Receipts & Documents tab.`
     );
     setEmailIncludeCta(true);
     setEmailCtaLabel('View Official Receipt in Portal');
@@ -845,6 +899,16 @@ export function AdminDashboardPage({
       };
       setLastSentEmail(snapshot);
       setSentEmailHistory((prev) => [snapshot, ...prev].slice(0, 12));
+      void saveSentEmailRecord({
+        recipientEmail: payload.to,
+        recipientName: payload.recipientName,
+        propertyTitle: payload.propertyTitle,
+        subject: payload.subject,
+        message: payload.message,
+        template: emailTemplate,
+        includeCta: emailIncludeCta,
+        ctaLabel: resolvedCtaLabel,
+      });
       setEmailPreSendOpen(false);
       setViewingSentEmail(snapshot);
       setEmailStatus({
@@ -924,7 +988,7 @@ export function AdminDashboardPage({
       <section className="veloras-portal-section section-padding">
         <div className="w-layout-blockcontainer container w-container">
           <div className="veloras-portal-gate-card">
-            <p className="section-label">Velora&apos;s Admin Studio</p>
+            <p className="section-label">Aurelian Admin Studio</p>
             <h1 className="section-title">Verifying brokerage credentials...</h1>
           </div>
         </div>
@@ -1262,6 +1326,7 @@ export function AdminDashboardPage({
               coverImage={form.image}
               gallery={form.gallery}
               videos={form.videos || []}
+              floorPlans={form.floorPlans || []}
               photoPresets={PHOTO_PRESETS}
               onChangeCover={(nextUrl) =>
                 setForm((p) => ({ ...p, image: nextUrl }))
@@ -1271,6 +1336,9 @@ export function AdminDashboardPage({
               }
               onChangeVideos={(nextVideos) =>
                 setForm((p) => ({ ...p, videos: nextVideos }))
+              }
+              onChangeFloorPlans={(nextPlans) =>
+                setForm((p) => ({ ...p, floorPlans: nextPlans }))
               }
             />
 
@@ -1297,7 +1365,7 @@ export function AdminDashboardPage({
                   setForm((p) => ({ ...p, featured: e.target.checked }))
                 }
               />
-              <span>Feature prominently across Velora&apos;s Buy / Rent / Sell pages</span>
+              <span>Feature prominently across Aurelian Buy / Rent / Sell pages</span>
             </label>
 
             <div className="veloras-form-footer-row">
@@ -1339,7 +1407,34 @@ export function AdminDashboardPage({
             onClick={() => setActiveTab('inquiries')}
           >
             <Inbox size={16} />
-            <span>Client Inquiries ({allAdminInquiries.length})</span>
+            <span>Inquiries ({allAdminInquiries.length})</span>
+          </button>
+          <button
+            type="button"
+            role="tab"
+            aria-selected={activeTab === 'showings'}
+            className={`veloras-portal-tab${
+              activeTab === 'showings' ? ' is-active' : ''
+            }`}
+            onClick={() => setActiveTab('showings')}
+          >
+            <CalendarClock size={16} />
+            <span>
+              Showings &amp; Valuations (
+              {allAdminShowings.length + allAdminValuations.length})
+            </span>
+          </button>
+          <button
+            type="button"
+            role="tab"
+            aria-selected={activeTab === 'clients'}
+            className={`veloras-portal-tab${
+              activeTab === 'clients' ? ' is-active' : ''
+            }`}
+            onClick={() => setActiveTab('clients')}
+          >
+            <Users size={16} />
+            <span>Clients &amp; Deal Room ({allAdminClients.length})</span>
           </button>
           <button
             type="button"
@@ -1351,7 +1446,7 @@ export function AdminDashboardPage({
             onClick={() => setActiveTab('receipts')}
           >
             <FileText size={16} />
-            <span>Receipts &amp; Documents ({allAdminReceipts.length})</span>
+            <span>Receipts ({allAdminReceipts.length})</span>
           </button>
           <button
             type="button"
@@ -1363,9 +1458,25 @@ export function AdminDashboardPage({
             onClick={() => setActiveTab('email')}
           >
             <Mail size={16} />
-            <span>Email Studio &amp; Preview</span>
+            <span>Email Studio</span>
           </button>
         </div>
+
+        {activeTab === 'showings' && (
+          <div className="veloras-portal-panel">
+            <AdminShowingsAndValuationsTab
+              onComposeEmail={(prefill) => openEmailStudioWithPrefill(prefill)}
+            />
+          </div>
+        )}
+
+        {activeTab === 'clients' && (
+          <div className="veloras-portal-panel">
+            <AdminClientsAndDealRoomTab
+              onComposeEmail={(prefill) => openEmailStudioWithPrefill(prefill)}
+            />
+          </div>
+        )}
 
         {activeTab === 'listings' && (
           <div className="veloras-portal-panel">
@@ -2372,7 +2483,7 @@ export function AdminDashboardPage({
                       Branded Advisory Email Studio
                     </h2>
                     <p className="veloras-email-compose-sub">
-                      Choose a Velora&apos;s letterhead template, edit your copy,
+                      Choose an Aurelian letterhead template, edit your copy,
                       and preview the exact design before and after sending.
                     </p>
                   </div>
@@ -2576,38 +2687,77 @@ export function AdminDashboardPage({
                   </span>
                 </div>
 
-                {sentEmailHistory.length > 0 && (
-                  <div className="veloras-email-history">
-                    <p className="veloras-preset-label">
-                      Sent This Session ({sentEmailHistory.length})
-                    </p>
-                    <div className="veloras-email-history-list">
-                      {sentEmailHistory.map((item) => (
-                        <div
-                          key={item.id}
-                          className="veloras-email-history-row"
-                        >
-                          <div className="veloras-email-history-meta">
-                            <strong>{item.subject}</strong>
-                            <span>
-                              To {item.to} ·{' '}
-                              {getEmailTemplateMeta(item.template).label} ·{' '}
-                              {new Date(item.sentAt).toLocaleTimeString()}
-                            </span>
-                          </div>
-                          <button
-                            type="button"
-                            className="veloras-portal-outline-btn sm"
-                            onClick={() => setViewingSentEmail(item)}
+                {(() => {
+                  const combinedHistory: SentEmailSnapshot[] = [
+                    ...allAdminSentEmails.map((rec) => {
+                      const tpl: EmailTemplateId =
+                        rec.template === 'viewing' ||
+                        rec.template === 'off_market' ||
+                        rec.template === 'receipt'
+                          ? rec.template
+                          : rec.template === 'dossier'
+                            ? 'off_market'
+                            : 'advisory';
+                      return {
+                        id: rec.id,
+                        to: rec.recipientEmail,
+                        recipientName: rec.recipientName,
+                        propertyTitle: rec.propertyTitle,
+                        subject: rec.subject,
+                        message: rec.message,
+                        template: tpl,
+                        includeCta: rec.includeCta,
+                        ctaLabel: rec.ctaLabel,
+                        senderEmail: rec.senderEmail,
+                        sentAt: rec.sentAt
+                          ? rec.sentAt.toDate().toISOString()
+                          : new Date().toISOString(),
+                      };
+                    }),
+                    ...sentEmailHistory.filter(
+                      (s) =>
+                        !allAdminSentEmails.some(
+                          (p) =>
+                            p.subject === s.subject &&
+                            p.recipientEmail.toLowerCase() ===
+                              s.to.toLowerCase()
+                        )
+                    ),
+                  ];
+                  if (combinedHistory.length === 0) return null;
+                  return (
+                    <div className="veloras-email-history">
+                      <p className="veloras-preset-label">
+                        Sent Email Archive ({combinedHistory.length})
+                      </p>
+                      <div className="veloras-email-history-list">
+                        {combinedHistory.slice(0, 20).map((item) => (
+                          <div
+                            key={item.id}
+                            className="veloras-email-history-row"
                           >
-                            <Eye size={13} />
-                            <span>View Sent</span>
-                          </button>
-                        </div>
-                      ))}
+                            <div className="veloras-email-history-meta">
+                              <strong>{item.subject}</strong>
+                              <span>
+                                To {item.to} ·{' '}
+                                {getEmailTemplateMeta(item.template).label} ·{' '}
+                                {new Date(item.sentAt).toLocaleString()}
+                              </span>
+                            </div>
+                            <button
+                              type="button"
+                              className="veloras-portal-outline-btn sm"
+                              onClick={() => setViewingSentEmail(item)}
+                            >
+                              <Eye size={13} />
+                              <span>View Sent</span>
+                            </button>
+                          </div>
+                        ))}
+                      </div>
                     </div>
-                  </div>
-                )}
+                  );
+                })()}
               </form>
               )}
 
@@ -2620,7 +2770,7 @@ export function AdminDashboardPage({
                       Live Branded Preview
                     </p>
                     <p className="veloras-email-live-sub">
-                      Updates in real time with your Velora&apos;s logo &amp;
+                      Updates in real time with your Aurelian logo &amp;
                       letterhead
                     </p>
                   </div>

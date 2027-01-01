@@ -1,20 +1,28 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import {
   CalendarClock,
+  CheckCircle2,
+  Download,
   FileText,
+  FolderLock,
   Heart,
   Home,
   Inbox,
   KeyRound,
+  Lock,
   MapPin,
   Printer,
   Search,
   SearchCheck,
   Shield,
+  ShieldCheck,
   SlidersHorizontal,
   Trash2,
+  Upload,
+  Video,
 } from 'lucide-react';
 import {
+  DEAL_ROOM_CATEGORIES,
   formatReceiptMoney,
   useFirebase,
   type ReceiptRecord,
@@ -62,14 +70,22 @@ const STATUS_LABELS: Record<string, string> = {
   closed: 'Completed',
 };
 
+const SHOWING_STATUS_LABELS: Record<string, string> = {
+  requested: 'Requested',
+  confirmed: 'Confirmed',
+  rescheduled: 'Rescheduled',
+  completed: 'Completed',
+  cancelled: 'Cancelled',
+};
+
 const SECTION_TITLES: Record<DashboardSectionKey, string> = {
   'your-home': 'Your home',
   'your-team': 'Your team',
   'recently-viewed': 'Recently viewed',
-  tours: 'Tours',
-  receipts: 'Receipts & Documents',
+  tours: 'Tours & Showings',
+  receipts: 'Receipts & Deal Room',
   favorites: 'Favorites',
-  updates: 'Updates & Off-Market',
+  updates: 'Off-Market Vault',
   'account-settings': 'Account settings',
 };
 
@@ -163,14 +179,45 @@ export function ClientDashboardPage({
     offMarketListings,
     myInquiries,
     myReceipts,
+    myOffMarketAccess,
+    myShowings,
+    myDocuments,
     saveProfile,
     toggleSavedProperty,
     updateMyInquiryMessage,
+    submitOffMarketNdaAndPof,
+    uploadClientDocument,
+    deleteClientDocument,
+    resolveClientDocumentUrl,
   } = useFirebase();
 
   const [selectedReceipt, setSelectedReceipt] = useState<ReceiptRecord | null>(
     null
   );
+
+  // Off-Market NDA & Proof of Funds gate state
+  const [ndaLegalName, setNdaLegalName] = useState('');
+  const [ndaAgreed, setNdaAgreed] = useState(false);
+  const [pofFile, setPofFile] = useState<File | null>(null);
+  const [ndaSubmitting, setNdaSubmitting] = useState(false);
+  const [ndaNotice, setNdaNotice] = useState<{
+    type: 'success' | 'error';
+    text: string;
+  } | null>(null);
+  const pofInputRef = useRef<HTMLInputElement | null>(null);
+
+  // Deal Room client upload state
+  const [docCategory, setDocCategory] = useState<string>('Proof of Funds');
+  const [docTitle, setDocTitle] = useState('');
+  const [docNotes, setDocNotes] = useState('');
+  const [docFile, setDocFile] = useState<File | null>(null);
+  const [docUploading, setDocUploading] = useState(false);
+  const [docOpeningId, setDocOpeningId] = useState<string | null>(null);
+  const [docNotice, setDocNotice] = useState<{
+    type: 'success' | 'error';
+    text: string;
+  } | null>(null);
+  const dealDocInputRef = useRef<HTMLInputElement | null>(null);
 
   // Your Home claim & estimate state
   const storageKey = user?.uid
@@ -211,6 +258,7 @@ export function ClientDashboardPage({
       setPhone(profile.phone || '');
       setPreferredRegions(profile.preferredRegions || '');
       setBudgetRange(profile.budgetRange || '');
+      setNdaLegalName((prev) => prev || profile.displayName || '');
     }
   }, [profile]);
 
@@ -222,7 +270,7 @@ export function ClientDashboardPage({
     try {
       const estimatedValue = estimateFallbackValuation(cleaned);
       const rentEstimate: number | null = Math.round(estimatedValue * 0.0042);
-      const source = 'Velora’s Market Estimate';
+      const source = 'Aurelian Market Estimate';
 
       const record: ClaimedHome = {
         address: cleaned,
@@ -275,6 +323,119 @@ export function ClientDashboardPage({
     await updateMyInquiryMessage(inquiryId, editingMessage);
     setEditingInquiryId(null);
     setEditingMessage('');
+  }
+
+  async function handleSubmitNda(e: React.FormEvent) {
+    e.preventDefault();
+    setNdaNotice(null);
+    if (!ndaLegalName.trim()) {
+      setNdaNotice({
+        type: 'error',
+        text: 'Please enter your full legal name to execute the NDA.',
+      });
+      return;
+    }
+    if (!ndaAgreed && !myOffMarketAccess?.ndaAccepted) {
+      setNdaNotice({
+        type: 'error',
+        text: 'Please confirm acceptance of the Aurelian Private Estates Confidentiality & Non-Disclosure Agreement.',
+      });
+      return;
+    }
+    setNdaSubmitting(true);
+    try {
+      await submitOffMarketNdaAndPof({
+        fullName: ndaLegalName,
+        ndaAccepted: true,
+        pofFile,
+      });
+      setPofFile(null);
+      if (pofInputRef.current) pofInputRef.current.value = '';
+      setNdaNotice({
+        type: 'success',
+        text: pofFile
+          ? 'Confidentiality Agreement signed and Proof of Funds submitted for Private Desk verification.'
+          : 'Confidentiality Agreement signed. Off-Market Vault unlocked.',
+      });
+    } catch (err) {
+      setNdaNotice({
+        type: 'error',
+        text:
+          err instanceof Error
+            ? err.message
+            : 'Unable to record NDA acceptance right now.',
+      });
+    } finally {
+      setNdaSubmitting(false);
+    }
+  }
+
+  async function handleClientDocUpload(e: React.FormEvent) {
+    e.preventDefault();
+    if (!user?.email) return;
+    setDocNotice(null);
+    if (!docFile) {
+      setDocNotice({
+        type: 'error',
+        text: 'Select a PDF, JPG, PNG, or WebP document (up to 15 MB) to upload.',
+      });
+      return;
+    }
+    setDocUploading(true);
+    try {
+      await uploadClientDocument({
+        clientUid: user.uid,
+        clientEmail: user.email,
+        clientName: profile?.displayName || user.displayName || 'Private Client',
+        category: docCategory,
+        title: docTitle.trim() || docFile.name,
+        notes: docNotes,
+        file: docFile,
+      });
+      setDocTitle('');
+      setDocNotes('');
+      setDocFile(null);
+      if (dealDocInputRef.current) dealDocInputRef.current.value = '';
+      setDocNotice({
+        type: 'success',
+        text: 'Document encrypted and added to your Private Deal Room.',
+      });
+    } catch (err) {
+      setDocNotice({
+        type: 'error',
+        text:
+          err instanceof Error
+            ? err.message
+            : 'Unable to upload document right now.',
+      });
+    } finally {
+      setDocUploading(false);
+    }
+  }
+
+  async function handleOpenSecureDocument(docId: string, fileUrl: string) {
+    setDocOpeningId(docId);
+    setDocNotice(null);
+    try {
+      const signed = await resolveClientDocumentUrl(fileUrl);
+      const anchor = document.createElement('a');
+      anchor.href = signed;
+      anchor.target = '_blank';
+      anchor.rel = 'noopener noreferrer';
+      document.body.appendChild(anchor);
+      anchor.click();
+      anchor.remove();
+    } catch (err) {
+      setDocNotice({
+        type: 'error',
+        text:
+          err instanceof Error
+            ? err.message
+            : 'Unable to open secure document.',
+      });
+    } finally {
+      setDocOpeningId(null);
+    }
   }
 
   if (!authReady) {
@@ -336,7 +497,7 @@ export function ClientDashboardPage({
               }`}
               onClick={() => onChangeSection('tours')}
             >
-              Tours ({myInquiries.length})
+              Tours ({myShowings.length + myInquiries.length})
             </button>
             <button
               type="button"
@@ -345,7 +506,7 @@ export function ClientDashboardPage({
               }`}
               onClick={() => onChangeSection('receipts')}
             >
-              Receipts ({myReceipts.length})
+              Deal Room ({myReceipts.length + myDocuments.length})
             </button>
             <button
               type="button"
@@ -485,7 +646,7 @@ export function ClientDashboardPage({
                       className="veloras-portal-outline-btn sm"
                       onClick={() => onChangeSection('your-team')}
                     >
-                      Consult a Velora&apos;s advisor
+                      Consult an Aurelian advisor
                     </button>
                   </div>
                 </div>
@@ -611,8 +772,8 @@ export function ClientDashboardPage({
                   <Home size={30} />
                   <h3>No recently viewed homes</h3>
                   <p>
-                    Residences you open while browsing Velora&apos;s will appear
-                    here automatically for quick comparison.
+                    Residences you open while browsing Aurelian Private Estates
+                    will appear here automatically for quick comparison.
                   </p>
                   <button
                     type="button"
@@ -680,13 +841,80 @@ export function ClientDashboardPage({
 
           {activeSection === 'tours' && (
             <div className="veloras-portal-panel">
-              {myInquiries.length === 0 ? (
+              {myShowings.length > 0 && (
+                <div style={{ marginBottom: 28 }}>
+                  <h2 className="veloras-dealroom-subheading">
+                    <CalendarClock size={18} />
+                    <span>Scheduled Private Showings &amp; Video Tours</span>
+                  </h2>
+                  <div className="veloras-inquiry-list">
+                    {myShowings.map((shw) => (
+                      <article key={shw.id} className="veloras-inquiry-card">
+                        <div className="veloras-inquiry-top">
+                          <div>
+                            <div className="veloras-admin-row-badges" style={{ marginBottom: 6 }}>
+                              <span className="veloras-source-badge">
+                                {shw.tourType === 'video' ? (
+                                  <>
+                                    <Video size={12} style={{ marginRight: 4, display: 'inline' }} />
+                                    Live Video Walkthrough
+                                  </>
+                                ) : (
+                                  <>
+                                    <MapPin size={12} style={{ marginRight: 4, display: 'inline' }} />
+                                    In-Person Showing
+                                  </>
+                                )}
+                              </span>
+                              <span className="veloras-receipt-type-tag">
+                                {shw.preferredDate} · {shw.preferredTime}
+                              </span>
+                            </div>
+                            <h3 className="veloras-inquiry-title">
+                              {shw.propertyTitle}
+                            </h3>
+                            <p className="veloras-inquiry-meta">
+                              {shw.propertyLocation} · Assigned Advisor:{' '}
+                              <strong>{shw.assignedAdvisor}</strong>
+                            </p>
+                          </div>
+                          <span
+                            className={`veloras-status-badge status-${
+                              shw.status === 'confirmed'
+                                ? 'scheduled'
+                                : shw.status === 'completed'
+                                  ? 'closed'
+                                  : shw.status === 'rescheduled'
+                                    ? 'in_review'
+                                    : 'new'
+                            }`}
+                          >
+                            {SHOWING_STATUS_LABELS[shw.status] || shw.status}
+                          </span>
+                        </div>
+                        {shw.notes && (
+                          <p className="veloras-inquiry-message">{shw.notes}</p>
+                        )}
+                        {shw.advisorNote && (
+                          <div className="veloras-advisor-note-box">
+                            <strong>Aurelian Advisor Confirmation</strong>
+                            <p>{shw.advisorNote}</p>
+                          </div>
+                        )}
+                      </article>
+                    ))}
+                  </div>
+                </div>
+              )}
+
+              {myShowings.length === 0 && myInquiries.length === 0 ? (
                 <div className="veloras-portal-empty">
                   <CalendarClock size={30} />
                   <h3>No tours scheduled yet</h3>
                   <p>
-                    Request a private showing from any residence page to track
-                    confirmation times and advisor notes right here.
+                    Book an in-person private showing or live video walkthrough
+                    from any residence page to track confirmation times and
+                    advisor notes right here.
                   </p>
                   <button
                     type="button"
@@ -697,107 +925,117 @@ export function ClientDashboardPage({
                   </button>
                 </div>
               ) : (
-                <div className="veloras-inquiry-list">
-                  {myInquiries.map((inq) => {
-                    const isEditing = editingInquiryId === inq.id;
-                    return (
-                      <article key={inq.id} className="veloras-inquiry-card">
-                        <div className="veloras-inquiry-top">
-                          <div>
-                            <h3 className="veloras-inquiry-title">
-                              {inq.propertyTitle || inq.service}
-                            </h3>
-                            <p className="veloras-inquiry-meta">
-                              {inq.service}
-                              {inq.location ? ` · ${inq.location}` : ''}
-                              {inq.budget ? ` · ${inq.budget}` : ''}
-                            </p>
-                          </div>
-                          <span
-                            className={`veloras-status-badge status-${inq.status}`}
-                          >
-                            {STATUS_LABELS[inq.status] || inq.status}
-                          </span>
-                        </div>
-
-                        <p className="veloras-inquiry-message">{inq.message}</p>
-
-                        {inq.advisorNote && (
-                          <div className="veloras-advisor-note-box">
-                            <strong>Velora&apos;s Advisor Note</strong>
-                            <p>{inq.advisorNote}</p>
-                          </div>
-                        )}
-
-                        {isEditing ? (
-                          <div className="veloras-inquiry-edit-box">
-                            <textarea
-                              className="form-field message w-input"
-                              rows={3}
-                              value={editingMessage}
-                              onChange={(e) =>
-                                setEditingMessage(e.target.value)
-                              }
-                            />
-                            <div className="veloras-inquiry-edit-actions">
-                              <button
-                                type="button"
-                                className="veloras-portal-primary-btn sm"
-                                onClick={() => void handleSaveFollowUp(inq.id)}
+                myInquiries.length > 0 && (
+                  <div>
+                    <h2 className="veloras-dealroom-subheading">
+                      <Inbox size={18} />
+                      <span>Private Advisory Inquiries</span>
+                    </h2>
+                    <div className="veloras-inquiry-list">
+                      {myInquiries.map((inq) => {
+                        const isEditing = editingInquiryId === inq.id;
+                        return (
+                          <article key={inq.id} className="veloras-inquiry-card">
+                            <div className="veloras-inquiry-top">
+                              <div>
+                                <h3 className="veloras-inquiry-title">
+                                  {inq.propertyTitle || inq.service}
+                                </h3>
+                                <p className="veloras-inquiry-meta">
+                                  {inq.service}
+                                  {inq.location ? ` · ${inq.location}` : ''}
+                                  {inq.budget ? ` · ${inq.budget}` : ''}
+                                </p>
+                              </div>
+                              <span
+                                className={`veloras-status-badge status-${inq.status}`}
                               >
-                                Save update
-                              </button>
-                              <button
-                                type="button"
-                                className="veloras-portal-outline-btn sm"
-                                onClick={() => setEditingInquiryId(null)}
-                              >
-                                Cancel
-                              </button>
+                                {STATUS_LABELS[inq.status] || inq.status}
+                              </span>
                             </div>
-                          </div>
-                        ) : (
-                          <button
-                            type="button"
-                            className="veloras-portal-link-btn"
-                            onClick={() => {
-                              setEditingInquiryId(inq.id);
-                              setEditingMessage(inq.message);
-                            }}
-                          >
-                            Update preferred times or note
-                          </button>
-                        )}
-                      </article>
-                    );
-                  })}
-                </div>
+
+                            <p className="veloras-inquiry-message">
+                              {inq.message}
+                            </p>
+
+                            {inq.advisorNote && (
+                              <div className="veloras-advisor-note-box">
+                                <strong>Aurelian Advisor Note</strong>
+                                <p>{inq.advisorNote}</p>
+                              </div>
+                            )}
+
+                            {isEditing ? (
+                              <div className="veloras-inquiry-edit-box">
+                                <textarea
+                                  className="form-field message w-input"
+                                  rows={3}
+                                  value={editingMessage}
+                                  onChange={(e) =>
+                                    setEditingMessage(e.target.value)
+                                  }
+                                />
+                                <div className="veloras-inquiry-edit-actions">
+                                  <button
+                                    type="button"
+                                    className="veloras-portal-primary-btn sm"
+                                    onClick={() =>
+                                      void handleSaveFollowUp(inq.id)
+                                    }
+                                  >
+                                    Save update
+                                  </button>
+                                  <button
+                                    type="button"
+                                    className="veloras-portal-outline-btn sm"
+                                    onClick={() => setEditingInquiryId(null)}
+                                  >
+                                    Cancel
+                                  </button>
+                                </div>
+                              </div>
+                            ) : (
+                              <button
+                                type="button"
+                                className="veloras-portal-link-btn"
+                                onClick={() => {
+                                  setEditingInquiryId(inq.id);
+                                  setEditingMessage(inq.message);
+                                }}
+                              >
+                                Update preferred times or note
+                              </button>
+                            )}
+                          </article>
+                        );
+                      })}
+                    </div>
+                  </div>
+                )
               )}
             </div>
           )}
 
           {activeSection === 'receipts' && (
             <div className="veloras-portal-panel">
+              <h2 className="veloras-dealroom-subheading">
+                <FileText size={18} />
+                <span>Official Brokerage Receipts ({myReceipts.length})</span>
+              </h2>
+
               {myReceipts.length === 0 ? (
-                <div className="veloras-portal-empty">
-                  <FileText size={30} />
+                <div className="veloras-portal-empty" style={{ marginBottom: 28 }}>
+                  <FileText size={28} />
                   <h3>No official receipts issued yet</h3>
                   <p>
                     Holding deposit receipts, earnest money confirmations,
                     reservation acknowledgments, lease receipts, and closing
-                    statements issued by your Velora&apos;s advisor will appear
+                    statements issued by your Aurelian advisor will appear
                     here for instant PDF download.
                   </p>
-                  <button
-                    type="button"
-                    className="veloras-portal-primary-btn"
-                    onClick={onBrowseProperties}
-                  >
-                    Browse luxury residences
-                  </button>
                 </div>
               ) : (
-                <div className="veloras-receipt-list">
+                <div className="veloras-receipt-list" style={{ marginBottom: 32 }}>
                   {myReceipts.map((rcpt) => (
                     <article key={rcpt.id} className="veloras-receipt-card">
                       <div className="veloras-receipt-card-main">
@@ -837,15 +1075,184 @@ export function ClientDashboardPage({
                   ))}
                 </div>
               )}
+
+              {/* Private Client Deal Room & Document Vault */}
+              <div className="veloras-dealroom-box">
+                <div className="veloras-dealroom-head">
+                  <div>
+                    <h2 className="veloras-dealroom-subheading" style={{ marginBottom: 4 }}>
+                      <FolderLock size={18} />
+                      <span>Private Deal Room &amp; Secure Document Vault</span>
+                    </h2>
+                    <p className="veloras-dealroom-copy">
+                      Contracts, disclosures, inspection reports, and escrow
+                      instructions shared by your advisor — plus secure upload
+                      for your Proof of Funds, pre-approval letter, or ID.
+                    </p>
+                  </div>
+                </div>
+
+                {docNotice && (
+                  <p
+                    className={
+                      docNotice.type === 'error'
+                        ? 'veloras-portal-error'
+                        : 'veloras-saved-notice'
+                    }
+                    style={{ marginBottom: 14, maxWidth: 'none' }}
+                    role="status"
+                  >
+                    {docNotice.text}
+                  </p>
+                )}
+
+                <form
+                  className="veloras-dealroom-upload-form"
+                  onSubmit={handleClientDocUpload}
+                >
+                  <div className="veloras-admin-form-grid">
+                    <div className="single-field-wrapper">
+                      <label htmlFor="client-doc-cat">Document Category</label>
+                      <select
+                        id="client-doc-cat"
+                        className="form-field w-select"
+                        value={docCategory}
+                        onChange={(e) => setDocCategory(e.target.value)}
+                      >
+                        {DEAL_ROOM_CATEGORIES.map((cat) => (
+                          <option key={cat} value={cat}>
+                            {cat}
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+                    <div className="single-field-wrapper">
+                      <label htmlFor="client-doc-title">Document Title</label>
+                      <input
+                        id="client-doc-title"
+                        type="text"
+                        className="form-field w-input"
+                        placeholder="e.g. Private Bank Proof of Funds Letter"
+                        maxLength={180}
+                        value={docTitle}
+                        onChange={(e) => setDocTitle(e.target.value)}
+                      />
+                    </div>
+                    <div className="single-field-wrapper veloras-field-span-2">
+                      <label htmlFor="client-doc-file">
+                        Upload File (PDF, JPG, PNG, WebP · Max 15 MB)
+                      </label>
+                      <input
+                        ref={dealDocInputRef}
+                        id="client-doc-file"
+                        type="file"
+                        accept="application/pdf,image/jpeg,image/png,image/webp"
+                        className="form-field w-input"
+                        style={{ paddingTop: 10 }}
+                        onChange={(e) =>
+                          setDocFile(e.target.files?.[0] || null)
+                        }
+                      />
+                    </div>
+                    <div className="single-field-wrapper veloras-field-span-2">
+                      <label htmlFor="client-doc-notes">
+                        Optional Note to Advisor
+                      </label>
+                      <input
+                        id="client-doc-notes"
+                        type="text"
+                        className="form-field w-input"
+                        placeholder="e.g. Updated liquidity confirmation for Beverly Hills offer"
+                        maxLength={400}
+                        value={docNotes}
+                        onChange={(e) => setDocNotes(e.target.value)}
+                      />
+                    </div>
+                  </div>
+                  <div className="veloras-form-footer-row">
+                    <button
+                      type="submit"
+                      className="veloras-portal-primary-btn sm"
+                      disabled={docUploading}
+                    >
+                      <Upload size={14} />
+                      <span>
+                        {docUploading
+                          ? 'Encrypting & Uploading...'
+                          : 'Upload to Private Deal Room'}
+                      </span>
+                    </button>
+                  </div>
+                </form>
+
+                {myDocuments.length === 0 ? (
+                  <p className="veloras-dealroom-empty">
+                    No Deal Room files shared yet. Uploaded verification
+                    documents and advisor-shared contracts will appear here.
+                  </p>
+                ) : (
+                  <div className="veloras-receipt-list" style={{ marginTop: 18 }}>
+                    {myDocuments.map((doc) => (
+                      <article key={doc.id} className="veloras-receipt-card">
+                        <div className="veloras-receipt-card-main">
+                          <div className="veloras-admin-row-badges">
+                            <span className="veloras-source-badge">
+                              {doc.category}
+                            </span>
+                            <span className="veloras-receipt-type-tag">
+                              {doc.uploadedByRole === 'admin'
+                                ? 'Shared by Aurelian Advisor'
+                                : 'Uploaded by You'}
+                            </span>
+                          </div>
+                          <h3 className="veloras-admin-row-title">
+                            {doc.title}
+                          </h3>
+                          <p className="veloras-admin-row-meta">
+                            {doc.fileName || 'Secure File'}
+                            {doc.notes ? ` · ${doc.notes}` : ''}
+                          </p>
+                        </div>
+                        <div className="veloras-admin-row-actions">
+                          <button
+                            type="button"
+                            className="veloras-portal-primary-btn sm"
+                            disabled={docOpeningId === doc.id}
+                            onClick={() =>
+                              void handleOpenSecureDocument(doc.id, doc.fileUrl)
+                            }
+                          >
+                            <Download size={14} />
+                            <span>
+                              {docOpeningId === doc.id
+                                ? 'Unlocking...'
+                                : 'Open Document'}
+                            </span>
+                          </button>
+                          {doc.uploadedByRole === 'client' && (
+                            <button
+                              type="button"
+                              className="veloras-portal-danger-btn sm"
+                              onClick={() => void deleteClientDocument(doc.id)}
+                            >
+                              <Trash2 size={14} />
+                            </button>
+                          )}
+                        </div>
+                      </article>
+                    ))}
+                  </div>
+                )}
+              </div>
             </div>
           )}
 
           {activeSection === 'your-team' && (
             <div className="veloras-portal-panel">
               <p className="veloras-zteam-intro">
-                Connect directly with Velora&apos;s senior real estate advisors
-                for private showings, off-market sourcing, and valuation
-                guidance.
+                Connect directly with Aurelian Private Estates senior real
+                estate advisors for private showings, off-market sourcing, and
+                valuation guidance.
               </p>
               <div className="veloras-zteam-grid">
                 {VELORAS_AGENTS.slice(0, 6).map((agent) => (
@@ -875,66 +1282,227 @@ export function ClientDashboardPage({
 
           {activeSection === 'updates' && (
             <div className="veloras-portal-panel">
-              {offMarketListings.length === 0 ? (
-                <div className="veloras-portal-empty">
-                  <KeyRound size={30} />
-                  <h3>Private off-market feed</h3>
-                  <p>
-                    Discreet pocket listings and private drops published by
-                    Velora&apos;s advisors appear exclusively here for signed-in
-                    members.
-                  </p>
-                </div>
-              ) : (
-                <div className="property-list">
-                  {offMarketListings.map((property) => (
-                    <a
-                      key={property.id}
-                      href={`/properties/${encodeURIComponent(property.slug)}`}
-                      className="single-properties w-inline-block"
-                      onClick={(e) => {
-                        e.preventDefault();
-                        onSelectProperty(property);
-                      }}
+              {!isAdmin && !myOffMarketAccess?.ndaAccepted ? (
+                <div className="veloras-nda-gate-card">
+                  <div className="veloras-nda-gate-head">
+                    <div className="veloras-nda-lock-badge">
+                      <Lock size={18} />
+                    </div>
+                    <div>
+                      <p className="veloras-nda-kicker">
+                        CONFIDENTIAL PRIVATE VAULT
+                      </p>
+                      <h2 className="veloras-nda-title">
+                        Mutual Confidentiality Agreement &amp; Proof of Funds
+                      </h2>
+                      <p className="veloras-nda-sub">
+                        To protect seller privacy, Aurelian Private Estates
+                        pocket listings and off-market dossiers require a
+                        one-time digital Non-Disclosure acknowledgment. You may
+                        also attach Proof of Funds for priority verification.
+                      </p>
+                    </div>
+                  </div>
+
+                  <div className="veloras-nda-terms-box">
+                    <p>
+                      <strong>Summary of Confidentiality Obligations:</strong>{' '}
+                      By signing below, I agree not to disclose, redistribute,
+                      or publicly reference the street addresses, ownership
+                      identities, offering memoranda, floor plans, or pricing
+                      for any Aurelian Off-Market Estate without prior written
+                      consent from Aurelian Private Estates.
+                    </p>
+                  </div>
+
+                  {ndaNotice && (
+                    <p
+                      className={
+                        ndaNotice.type === 'error'
+                          ? 'veloras-portal-error'
+                          : 'veloras-saved-notice'
+                      }
+                      style={{ marginBottom: 14, maxWidth: 'none' }}
+                      role="status"
                     >
-                      <div className="properties-thumbnail-wrapper">
-                        <img
-                          src={property.image}
-                          loading="lazy"
-                          alt={property.title}
-                          className="properties-image"
+                      {ndaNotice.text}
+                    </p>
+                  )}
+
+                  <form
+                    className="veloras-nda-form"
+                    onSubmit={handleSubmitNda}
+                  >
+                    <div className="veloras-admin-form-grid">
+                      <div className="single-field-wrapper">
+                        <label htmlFor="nda-legal-name">
+                          Full Legal Name (Digital Signature) *
+                        </label>
+                        <input
+                          id="nda-legal-name"
+                          type="text"
+                          className="form-field w-input"
+                          placeholder="Full legal name"
+                          required
+                          value={ndaLegalName}
+                          onChange={(e) => setNdaLegalName(e.target.value)}
                         />
                       </div>
-                      <div className="properties-content">
-                        <div className="properties-price-wrapper">
-                          <p className="properties-price">{property.price}</p>
-                          <p className="properties-category">Off-Market</p>
-                        </div>
-                        <p className="properties-name">{property.title}</p>
-                        <div className="properties-infos">
-                          <div className="properties-info">
-                            <img src={VELORAS_ICONS.bed} loading="lazy" alt="" />
-                            <p className="properties-info-text">
-                              {property.beds}
-                            </p>
-                          </div>
-                          <div className="properties-info">
-                            <img src={VELORAS_ICONS.bath} loading="lazy" alt="" />
-                            <p className="properties-info-text">
-                              {property.baths}
-                            </p>
-                          </div>
-                          <div className="properties-info">
-                            <img src={VELORAS_ICONS.area} loading="lazy" alt="" />
-                            <p className="properties-info-text">
-                              {property.sqft}
-                            </p>
-                          </div>
-                        </div>
+                      <div className="single-field-wrapper">
+                        <label htmlFor="nda-pof-file">
+                          Optional Proof of Funds / Bank Letter (PDF or Image)
+                        </label>
+                        <input
+                          ref={pofInputRef}
+                          id="nda-pof-file"
+                          type="file"
+                          accept="application/pdf,image/jpeg,image/png,image/webp"
+                          className="form-field w-input"
+                          style={{ paddingTop: 10 }}
+                          onChange={(e) =>
+                            setPofFile(e.target.files?.[0] || null)
+                          }
+                        />
                       </div>
-                    </a>
-                  ))}
+                    </div>
+
+                    <label className="veloras-checkbox-row" style={{ marginTop: 14 }}>
+                      <input
+                        type="checkbox"
+                        checked={ndaAgreed}
+                        onChange={(e) => setNdaAgreed(e.target.checked)}
+                      />
+                      <span>
+                        I accept the Aurelian Private Estates Off-Market
+                        Confidentiality &amp; Non-Disclosure Agreement.
+                      </span>
+                    </label>
+
+                    <div className="veloras-form-footer-row">
+                      <button
+                        type="submit"
+                        className="veloras-portal-primary-btn"
+                        disabled={ndaSubmitting}
+                      >
+                        <ShieldCheck size={16} />
+                        <span>
+                          {ndaSubmitting
+                            ? 'Recording NDA...'
+                            : 'Sign NDA & Unlock Off-Market Vault'}
+                        </span>
+                      </button>
+                    </div>
+                  </form>
                 </div>
+              ) : (
+                <>
+                  <div className="veloras-nda-status-strip">
+                    <div className="veloras-nda-status-left">
+                      <CheckCircle2 size={18} />
+                      <div>
+                        <strong>
+                          {isAdmin
+                            ? 'Admin Vault Clearance Active'
+                            : 'Confidentiality Agreement Signed'}
+                        </strong>
+                        <span>
+                          {isAdmin
+                            ? 'Full access to all off-market estates'
+                            : myOffMarketAccess?.pofStatus === 'verified'
+                              ? 'Proof of Funds Verified by Aurelian Private Desk'
+                              : myOffMarketAccess?.pofStatus === 'submitted'
+                                ? `Proof of Funds Submitted (${myOffMarketAccess.pofFileName || 'On File'}) — Pending Desk Review`
+                                : 'NDA active · Optional Proof of Funds can be uploaded anytime in your Deal Room'}
+                        </span>
+                      </div>
+                    </div>
+                    {!isAdmin && myOffMarketAccess?.pofStatus !== 'verified' && (
+                      <button
+                        type="button"
+                        className="veloras-portal-outline-btn sm"
+                        onClick={() => onChangeSection('receipts')}
+                      >
+                        Upload Proof of Funds
+                      </button>
+                    )}
+                  </div>
+
+                  {offMarketListings.length === 0 ? (
+                    <div className="veloras-portal-empty">
+                      <KeyRound size={30} />
+                      <h3>Private off-market feed</h3>
+                      <p>
+                        Your confidentiality clearance is active. Discreet
+                        pocket listings and private drops published by Aurelian
+                        advisors will appear here exclusively.
+                      </p>
+                    </div>
+                  ) : (
+                    <div className="property-list">
+                      {offMarketListings.map((property) => (
+                        <a
+                          key={property.id}
+                          href={`/properties/${encodeURIComponent(property.slug)}`}
+                          className="single-properties w-inline-block"
+                          onClick={(e) => {
+                            e.preventDefault();
+                            onSelectProperty(property);
+                          }}
+                        >
+                          <div className="properties-thumbnail-wrapper">
+                            <img
+                              src={property.image}
+                              loading="lazy"
+                              alt={property.title}
+                              className="properties-image"
+                            />
+                          </div>
+                          <div className="properties-content">
+                            <div className="properties-price-wrapper">
+                              <p className="properties-price">
+                                {property.price}
+                              </p>
+                              <p className="properties-category">Off-Market</p>
+                            </div>
+                            <p className="properties-name">{property.title}</p>
+                            <div className="properties-infos">
+                              <div className="properties-info">
+                                <img
+                                  src={VELORAS_ICONS.bed}
+                                  loading="lazy"
+                                  alt=""
+                                />
+                                <p className="properties-info-text">
+                                  {property.beds}
+                                </p>
+                              </div>
+                              <div className="properties-info">
+                                <img
+                                  src={VELORAS_ICONS.bath}
+                                  loading="lazy"
+                                  alt=""
+                                />
+                                <p className="properties-info-text">
+                                  {property.baths}
+                                </p>
+                              </div>
+                              <div className="properties-info">
+                                <img
+                                  src={VELORAS_ICONS.area}
+                                  loading="lazy"
+                                  alt=""
+                                />
+                                <p className="properties-info-text">
+                                  {property.sqft}
+                                </p>
+                              </div>
+                            </div>
+                          </div>
+                        </a>
+                      ))}
+                    </div>
+                  )}
+                </>
               )}
             </div>
           )}

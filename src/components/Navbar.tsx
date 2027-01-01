@@ -172,7 +172,7 @@ export function Navbar({
               <img
                 loading="lazy"
                 src={VELORAS_ICONS.siteLogo}
-                alt="Veloras Logo"
+                alt="Aurelian Private Estates"
                 className="primary-site-logo"
               />
             </a>

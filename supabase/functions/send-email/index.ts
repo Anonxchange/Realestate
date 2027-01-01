@@ -5,7 +5,7 @@
 // Required Secrets (Supabase Dashboard -> Edge Functions -> Secrets):
 //   RESEND_API_KEY   = re_xxxxxxxxx
 // Optional Secrets:
-//   EMAIL_FROM       = Velora's Advisory <advisory@yourdomain.com>
+//   EMAIL_FROM       = Aurelian Private Estates <advisory@yourdomain.com>
 //   EMAIL_LOGO_URL   = https://realestate-indol-ten.vercel.app/assets/veloras/icons/icon-013-93e3dadf13.svg
 //   SITE_URL         = https://realestate-indol-ten.vercel.app
 //   ADMIN_EMAILS     = admin1@yourdomain.com,admin2@yourdomain.com
@@ -223,7 +223,7 @@ function buildLuxuryEmailHtml(params: {
                       <a href="${escapeHtml(params.siteUrl)}" target="_blank" rel="noopener noreferrer" style="text-decoration:none;display:inline-block;">
                         <img
                           src="${escapeHtml(params.logoUrl)}"
-                          alt="VELORA'S"
+                          alt="AURELIAN PRIVATE ESTATES"
                           height="26"
                           style="display:block;height:26px;width:auto;border:0;font-size:20px;font-weight:800;letter-spacing:0.12em;color:#161b4c;"
                         />
@@ -260,7 +260,7 @@ function buildLuxuryEmailHtml(params: {
                 <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="margin-top:32px;padding-top:22px;border-top:1px solid rgba(22,27,76,0.1);">
                   <tr>
                     <td>
-                      <p style="margin:0 0 4px;font-size:14px;font-weight:700;color:#161b4c;">Velora&#39;s Private Advisory Desk</p>
+                      <p style="margin:0 0 4px;font-size:14px;font-weight:700;color:#161b4c;">Aurelian Private Advisory Desk</p>
                       <p style="margin:0 0 4px;font-size:13px;color:#626a6e;">
                         Direct Advisor: <a href="mailto:${escapeHtml(params.senderEmail)}" style="color:#111eb2;text-decoration:none;">${escapeHtml(params.senderEmail)}</a> &middot; +1 645 219 1559
                       </p>
@@ -277,7 +277,7 @@ function buildLuxuryEmailHtml(params: {
             <tr>
               <td style="padding:20px 34px 24px;background-color:#fafaf6;border-top:1px solid rgba(22,27,76,0.08);">
                 <p style="margin:0 0 8px;font-size:11px;line-height:1.6;color:#626a6e;">
-                  &copy; ${new Date().getFullYear()} Velora&#39;s Real Estate, Inc. Confidential client correspondence intended solely for the named recipient.
+                  &copy; ${new Date().getFullYear()} Aurelian Private Estates, Inc. Confidential client correspondence intended solely for the named recipient.
                 </p>
                 <p style="margin:0;font-size:10px;line-height:1.55;color:#7b8287;">
                   For listings in Canada, the trademarks REALTOR&reg;, REALTORS&reg;, and the REALTOR&reg; logo are controlled by The Canadian Real Estate Association (CREA). The trademarks MLS&reg;, Multiple Listing Service&reg; and the associated logos are owned by CREA. Used under license.
@@ -356,7 +356,7 @@ Deno.serve(async (req: Request) => {
 
   if (!isAuthorizedAdmin) {
     return jsonResponse(
-      { error: 'Only authorized Velora’s administrators can send emails.' },
+      { error: 'Only authorized Aurelian Private Estates administrators can send emails.' },
       403,
       corsHeaders
     );
@@ -418,7 +418,7 @@ Deno.serve(async (req: Request) => {
   const resendApiKey = (Deno.env.get('RESEND_API_KEY') || '').trim();
   const emailFrom =
     (Deno.env.get('EMAIL_FROM') || '').trim() ||
-    "Velora's Advisory <onboarding@resend.dev>";
+    'Aurelian Private Estates <onboarding@resend.dev>';
 
   if (!resendApiKey) {
     return jsonResponse(

@@ -83,7 +83,8 @@ export function CtaSection({
           budget,
           location,
           message:
-            message || 'Private consultation requested via Velora’s website.',
+            message ||
+            'Private consultation requested via Aurelian Private Estates website.',
         });
       }
 
@@ -373,7 +374,7 @@ export function FooterSection({
                     className="footer-link"
                     onClick={(e) => goRoute(e, '/about')}
                   >
-                    About Velora’s
+                    About Aurelian
                   </a>
                   <a
                     href="/agents"
@@ -506,7 +507,7 @@ export function FooterSection({
               <img
                 src={VELORAS_ICONS.footerLogo}
                 loading="lazy"
-                alt="Velora's"
+                alt="Aurelian Private Estates"
                 className="footer-logo"
               />
             </a>
@@ -541,7 +542,9 @@ export function FooterSection({
                   </a>
                 ))}
               </div>
-              <p className="copyright-text">© @2026 Velora’s Real Estate, Inc..</p>
+              <p className="copyright-text">
+                © 2026 Aurelian Private Estates, Inc.
+              </p>
             </div>
           </div>
 

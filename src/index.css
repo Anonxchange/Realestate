@@ -2446,7 +2446,7 @@ body {
   }
 
   .veloras-admin-inquiry-controls {
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
   }
 }
 
@@ -3386,8 +3386,9 @@ body {
 
 .veloras-admin-search-wrap {
   position: relative;
-  flex: 1 1 280px;
-  min-width: 220px;
+  flex: 1 1 240px;
+  min-width: 0;
+  max-width: 100%;
 }
 
 .veloras-admin-search-icon {
@@ -3422,6 +3423,12 @@ body {
   flex-wrap: wrap;
   align-items: center;
   gap: 10px;
+  max-width: 100%;
+}
+
+.veloras-admin-mini-select {
+  max-width: 100%;
+  min-width: 0;
 }
 
 .veloras-admin-results-meta {
@@ -3994,32 +4001,48 @@ body {
   }
 
   #veloras-printable-receipt,
-  #veloras-printable-receipt * {
+  #veloras-printable-receipt *,
+  #veloras-printable-brochure,
+  #veloras-printable-brochure * {
     visibility: visible !important;
   }
 
-  .no-print {
+  body.veloras-printing-brochure #veloras-printable-receipt,
+  body.veloras-printing-brochure #veloras-printable-receipt * {
+    visibility: hidden !important;
+  }
+
+  .no-print,
+  .veloras-receipt-modal-toolbar {
     display: none !important;
   }
 
-  .veloras-receipt-backdrop {
+  .veloras-receipt-backdrop,
+  .veloras-receipt-modal-backdrop {
     position: static !important;
     background: #ffffff !important;
     padding: 0 !important;
     overflow: visible !important;
+    display: block !important;
   }
 
-  .veloras-receipt-modal-shell {
+  .veloras-receipt-modal-shell,
+  .veloras-brochure-modal-shell {
     max-width: 100% !important;
+    width: 100% !important;
     margin: 0 !important;
+    padding: 0 !important;
   }
 
-  #veloras-printable-receipt {
+  #veloras-printable-receipt,
+  #veloras-printable-brochure {
     position: absolute;
     left: 0;
     top: 0;
     width: 100%;
+    max-width: 100% !important;
     box-shadow: none !important;
+    border: none !important;
     border-radius: 0 !important;
     -webkit-print-color-adjust: exact;
     print-color-adjust: exact;
@@ -5408,6 +5431,1182 @@ body {
     min-width: 0;
   }
 }
+
+/* ============================================================================
+   Shared Modal Backdrop & Toolbar (Brochure & Private Showing Modals)
+   ============================================================================ */
+.veloras-receipt-modal-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 1200;
+  background: rgba(12, 16, 46, 0.72);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+  display: flex;
+  justify-content: center;
+  align-items: flex-start;
+  overflow-y: auto;
+  padding: 28px 16px 48px;
+  box-sizing: border-box;
+}
+
+.veloras-receipt-modal-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin-bottom: 16px;
+  padding: 12px 16px;
+  border-radius: 14px;
+  background: rgba(255, 255, 255, 0.96);
+  border: 1px solid rgba(22, 27, 76, 0.12);
+  box-shadow: 0 12px 32px rgba(10, 14, 42, 0.22);
+}
+
+.veloras-receipt-toolbar-meta {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 13px;
+  font-weight: 600;
+  color: #161b4c;
+  min-width: 0;
+}
+
+/* ============================================================================
+   1. Branded Property Brochure Modal (PDF / Print Ready)
+   ============================================================================ */
+.veloras-brochure-modal-shell {
+  width: 100%;
+  max-width: 920px;
+  margin: 0 auto;
+  min-width: 0;
+  box-sizing: border-box;
+}
+
+.veloras-brochure-sheet {
+  background: #ffffff;
+  color: #161b4c;
+  border-radius: 16px;
+  border: 1px solid rgba(22, 27, 76, 0.12);
+  box-shadow: 0 24px 64px rgba(10, 14, 42, 0.28);
+  padding: 36px 40px 32px;
+  box-sizing: border-box;
+}
+
+.veloras-brochure-header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 20px;
+  padding-bottom: 22px;
+  border-bottom: 2px solid #161b4c;
+  margin-bottom: 24px;
+}
+
+.veloras-brochure-brand {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  min-width: 0;
+}
+
+.veloras-brochure-logo {
+  height: 44px;
+  width: auto;
+  object-fit: contain;
+  display: block;
+}
+
+.veloras-brochure-brand-sub {
+  margin: 0;
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: #161b4c;
+}
+
+.veloras-brochure-brand-meta {
+  margin: 3px 0 0;
+  font-size: 12px;
+  color: #5b6080;
+}
+
+.veloras-brochure-doc-meta {
+  text-align: right;
+  font-size: 12px;
+  color: #4f5574;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 4px;
+}
+
+.veloras-brochure-doc-meta p {
+  margin: 0;
+}
+
+.veloras-brochure-pill {
+  display: inline-flex;
+  align-items: center;
+  padding: 4px 10px;
+  border-radius: 999px;
+  background: #161b4c;
+  color: #ffffff;
+  font-size: 10.5px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  margin-bottom: 2px;
+}
+
+.veloras-brochure-hero {
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  border-radius: 12px;
+  overflow: hidden;
+  background: #f0f2f8;
+  margin-bottom: 24px;
+}
+
+.veloras-brochure-hero img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+.veloras-brochure-title-block {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 20px;
+  flex-wrap: wrap;
+  margin-bottom: 20px;
+}
+
+.veloras-brochure-location {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0 0 6px;
+  font-size: 13px;
+  font-weight: 600;
+  color: #111eb2;
+}
+
+.veloras-brochure-title {
+  margin: 0;
+  font-size: 28px;
+  line-height: 1.15;
+  font-weight: 700;
+  color: #161b4c;
+  letter-spacing: -0.02em;
+}
+
+.veloras-brochure-price-box {
+  text-align: right;
+  padding: 12px 18px;
+  border-radius: 12px;
+  background: #f6f6f0;
+  border: 1px solid rgba(22, 27, 76, 0.1);
+}
+
+.veloras-brochure-price-box span {
+  display: block;
+  font-size: 11px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: #5b6080;
+}
+
+.veloras-brochure-price-box strong {
+  display: block;
+  margin-top: 2px;
+  font-size: 24px;
+  font-weight: 700;
+  color: #161b4c;
+  font-variant-numeric: tabular-nums;
+}
+
+.veloras-brochure-specs {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 12px;
+  padding: 16px 0;
+  border-top: 1px solid rgba(22, 27, 76, 0.1);
+  border-bottom: 1px solid rgba(22, 27, 76, 0.1);
+  margin-bottom: 24px;
+}
+
+.veloras-brochure-specs > div {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 13.5px;
+  font-weight: 600;
+  color: #161b4c;
+}
+
+.veloras-brochure-section {
+  margin-bottom: 24px;
+  page-break-inside: avoid;
+}
+
+.veloras-brochure-section h2 {
+  margin: 0 0 10px;
+  font-size: 14px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: #111eb2;
+}
+
+.veloras-brochure-section p {
+  margin: 0;
+  font-size: 14.5px;
+  line-height: 1.7;
+  color: #2f3554;
+}
+
+.veloras-brochure-photo-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px;
+}
+
+.veloras-brochure-photo {
+  margin: 0;
+  border-radius: 10px;
+  overflow: hidden;
+  border: 1px solid rgba(22, 27, 76, 0.1);
+  background: #f6f6f0;
+}
+
+.veloras-brochure-photo img {
+  width: 100%;
+  aspect-ratio: 16 / 10;
+  object-fit: cover;
+  display: block;
+}
+
+.veloras-brochure-photo figcaption {
+  padding: 8px 12px;
+  font-size: 12px;
+  font-weight: 600;
+  color: #4f5574;
+}
+
+.veloras-brochure-floorplans {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px;
+}
+
+.veloras-brochure-floorplan {
+  margin: 0;
+  border: 1px solid rgba(22, 27, 76, 0.12);
+  border-radius: 10px;
+  overflow: hidden;
+  background: #fafaf7;
+}
+
+.veloras-brochure-floorplan img {
+  width: 100%;
+  max-height: 260px;
+  object-fit: contain;
+  background: #ffffff;
+  display: block;
+  padding: 10px;
+  box-sizing: border-box;
+}
+
+.veloras-brochure-floorplan figcaption {
+  padding: 8px 12px;
+  border-top: 1px solid rgba(22, 27, 76, 0.08);
+  font-size: 12.5px;
+  font-weight: 600;
+  color: #161b4c;
+}
+
+.veloras-brochure-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 20px;
+  flex-wrap: wrap;
+  padding-top: 22px;
+  margin-top: 28px;
+  border-top: 2px solid #161b4c;
+  page-break-inside: avoid;
+}
+
+.veloras-brochure-advisor {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+
+.veloras-brochure-advisor-img {
+  width: 56px;
+  height: 56px;
+  border-radius: 50%;
+  object-fit: cover;
+  border: 2px solid #161b4c;
+}
+
+.veloras-brochure-advisor-kicker {
+  margin: 0;
+  font-size: 10.5px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: #111eb2;
+}
+
+.veloras-brochure-advisor strong {
+  display: block;
+  font-size: 15px;
+  color: #161b4c;
+}
+
+.veloras-brochure-advisor p {
+  margin: 2px 0 0;
+  font-size: 12.5px;
+  color: #5b6080;
+}
+
+.veloras-brochure-legal {
+  max-width: 380px;
+  text-align: right;
+}
+
+.veloras-brochure-legal p {
+  margin: 0;
+  font-size: 11px;
+  line-height: 1.5;
+  color: #6b718f;
+}
+
+/* ============================================================================
+   2. Architectural Floor Plans on Property Detail Page
+   ============================================================================ */
+.veloras-detail-floorplans-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+  gap: 18px;
+}
+
+.veloras-detail-floorplan-card {
+  margin: 0;
+  border-radius: 14px;
+  overflow: hidden;
+  border: 1px solid rgba(22, 27, 76, 0.12);
+  background: #ffffff;
+  box-shadow: 0 8px 24px rgba(22, 27, 76, 0.05);
+}
+
+.veloras-detail-floorplan-card a {
+  display: block;
+  background: #f9f9f6;
+  padding: 16px;
+}
+
+.veloras-detail-floorplan-card img {
+  width: 100%;
+  height: 240px;
+  object-fit: contain;
+  display: block;
+}
+
+.veloras-detail-floorplan-card figcaption {
+  padding: 12px 16px;
+  border-top: 1px solid rgba(22, 27, 76, 0.08);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  font-size: 13.5px;
+  font-weight: 600;
+  color: #161b4c;
+}
+
+.veloras-detail-floorplan-card figcaption span {
+  font-size: 12px;
+  font-weight: 600;
+  color: #111eb2;
+}
+
+/* ============================================================================
+   3. Interactive Jumbo Mortgage & Closing Cost / UK SDLT Calculator
+   ============================================================================ */
+.veloras-calc-card {
+  background: #ffffff;
+  border: 1px solid rgba(22, 27, 76, 0.12);
+  border-radius: 18px;
+  padding: 26px;
+  box-shadow: 0 12px 32px rgba(22, 27, 76, 0.05);
+  min-width: 0;
+  max-width: 100%;
+  box-sizing: border-box;
+}
+
+.veloras-calc-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 16px;
+  flex-wrap: wrap;
+  margin-bottom: 22px;
+  padding-bottom: 16px;
+  border-bottom: 1px solid rgba(22, 27, 76, 0.08);
+}
+
+.veloras-calc-kicker {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0 0 6px;
+  font-size: 11.5px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: #111eb2;
+}
+
+.veloras-calc-title {
+  margin: 0;
+  font-size: 21px;
+  font-weight: 700;
+  color: #161b4c;
+}
+
+.veloras-calc-currency-tabs {
+  display: inline-flex;
+  gap: 6px;
+  padding: 4px;
+  border-radius: 999px;
+  background: #f3f4f8;
+  border: 1px solid rgba(22, 27, 76, 0.08);
+}
+
+.veloras-calc-curr-btn {
+  border: 0;
+  background: transparent;
+  color: #4f5574;
+  padding: 7px 14px;
+  border-radius: 999px;
+  font-size: 12.5px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: background 0.16s ease, color 0.16s ease;
+}
+
+.veloras-calc-curr-btn.active {
+  background: #161b4c;
+  color: #ffffff;
+}
+
+.veloras-calc-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1.1fr) minmax(0, 0.9fr);
+  gap: 24px;
+  align-items: start;
+}
+
+.veloras-calc-controls {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+  min-width: 0;
+}
+
+.veloras-calc-control {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.veloras-calc-label-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  font-size: 13.5px;
+  color: #4f5574;
+}
+
+.veloras-calc-label-row strong {
+  color: #161b4c;
+  font-size: 14px;
+  font-variant-numeric: tabular-nums;
+}
+
+.veloras-calc-slider {
+  width: 100%;
+  accent-color: #111eb2;
+  cursor: pointer;
+}
+
+.veloras-calc-term-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.veloras-calc-term-btn {
+  flex: 1 1 70px;
+  padding: 9px 12px;
+  border-radius: 10px;
+  border: 1px solid rgba(22, 27, 76, 0.16);
+  background: #ffffff;
+  color: #161b4c;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all 0.16s ease;
+}
+
+.veloras-calc-term-btn.active {
+  background: #161b4c;
+  border-color: #161b4c;
+  color: #ffffff;
+}
+
+.veloras-calc-summary {
+  background: #f6f6f0;
+  border: 1px solid rgba(22, 27, 76, 0.1);
+  border-radius: 14px;
+  padding: 20px;
+  min-width: 0;
+}
+
+.veloras-calc-monthly-box {
+  padding-bottom: 16px;
+  margin-bottom: 14px;
+  border-bottom: 1px solid rgba(22, 27, 76, 0.1);
+}
+
+.veloras-calc-monthly-box span {
+  display: block;
+  font-size: 11.5px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: #5b6080;
+}
+
+.veloras-calc-monthly-box strong {
+  display: block;
+  margin: 6px 0 4px;
+  font-size: 32px;
+  line-height: 1.1;
+  font-weight: 700;
+  color: #161b4c;
+  font-variant-numeric: tabular-nums;
+}
+
+.veloras-calc-monthly-box small {
+  font-size: 12.5px;
+  color: #4f5574;
+}
+
+.veloras-calc-ledger {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.veloras-calc-ledger > div {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  font-size: 13px;
+  color: #4f5574;
+}
+
+.veloras-calc-ledger > div strong {
+  color: #161b4c;
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+}
+
+.veloras-calc-ledger > div.total {
+  padding-top: 10px;
+  margin-top: 4px;
+  border-top: 1px dashed rgba(22, 27, 76, 0.18);
+  font-weight: 700;
+  color: #161b4c;
+}
+
+.veloras-calc-disclaimer {
+  margin: 14px 0 0;
+  display: flex;
+  align-items: flex-start;
+  gap: 6px;
+  font-size: 11.5px;
+  line-height: 1.5;
+  color: #6b718f;
+}
+
+/* ============================================================================
+   4. Private Showing & Live Video Tour Modal
+   ============================================================================ */
+.veloras-showing-modal-shell {
+  width: 100%;
+  max-width: 640px;
+  margin: auto;
+  background: #ffffff;
+  border-radius: 18px;
+  border: 1px solid rgba(22, 27, 76, 0.14);
+  box-shadow: 0 28px 72px rgba(10, 14, 42, 0.34);
+  padding: 26px 28px;
+  box-sizing: border-box;
+  min-width: 0;
+}
+
+.veloras-showing-modal-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 14px;
+  padding-bottom: 18px;
+  margin-bottom: 20px;
+  border-bottom: 1px solid rgba(22, 27, 76, 0.1);
+}
+
+.veloras-showing-kicker {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0 0 6px;
+  font-size: 11.5px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: #111eb2;
+}
+
+.veloras-showing-title {
+  margin: 0;
+  font-size: 22px;
+  font-weight: 700;
+  color: #161b4c;
+  line-height: 1.25;
+}
+
+.veloras-showing-sub {
+  margin: 5px 0 0;
+  font-size: 13.5px;
+  color: #5b6080;
+}
+
+.veloras-showing-form {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.veloras-showing-type-row {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.veloras-showing-type-card {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 4px;
+  padding: 14px 16px;
+  border-radius: 12px;
+  border: 1.5px solid rgba(22, 27, 76, 0.14);
+  background: #fafaf8;
+  color: #161b4c;
+  text-align: left;
+  cursor: pointer;
+  transition: border-color 0.16s ease, background 0.16s ease, box-shadow 0.16s ease;
+}
+
+.veloras-showing-type-card strong {
+  font-size: 14px;
+  color: #161b4c;
+}
+
+.veloras-showing-type-card span {
+  font-size: 12px;
+  color: #5b6080;
+}
+
+.veloras-showing-type-card.active {
+  border-color: #111eb2;
+  background: rgba(17, 30, 178, 0.06);
+  box-shadow: 0 0 0 3px rgba(17, 30, 178, 0.08);
+}
+
+.veloras-showing-success {
+  text-align: center;
+  padding: 20px 10px 8px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+}
+
+.veloras-showing-success-icon {
+  color: #0d7a47;
+}
+
+.veloras-showing-success h3 {
+  margin: 0;
+  font-size: 22px;
+  color: #161b4c;
+}
+
+.veloras-showing-success p {
+  margin: 0;
+  font-size: 14px;
+  line-height: 1.6;
+  color: #4f5574;
+  max-width: 460px;
+}
+
+.veloras-showing-ref {
+  display: inline-block;
+  padding: 6px 14px;
+  border-radius: 999px;
+  background: #f6f6f0;
+  border: 1px solid rgba(22, 27, 76, 0.12);
+  font-size: 12.5px;
+  font-weight: 700;
+  color: #161b4c;
+}
+
+/* ============================================================================
+   5. Confidential Seller Valuation Section (Sell Page)
+   ============================================================================ */
+.veloras-valuation-section {
+  max-width: 1240px;
+  margin: 40px auto 64px;
+  padding: 0 24px;
+  box-sizing: border-box;
+}
+
+.veloras-valuation-card {
+  display: grid;
+  grid-template-columns: minmax(0, 0.92fr) minmax(0, 1.08fr);
+  gap: 32px;
+  background: #161b4c;
+  color: #ffffff;
+  border-radius: 22px;
+  padding: 36px;
+  box-shadow: 0 24px 60px rgba(16, 20, 60, 0.22);
+  box-sizing: border-box;
+}
+
+.veloras-valuation-intro {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  min-width: 0;
+}
+
+.veloras-valuation-kicker {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  margin: 0 0 12px;
+  font-size: 11.5px;
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: #a7b4ff;
+}
+
+.veloras-valuation-heading {
+  margin: 0 0 14px;
+  font-size: clamp(26px, 3vw, 36px);
+  line-height: 1.15;
+  font-weight: 700;
+  color: #ffffff;
+  letter-spacing: -0.02em;
+}
+
+.veloras-valuation-copy {
+  margin: 0 0 24px;
+  font-size: 15px;
+  line-height: 1.65;
+  color: rgba(255, 255, 255, 0.82);
+}
+
+.veloras-valuation-pillars {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.veloras-valuation-pillars > div {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  padding: 12px 14px;
+  border-radius: 12px;
+  background: rgba(255, 255, 255, 0.06);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+}
+
+.veloras-valuation-pillars strong {
+  display: block;
+  font-size: 14px;
+  color: #ffffff;
+}
+
+.veloras-valuation-pillars span {
+  display: block;
+  font-size: 12.5px;
+  color: rgba(255, 255, 255, 0.72);
+  margin-top: 2px;
+}
+
+.veloras-valuation-form-wrap {
+  background: #ffffff;
+  color: #161b4c;
+  border-radius: 16px;
+  padding: 26px;
+  min-width: 0;
+  box-sizing: border-box;
+}
+
+.veloras-valuation-form {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.veloras-valuation-mini-pair {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+
+/* ============================================================================
+   6. Client NDA & Proof-of-Funds Gate + Deal Room Vault
+   ============================================================================ */
+.veloras-nda-gate-card {
+  background: #ffffff;
+  border: 1px solid rgba(22, 27, 76, 0.12);
+  border-radius: 18px;
+  padding: 28px;
+  box-shadow: 0 12px 32px rgba(22, 27, 76, 0.06);
+  min-width: 0;
+  max-width: 100%;
+  box-sizing: border-box;
+}
+
+.veloras-nda-gate-head {
+  display: flex;
+  align-items: flex-start;
+  gap: 16px;
+  margin-bottom: 18px;
+}
+
+.veloras-nda-lock-badge {
+  flex: 0 0 48px;
+  width: 48px;
+  height: 48px;
+  border-radius: 14px;
+  background: #161b4c;
+  color: #ffffff;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.veloras-nda-kicker {
+  margin: 0 0 4px;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.09em;
+  text-transform: uppercase;
+  color: #111eb2;
+}
+
+.veloras-nda-title {
+  margin: 0;
+  font-size: 21px;
+  font-weight: 700;
+  color: #161b4c;
+}
+
+.veloras-nda-sub {
+  margin: 6px 0 0;
+  font-size: 14px;
+  line-height: 1.55;
+  color: #4f5574;
+}
+
+.veloras-nda-terms-box {
+  background: #f6f6f0;
+  border: 1px solid rgba(22, 27, 76, 0.1);
+  border-radius: 12px;
+  padding: 16px 18px;
+  margin-bottom: 18px;
+}
+
+.veloras-nda-terms-box p {
+  margin: 0 0 8px;
+  font-size: 13px;
+  line-height: 1.6;
+  color: #2f3554;
+}
+
+.veloras-nda-terms-box p:last-child {
+  margin-bottom: 0;
+}
+
+.veloras-nda-form {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.veloras-nda-status-strip {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 14px;
+  padding: 16px 20px;
+  border-radius: 14px;
+  background: #f6f6f0;
+  border: 1px solid rgba(22, 27, 76, 0.12);
+  margin-bottom: 22px;
+}
+
+.veloras-nda-status-left {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+}
+
+.veloras-nda-status-left strong {
+  display: block;
+  font-size: 14.5px;
+  color: #161b4c;
+}
+
+.veloras-nda-status-left p {
+  margin: 2px 0 0;
+  font-size: 13px;
+  color: #4f5574;
+}
+
+.veloras-dealroom-subheading {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  margin: 0 0 12px;
+  font-size: 14px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: #161b4c;
+}
+
+.veloras-dealroom-box {
+  margin-top: 28px;
+  padding: 24px;
+  border-radius: 18px;
+  background: #ffffff;
+  border: 1px solid rgba(22, 27, 76, 0.12);
+  box-shadow: 0 10px 28px rgba(22, 27, 76, 0.05);
+  min-width: 0;
+  max-width: 100%;
+  box-sizing: border-box;
+}
+
+.veloras-dealroom-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 14px;
+  flex-wrap: wrap;
+  margin-bottom: 18px;
+}
+
+.veloras-dealroom-copy {
+  margin: 4px 0 0;
+  font-size: 13.5px;
+  color: #5b6080;
+}
+
+.veloras-dealroom-upload-form {
+  background: #f6f6f0;
+  border: 1px solid rgba(22, 27, 76, 0.1);
+  border-radius: 14px;
+  padding: 18px;
+  margin-bottom: 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.veloras-dealroom-empty {
+  margin: 0;
+  padding: 18px;
+  border-radius: 12px;
+  background: #fafaf7;
+  border: 1px dashed rgba(22, 27, 76, 0.16);
+  font-size: 13.5px;
+  color: #5b6080;
+  text-align: center;
+}
+
+/* ============================================================================
+   7. Admin CRM, Showings, Valuations & Deal Room Ledger
+   ============================================================================ */
+.veloras-crm-stack {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  min-width: 0;
+}
+
+.veloras-crm-client-card {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 16px;
+  padding: 18px 20px;
+  border-radius: 16px;
+  background: #ffffff;
+  border: 1px solid rgba(22, 27, 76, 0.11);
+  box-shadow: 0 6px 20px rgba(22, 27, 76, 0.04);
+  min-width: 0;
+  max-width: 100%;
+  box-sizing: border-box;
+}
+
+.veloras-crm-client-main {
+  flex: 1 1 320px;
+  min-width: 0;
+}
+
+.veloras-admin-dealroom-form {
+  margin-top: 12px;
+  padding: 14px;
+  border-radius: 12px;
+  background: #f6f6f0;
+  border: 1px solid rgba(22, 27, 76, 0.1);
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.veloras-advisor-note-box {
+  margin-top: 10px;
+  padding: 10px 14px;
+  border-radius: 10px;
+  background: rgba(17, 30, 178, 0.06);
+  border-left: 3px solid #111eb2;
+  font-size: 13px;
+  line-height: 1.5;
+  color: #161b4c;
+}
+
+/* ============================================================================
+   Responsive Overrides for New Private Brokerage Components
+   ============================================================================ */
+@media (max-width: 900px) {
+  .veloras-calc-grid,
+  .veloras-valuation-card {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .veloras-brochure-specs {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 760px) {
+  .veloras-receipt-modal-backdrop {
+    padding: 14px 10px 32px;
+  }
+
+  .veloras-brochure-sheet {
+    padding: 20px 16px;
+    border-radius: 14px;
+  }
+
+  .veloras-brochure-header {
+    flex-direction: column;
+    align-items: flex-start;
+  }
+
+  .veloras-brochure-doc-meta,
+  .veloras-brochure-price-box,
+  .veloras-brochure-legal {
+    text-align: left;
+    align-items: flex-start;
+  }
+
+  .veloras-brochure-title {
+    font-size: 22px;
+  }
+
+  .veloras-brochure-photo-grid,
+  .veloras-brochure-floorplans,
+  .veloras-showing-type-row,
+  .veloras-valuation-mini-pair {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .veloras-calc-card,
+  .veloras-showing-modal-shell,
+  .veloras-nda-gate-card,
+  .veloras-dealroom-box {
+    padding: 18px 14px;
+    border-radius: 14px;
+  }
+
+  .veloras-calc-monthly-box strong {
+    font-size: 26px;
+  }
+
+  .veloras-valuation-section {
+    padding: 0 14px;
+    margin: 24px auto 44px;
+  }
+
+  .veloras-valuation-card {
+    padding: 22px 16px;
+    gap: 20px;
+    border-radius: 16px;
+  }
+
+  .veloras-valuation-form-wrap {
+    padding: 18px 14px;
+  }
+
+  .veloras-nda-gate-head {
+    flex-direction: column;
+  }
+
+  .veloras-crm-client-card {
+    padding: 14px;
+  }
+
+  .veloras-crm-client-main {
+    flex: 1 1 100%;
+  }
+}
+
 
 
 
