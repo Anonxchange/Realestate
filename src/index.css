@@ -62,8 +62,8 @@ body {
 
 .aurelian-brand-logo {
   display: inline-flex;
-  align-items: center;
-  gap: 8px;
+  align-items: flex-end;
+  gap: 5px;
   line-height: 1;
   text-decoration: none;
   white-space: nowrap;
@@ -71,8 +71,8 @@ body {
 }
 
 .aurelian-brand-mark {
-  width: 28px;
-  height: 27px;
+  width: 26px;
+  height: 25px;
   flex-shrink: 0;
   display: block;
 }
@@ -80,26 +80,31 @@ body {
 .aurelian-brand-wordmark {
   font-family: var(--font-family--heading-font, 'Mona Sans', 'Montserrat', sans-serif);
   font-size: 22px;
-  font-weight: 800;
-  letter-spacing: 0.08em;
-  color: #161b4c;
-  line-height: 1;
+  font-weight: 600;
+  letter-spacing: -0.025em;
+  color: #1d214c;
+  line-height: 0.94;
   display: inline-block;
+  transform: translateY(-1px);
+}
+
+.aurelian-brand-logo.is-footer {
+  gap: 7px;
 }
 
 .aurelian-brand-logo.is-footer .aurelian-brand-mark {
   width: 34px;
-  height: 33px;
+  height: 32px;
 }
 
 .aurelian-brand-logo.is-footer .aurelian-brand-wordmark {
-  font-size: 27px;
-  letter-spacing: 0.09em;
+  font-size: 29px;
+  letter-spacing: -0.025em;
 }
 
 .aurelian-brand-logo.is-auth .aurelian-brand-mark {
-  width: 28px;
-  height: 27px;
+  width: 26px;
+  height: 25px;
 }
 
 .aurelian-brand-logo.is-auth .aurelian-brand-wordmark {
@@ -132,8 +137,8 @@ body {
   }
 
   .aurelian-brand-logo.is-nav .aurelian-brand-wordmark {
-    font-size: 18.5px;
-    letter-spacing: 0.07em;
+    font-size: 20px;
+    letter-spacing: -0.025em;
   }
 }
 

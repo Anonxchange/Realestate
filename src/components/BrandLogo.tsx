@@ -39,7 +39,7 @@ export function BrandLogo({ variant = 'nav', className = '' }: BrandLogoProps) {
           fill="#111EB2"
         />
       </svg>
-      <span className="aurelian-brand-wordmark">AURELIAN</span>
+      <span className="aurelian-brand-wordmark">Aurelian</span>
     </span>
   );
 }

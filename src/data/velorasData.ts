@@ -94,7 +94,7 @@ export interface VelorasTestimonial {
 }
 
 export const VELORAS_ICONS = {
-  siteLogo: '/assets/aurelian-logo.svg?v=3',
+  siteLogo: '/assets/aurelian-logo.svg?v=4',
   navButtonArrow: '/assets/veloras/icons/icon-014-052ed7bcfa.svg',
   menuTrigger: '/assets/veloras/icons/icon-015-f61fb83c4c.svg',
   cart: '/assets/veloras/icons/icon-016-666e1896b5.svg',
@@ -114,7 +114,7 @@ export const VELORAS_ICONS = {
   featuredOn1: '/assets/veloras/icons/icon-034-06cb195b11.svg',
   featuredOn2: '/assets/veloras/icons/icon-035-1228f19fc9.svg',
   featuredOn3: '/assets/veloras/icons/icon-036-a9cbf6b080.svg',
-  footerLogo: '/assets/aurelian-logo.svg?v=3',
+  footerLogo: '/assets/aurelian-logo.svg?v=4',
   search: '/assets/veloras/icons/icon-search.svg',
   calendarClock: '/assets/veloras/icons/icon-calendar-clock.svg',
 };
