@@ -679,7 +679,7 @@ export function Navbar({
                           <Search
                             size={16}
                             strokeWidth={2.35}
-                            color="#111eb2"
+                            color="#111111"
                             aria-hidden="true"
                           />
                           <span>Search</span>
@@ -710,9 +710,9 @@ export function Navbar({
                   }}
                 >
                   <Search
-                    size={18}
+                    size={19}
                     strokeWidth={2.4}
-                    color="#ffffff"
+                    color="#111111"
                     aria-hidden="true"
                   />
                 </button>

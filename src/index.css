@@ -63,7 +63,7 @@ body {
 .aurelian-brand-logo {
   display: inline-flex;
   align-items: flex-end;
-  gap: 5px;
+  gap: 7px;
   line-height: 1;
   text-decoration: none;
   white-space: nowrap;
@@ -71,44 +71,44 @@ body {
 }
 
 .aurelian-brand-mark {
-  width: 26px;
-  height: 25px;
+  width: 34px;
+  height: 32px;
   flex-shrink: 0;
   display: block;
 }
 
 .aurelian-brand-wordmark {
   font-family: var(--font-family--heading-font, 'Mona Sans', 'Montserrat', sans-serif);
-  font-size: 22px;
+  font-size: 29px;
   font-weight: 600;
   letter-spacing: -0.025em;
   color: #1d214c;
-  line-height: 0.94;
+  line-height: 0.92;
   display: inline-block;
   transform: translateY(-1px);
 }
 
 .aurelian-brand-logo.is-footer {
-  gap: 7px;
+  gap: 8px;
 }
 
 .aurelian-brand-logo.is-footer .aurelian-brand-mark {
-  width: 34px;
-  height: 32px;
+  width: 42px;
+  height: 40px;
 }
 
 .aurelian-brand-logo.is-footer .aurelian-brand-wordmark {
-  font-size: 29px;
+  font-size: 36px;
   letter-spacing: -0.025em;
 }
 
 .aurelian-brand-logo.is-auth .aurelian-brand-mark {
-  width: 26px;
-  height: 25px;
+  width: 32px;
+  height: 30px;
 }
 
 .aurelian-brand-logo.is-auth .aurelian-brand-wordmark {
-  font-size: 22px;
+  font-size: 27px;
 }
 
 .primary-site-logo {
@@ -131,13 +131,17 @@ body {
     max-width: none;
   }
 
+  .aurelian-brand-logo.is-nav {
+    gap: 6px;
+  }
+
   .aurelian-brand-logo.is-nav .aurelian-brand-mark {
-    width: 24px;
-    height: 23px;
+    width: 29px;
+    height: 27px;
   }
 
   .aurelian-brand-logo.is-nav .aurelian-brand-wordmark {
-    font-size: 20px;
+    font-size: 24.5px;
     letter-spacing: -0.025em;
   }
 }
@@ -6722,9 +6726,9 @@ body {
   height: 38px;
   padding: 0 14px;
   border-radius: 999px;
-  border: 1.5px solid rgba(17, 30, 178, 0.24);
-  background-color: #f4f6fc;
-  color: #161b4c;
+  border: 1.5px solid rgba(17, 17, 17, 0.22);
+  background-color: #ffffff;
+  color: #111111;
   font-size: 13.5px;
   font-weight: 600;
   line-height: 1;
@@ -6739,18 +6743,19 @@ body {
   height: 16px !important;
   min-width: 16px;
   min-height: 16px;
-  display: block;
+  display: block !important;
   flex-shrink: 0;
-  stroke: #111eb2 !important;
-  color: #111eb2 !important;
+  stroke: #111111 !important;
+  color: #111111 !important;
+  fill: none !important;
   opacity: 1 !important;
   visibility: visible !important;
 }
 
 .veloras-nav-search-btn:hover {
-  border-color: #111eb2;
-  color: #111eb2;
-  background-color: rgba(17, 30, 178, 0.08);
+  border-color: #111111;
+  color: #111111;
+  background-color: #f6f6f6;
 }
 
 .veloras-nav-search-icon-btn {
@@ -6768,33 +6773,34 @@ body {
   min-height: 40px;
   flex-shrink: 0;
   border-radius: 999px;
-  border: 1.5px solid #111eb2;
-  background-color: #111eb2;
-  color: #ffffff;
-  box-shadow: 0 4px 12px rgba(17, 30, 178, 0.22);
+  border: 1.5px solid rgba(17, 17, 17, 0.22);
+  background-color: #ffffff;
+  color: #111111;
+  box-shadow: 0 2px 8px rgba(17, 17, 17, 0.08);
   cursor: pointer;
-  transition: transform 0.16s ease, background-color 0.18s ease, box-shadow 0.18s ease;
+  transition: transform 0.16s ease, background-color 0.18s ease, border-color 0.18s ease, box-shadow 0.18s ease;
 }
 
 .veloras-nav-search-icon-btn svg {
-  width: 18px !important;
-  height: 18px !important;
-  min-width: 18px;
-  min-height: 18px;
+  width: 19px !important;
+  height: 19px !important;
+  min-width: 19px;
+  min-height: 19px;
   display: block !important;
   flex-shrink: 0;
-  stroke: #ffffff !important;
-  color: #ffffff !important;
+  stroke: #111111 !important;
+  color: #111111 !important;
+  fill: none !important;
   opacity: 1 !important;
   visibility: visible !important;
 }
 
 .veloras-nav-search-icon-btn:hover {
-  background-color: #0d178f;
-  border-color: #0d178f;
-  color: #ffffff;
+  background-color: #f6f6f6;
+  border-color: #111111;
+  color: #111111;
   transform: translateY(-1px);
-  box-shadow: 0 6px 16px rgba(17, 30, 178, 0.3);
+  box-shadow: 0 4px 12px rgba(17, 17, 17, 0.14);
 }
 
 .search-icon-box {

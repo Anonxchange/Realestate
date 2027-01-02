@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { AboutAndDevelopments } from './components/AboutAndDevelopments';
 import {
   AboutPage,
@@ -55,6 +55,7 @@ import {
   VELORAS_BLOGS,
   VELORAS_CAREERS,
 } from './data/velorasPagesData';
+import { useHomeGsapAnimations } from './hooks/useHomeGsapAnimations';
 
 interface ListingsApiResponse {
   configured: boolean;
@@ -803,8 +804,14 @@ export function App() {
       locationState.route === '/dashboard' ||
       locationState.route === '/admin');
 
+  const pageWrapperRef = useRef<HTMLDivElement | null>(null);
+  useHomeGsapAnimations(
+    pageWrapperRef,
+    !isNotFound && locationState.route === '/'
+  );
+
   return (
-    <div className="page-wrapper">
+    <div ref={pageWrapperRef} className="page-wrapper">
       {mapsQuotaExceeded && (
         <div className="veloras-gmp-quota-bar">
           <span>

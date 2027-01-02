@@ -79,8 +79,9 @@ export function ResultSection() {
             <p className="section-label style-02">Our Result</p>
             <h2 className="section-title">A Record Built On Results</h2>
             <p className="section-subtitle result">
-              For over three decades, Veloa’s has guided the world&apos;s most
-              discerning buyers and sellers through
+              For over three decades, Aurelian Private Estates has guided the
+              world&apos;s most discerning buyers and sellers through landmark
+              acquisitions.
             </p>
           </div>
 
