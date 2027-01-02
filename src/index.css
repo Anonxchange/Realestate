@@ -78,9 +78,11 @@ body {
 }
 
 .aurelian-brand-wordmark {
-  font-family: var(--font-family--heading-font, 'Mona Sans', 'Montserrat', sans-serif);
+  font-family: 'Mona Sans', var(--font-family--heading-font, 'Montserrat', sans-serif);
   font-size: 29px;
   font-weight: 600;
+  font-stretch: 84%;
+  font-variation-settings: "wdth" 84, "wght" 600;
   letter-spacing: -0.025em;
   color: #1d214c;
   line-height: 0.92;
