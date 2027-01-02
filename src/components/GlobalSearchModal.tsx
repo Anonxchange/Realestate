@@ -159,7 +159,13 @@ export function GlobalSearchModal({
       >
         <div className="veloras-search-modal-header">
           <div className="veloras-search-input-wrap">
-            <Search size={18} className="veloras-search-input-icon" />
+            <Search
+              size={18}
+              strokeWidth={2.25}
+              color="#161b4c"
+              className="veloras-search-input-icon"
+              aria-hidden="true"
+            />
             <input
               ref={inputRef}
               type="search"

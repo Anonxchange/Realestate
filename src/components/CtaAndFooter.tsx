@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { useFirebase } from '../context/FirebaseContext';
-import { FOOTER_SOCIALS, VELORAS_ICONS } from '../data/velorasData';
-
+import { FOOTER_SOCIALS } from '../data/velorasData';
+import { BrandLogo } from './BrandLogo';
 import type { VelorasRoute } from './Navbar';
 
 interface CtaSectionProps {
@@ -504,12 +504,7 @@ export function FooterSection({
               className="w-inline-block w--current"
               onClick={(e) => goRoute(e, '/')}
             >
-              <img
-                src={VELORAS_ICONS.footerLogo}
-                loading="lazy"
-                alt="Aurelian Private Estates"
-                className="footer-logo"
-              />
+              <BrandLogo variant="footer" className="footer-logo" />
             </a>
 
             <div className="footer-bottom-right">

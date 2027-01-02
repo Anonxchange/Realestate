@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { ArrowLeft } from 'lucide-react';
 import { useFirebase } from '../context/FirebaseContext';
-import { VELORAS_ICONS } from '../data/velorasData';
+import { BrandLogo } from './BrandLogo';
 
 interface LoginPageProps {
   mode?: 'client' | 'admin';
@@ -168,11 +168,7 @@ export function LoginPage({
               onBackHome();
             }}
           >
-            <img
-              src={VELORAS_ICONS.siteLogo}
-              alt="Aurelian Private Estates"
-              className="veloras-zauth-logo"
-            />
+            <BrandLogo variant="auth" className="veloras-zauth-logo" />
           </a>
 
           <button

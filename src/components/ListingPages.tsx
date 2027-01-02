@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { Scale } from 'lucide-react';
+import { Scale, Search } from 'lucide-react';
 import {
   FEATURED_PROPERTIES,
   VELORAS_ICONS,
@@ -298,12 +298,8 @@ export function ListingPageView({
                         setCurrentPage(1);
                       }}
                     />
-                    <div className="search-icon-box">
-                      <img
-                        src={VELORAS_ICONS.search}
-                        loading="lazy"
-                        alt=""
-                      />
+                    <div className="search-icon-box" aria-hidden="true">
+                      <Search size={18} strokeWidth={2.4} color="#ffffff" />
                     </div>
                   </form>
                 </div>

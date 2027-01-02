@@ -12,6 +12,7 @@ import {
   type VelorasProperty,
 } from '../data/velorasData';
 import type { DashboardSectionKey } from './ClientDashboardPage';
+import { BrandLogo } from './BrandLogo';
 import { GlobalSearchModal } from './GlobalSearchModal';
 import { VelorasButton } from './VelorasButton';
 
@@ -116,7 +117,7 @@ export function Navbar({
       }
     };
     const onResize = () => {
-      if (window.innerWidth > 1160) {
+      if (window.innerWidth > 1180) {
         setMobileMenuOpen(false);
       }
     };
@@ -176,12 +177,7 @@ export function Navbar({
               aria-label="home"
               onClick={(e) => handleRouteClick(e, '/')}
             >
-              <img
-                loading="lazy"
-                src={VELORAS_ICONS.siteLogo}
-                alt="Aurelian Private Estates"
-                className="primary-site-logo"
-              />
+              <BrandLogo variant="nav" className="primary-site-logo" />
             </a>
 
             <div className="nav-right">
@@ -680,7 +676,12 @@ export function Navbar({
                             setSearchOpen(true);
                           }}
                         >
-                          <Search size={17} />
+                          <Search
+                            size={16}
+                            strokeWidth={2.35}
+                            color="#111eb2"
+                            aria-hidden="true"
+                          />
                           <span>Search</span>
                         </button>
                       </div>
@@ -708,7 +709,12 @@ export function Navbar({
                     setSearchOpen(true);
                   }}
                 >
-                  <Search size={18} />
+                  <Search
+                    size={18}
+                    strokeWidth={2.4}
+                    color="#ffffff"
+                    aria-hidden="true"
+                  />
                 </button>
               </div>
 

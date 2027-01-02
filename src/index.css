@@ -54,39 +54,97 @@ body {
   flex-shrink: 0;
   display: inline-flex;
   align-items: center;
-  width: 170px;
-  min-width: 158px;
-  max-width: 176px;
+  width: auto;
+  min-width: 0;
+  max-width: none;
+  text-decoration: none;
+}
+
+.aurelian-brand-logo {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  line-height: 1;
+  text-decoration: none;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+.aurelian-brand-mark {
+  width: 28px;
+  height: 27px;
+  flex-shrink: 0;
+  display: block;
+}
+
+.aurelian-brand-wordmark {
+  font-family: var(--font-family--heading-font, 'Mona Sans', 'Montserrat', sans-serif);
+  font-size: 22px;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  color: #161b4c;
+  line-height: 1;
+  display: inline-block;
+}
+
+.aurelian-brand-logo.is-footer .aurelian-brand-mark {
+  width: 34px;
+  height: 33px;
+}
+
+.aurelian-brand-logo.is-footer .aurelian-brand-wordmark {
+  font-size: 27px;
+  letter-spacing: 0.09em;
+}
+
+.aurelian-brand-logo.is-auth .aurelian-brand-mark {
+  width: 28px;
+  height: 27px;
+}
+
+.aurelian-brand-logo.is-auth .aurelian-brand-wordmark {
+  font-size: 22px;
 }
 
 .primary-site-logo {
-  width: 100%;
+  width: auto;
   height: auto;
-  display: block;
+  display: inline-flex;
 }
 
 .footer-logo {
-  width: 210px;
+  width: auto;
   max-width: 100%;
   height: auto;
-  display: block;
+  display: inline-flex;
 }
 
 @media screen and (max-width: 479px) {
   .nav-logo {
-    width: 154px;
-    min-width: 148px;
-    max-width: 158px;
+    width: auto;
+    min-width: 0;
+    max-width: none;
+  }
+
+  .aurelian-brand-logo.is-nav .aurelian-brand-mark {
+    width: 24px;
+    height: 23px;
+  }
+
+  .aurelian-brand-logo.is-nav .aurelian-brand-wordmark {
+    font-size: 18.5px;
+    letter-spacing: 0.07em;
   }
 }
 
 .nav-right {
-  max-width: 1040px;
+  max-width: none;
+  min-width: 0;
   flex: 1;
 }
 
 .menu-items {
-  gap: clamp(18px, 2.2vw, 36px);
+  gap: clamp(16px, 1.9vw, 32px);
   flex-wrap: nowrap;
 }
 
@@ -106,8 +164,22 @@ body {
 }
 
 .nav-bottom-right {
-  gap: 24px;
+  gap: 18px;
   align-items: center;
+}
+
+@media screen and (max-width: 1380px) {
+  .nav-bottom-right {
+    gap: 12px;
+  }
+
+  .nav-bottom-right .text-link {
+    display: none;
+  }
+
+  .menu-items {
+    gap: 16px;
+  }
 }
 
 .veloras-desktop-cart-slot {
@@ -197,7 +269,7 @@ body {
 }
 
 /* Collapse desktop nav cleanly before items can wrap or collide */
-@media screen and (max-width: 1160px) {
+@media screen and (max-width: 1180px) {
   .w-nav[data-collapse="medium"] .w-nav-menu {
     display: none !important;
   }
@@ -209,11 +281,11 @@ body {
   }
 
   .nav-right {
-    display: none;
+    display: none !important;
   }
 
   .veloras-mobile-cart-slot {
-    display: inline-flex;
+    display: inline-flex !important;
   }
 
   .veloras-nav-controls-divider {
@@ -2537,9 +2609,10 @@ body {
 }
 
 .veloras-zauth-logo {
-  height: 30px;
+  height: auto;
   width: auto;
-  display: block;
+  display: inline-flex;
+  align-items: center;
 }
 
 .veloras-zauth-back {
@@ -6635,43 +6708,104 @@ body {
    5. Global Property Search Button & Modal (Replaces E-Commerce Cart)
    ============================================================================ */
 .veloras-nav-search-btn {
+  -webkit-appearance: none;
+  appearance: none;
   display: inline-flex;
   align-items: center;
-  gap: 8px;
-  padding: 9px 15px;
+  justify-content: center;
+  gap: 7px;
+  height: 38px;
+  padding: 0 14px;
   border-radius: 999px;
-  border: 1px solid rgba(22, 27, 76, 0.16);
-  background: #ffffff;
+  border: 1.5px solid rgba(17, 30, 178, 0.24);
+  background-color: #f4f6fc;
   color: #161b4c;
   font-size: 13.5px;
   font-weight: 600;
+  line-height: 1;
+  white-space: nowrap;
+  flex-shrink: 0;
   cursor: pointer;
   transition: all 0.18s ease;
+}
+
+.veloras-nav-search-btn svg {
+  width: 16px !important;
+  height: 16px !important;
+  min-width: 16px;
+  min-height: 16px;
+  display: block;
+  flex-shrink: 0;
+  stroke: #111eb2 !important;
+  color: #111eb2 !important;
+  opacity: 1 !important;
+  visibility: visible !important;
 }
 
 .veloras-nav-search-btn:hover {
   border-color: #111eb2;
   color: #111eb2;
-  background: rgba(17, 30, 178, 0.04);
+  background-color: rgba(17, 30, 178, 0.08);
 }
 
 .veloras-nav-search-icon-btn {
+  -webkit-appearance: none;
+  appearance: none;
+  padding: 0;
+  margin: 0;
+  box-sizing: border-box;
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 38px;
-  height: 38px;
+  width: 40px;
+  height: 40px;
+  min-width: 40px;
+  min-height: 40px;
+  flex-shrink: 0;
   border-radius: 999px;
-  border: 1px solid rgba(22, 27, 76, 0.16);
-  background: #ffffff;
-  color: #161b4c;
+  border: 1.5px solid #111eb2;
+  background-color: #111eb2;
+  color: #ffffff;
+  box-shadow: 0 4px 12px rgba(17, 30, 178, 0.22);
   cursor: pointer;
-  transition: all 0.18s ease;
+  transition: transform 0.16s ease, background-color 0.18s ease, box-shadow 0.18s ease;
+}
+
+.veloras-nav-search-icon-btn svg {
+  width: 18px !important;
+  height: 18px !important;
+  min-width: 18px;
+  min-height: 18px;
+  display: block !important;
+  flex-shrink: 0;
+  stroke: #ffffff !important;
+  color: #ffffff !important;
+  opacity: 1 !important;
+  visibility: visible !important;
 }
 
 .veloras-nav-search-icon-btn:hover {
-  border-color: #111eb2;
-  color: #111eb2;
+  background-color: #0d178f;
+  border-color: #0d178f;
+  color: #ffffff;
+  transform: translateY(-1px);
+  box-shadow: 0 6px 16px rgba(17, 30, 178, 0.3);
+}
+
+.search-icon-box {
+  background-color: #111eb2 !important;
+  display: flex !important;
+  align-items: center;
+  justify-content: center;
+}
+
+.search-icon-box svg {
+  width: 18px !important;
+  height: 18px !important;
+  stroke: #ffffff !important;
+  color: #ffffff !important;
+  display: block !important;
+  opacity: 1 !important;
 }
 
 .veloras-search-modal-backdrop,
