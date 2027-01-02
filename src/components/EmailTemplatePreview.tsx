@@ -1,8 +1,23 @@
 import React from 'react';
-import { CheckCircle2, Mail, Monitor, Send, Smartphone, X } from 'lucide-react';
+import {
+  CheckCircle2,
+  FileText,
+  Mail,
+  Monitor,
+  Paperclip,
+  Send,
+  Smartphone,
+  X,
+} from 'lucide-react';
 import { VELORAS_ICONS } from '../data/velorasData';
+import type { AttachedLegalDocument } from '../data/legalDocumentTemplates';
 
-export type EmailTemplateId = 'advisory' | 'viewing' | 'off_market' | 'receipt';
+export type EmailTemplateId =
+  | 'advisory'
+  | 'viewing'
+  | 'off_market'
+  | 'receipt'
+  | 'legal_package';
 
 export interface EmailTemplateMeta {
   id: EmailTemplateId;
@@ -60,6 +75,17 @@ export const EMAIL_TEMPLATES: readonly EmailTemplateMeta[] = [
     sampleBody:
       'Please find confirmation that your official transaction receipt has been issued and archived in your Aurelian Private Client Portal.\n\nYou may inspect, print, or save a PDF copy of your receipt at any time from the Receipts & Documents tab inside your portal.',
   },
+  {
+    id: 'legal_package',
+    label: 'Legal & POA Package',
+    badge: 'CONFIDENTIAL LEGAL INSTRUMENT PACKAGE',
+    accent: '#161b4c',
+    defaultCtaLabel: 'Open Private Client Portal',
+    defaultCtaPath: '/dashboard',
+    sampleSubject: 'For Review & Execution: Power of Attorney & Legal Documents',
+    sampleBody:
+      'Please find enclosed the customized legal transaction document(s) prepared by the Aurelian Private Advisory Desk for your review and formal execution.\n\nEach attached document is formatted on official Aurelian letterhead and ready to print, save as PDF, execute, and—where applicable—notarize. Please review all party names, property references, and dates carefully with your legal counsel and return a signed copy directly to this email.',
+  },
 ] as const;
 
 export function getEmailTemplateMeta(id: EmailTemplateId): EmailTemplateMeta {
@@ -78,6 +104,7 @@ export interface SentEmailSnapshot {
   ctaLabel: string;
   senderEmail: string;
   sentAt: string;
+  attachedDocuments?: AttachedLegalDocument[];
 }
 
 interface EmailTemplateCanvasProps {
@@ -90,6 +117,7 @@ interface EmailTemplateCanvasProps {
   includeCta: boolean;
   ctaLabel: string;
   senderEmail: string;
+  attachedDocuments?: AttachedLegalDocument[];
   viewport?: 'desktop' | 'mobile';
   sentBadge?: {
     id: string;
@@ -107,6 +135,7 @@ export function EmailTemplateCanvas({
   includeCta,
   ctaLabel,
   senderEmail,
+  attachedDocuments = [],
   viewport = 'desktop',
   sentBadge = null,
 }: EmailTemplateCanvasProps) {
@@ -181,6 +210,21 @@ export function EmailTemplateCanvas({
             {displaySubject}
           </span>
         </div>
+        {attachedDocuments.length > 0 && (
+          <div className="veloras-email-env-row">
+            <span className="veloras-email-env-label">Files</span>
+            <span className="veloras-email-env-val veloras-email-env-files">
+              <Paperclip size={13} />
+              <span>
+                {attachedDocuments.length} printable legal attachment
+                {attachedDocuments.length > 1 ? 's' : ''}:{' '}
+                {attachedDocuments
+                  .map((d) => `Aurelian-${d.docNumber}.html`)
+                  .join(', ')}
+              </span>
+            </span>
+          </div>
+        )}
         {sentBadge && (
           <div className="veloras-email-env-sent-pill">
             <CheckCircle2 size={14} />
@@ -245,6 +289,40 @@ export function EmailTemplateCanvas({
             ))}
           </div>
 
+          {attachedDocuments.length > 0 && (
+            <div className="veloras-email-attachments-box">
+              <div className="veloras-email-attachments-head">
+                <Paperclip size={14} />
+                <span>
+                  Enclosed Legal Document Package ({attachedDocuments.length})
+                </span>
+              </div>
+              <div className="veloras-email-attachments-list">
+                {attachedDocuments.map((doc) => (
+                  <div
+                    key={doc.id}
+                    className="veloras-email-attachment-item"
+                  >
+                    <FileText size={15} />
+                    <div className="veloras-email-attachment-meta">
+                      <strong>{doc.title}</strong>
+                      <span>
+                        Ref {doc.docNumber}
+                        {doc.jurisdiction ? ` · ${doc.jurisdiction}` : ''}
+                        {doc.effectiveDate
+                          ? ` · Effective ${doc.effectiveDate}`
+                          : ''}
+                      </span>
+                    </div>
+                    <span className="veloras-email-attachment-file">
+                      Aurelian-{doc.docNumber}.html
+                    </span>
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
+
           {includeCta && (
             <div className="veloras-email-cta-wrap">
               <span
@@ -300,6 +378,7 @@ interface EmailPreviewModalProps {
     includeCta: boolean;
     ctaLabel: string;
     senderEmail: string;
+    attachedDocuments?: AttachedLegalDocument[];
     id?: string;
     sentAt?: string;
   };
@@ -412,6 +491,7 @@ export function EmailPreviewModal({
             includeCta={snapshot.includeCta}
             ctaLabel={snapshot.ctaLabel}
             senderEmail={snapshot.senderEmail}
+            attachedDocuments={snapshot.attachedDocuments}
             viewport={viewport}
             sentBadge={
               isPostSend && snapshot.id && snapshot.sentAt
@@ -452,7 +532,14 @@ export function EmailPreviewModal({
                 >
                   <Send size={15} />
                   <span>
-                    {sending ? 'Sending Email...' : 'Confirm & Send Email'}
+                    {sending
+                      ? 'Sending Email...'
+                      : snapshot.attachedDocuments &&
+                          snapshot.attachedDocuments.length > 0
+                        ? `Confirm & Send + ${snapshot.attachedDocuments.length} Doc${
+                            snapshot.attachedDocuments.length > 1 ? 's' : ''
+                          }`
+                        : 'Confirm & Send Email'}
                   </span>
                 </button>
               </div>

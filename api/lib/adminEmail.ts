@@ -8,7 +8,29 @@ const RATE_WINDOW_MS = 10 * 60 * 1000;
 const RATE_MAX = 20;
 const sendBuckets = new Map<string, number[]>();
 
-type EmailTemplateId = 'advisory' | 'viewing' | 'off_market' | 'receipt';
+type EmailTemplateId =
+  | 'advisory'
+  | 'viewing'
+  | 'off_market'
+  | 'receipt'
+  | 'legal_package';
+
+interface SanitizedLegalDocument {
+  docNumber: string;
+  title: string;
+  subtitle: string;
+  principalName: string;
+  principalEmail: string;
+  agentOrCounterparty: string;
+  propertyReference: string;
+  jurisdiction: string;
+  effectiveDate: string;
+  expirationDate: string;
+  monetaryTerms: string;
+  body: string;
+  includeWitnessBlock: boolean;
+  includeNotaryBlock: boolean;
+}
 
 const TEMPLATE_META: Record<
   EmailTemplateId,
@@ -36,6 +58,12 @@ const TEMPLATE_META: Record<
     badge: 'OFFICIAL BROKERAGE RECEIPT NOTICE',
     accent: '#0f766e',
     defaultCtaLabel: 'View Official Receipt in Portal',
+    defaultCtaPath: '/dashboard',
+  },
+  legal_package: {
+    badge: 'CONFIDENTIAL LEGAL INSTRUMENT PACKAGE',
+    accent: '#161b4c',
+    defaultCtaLabel: 'Open Private Client Portal',
     defaultCtaPath: '/dashboard',
   },
 };
@@ -78,11 +106,196 @@ function normalizeTemplate(raw: unknown): EmailTemplateId {
     raw === 'advisory' ||
     raw === 'viewing' ||
     raw === 'off_market' ||
-    raw === 'receipt'
+    raw === 'receipt' ||
+    raw === 'legal_package'
   ) {
     return raw;
   }
   return 'advisory';
+}
+
+function sanitizeAttachedDocuments(raw: unknown): SanitizedLegalDocument[] {
+  if (!Array.isArray(raw)) return [];
+  const sanitized: SanitizedLegalDocument[] = [];
+  for (const item of raw.slice(0, 5)) {
+    if (!item || typeof item !== 'object') continue;
+    const rec = item as Record<string, unknown>;
+    const title = stripHeaderBreaks(rec.title, 140);
+    const body = cleanBodyText(rec.body, 14000);
+    if (!title || !body) continue;
+    const rawNum = stripHeaderBreaks(rec.docNumber, 40).replace(
+      /[^A-Za-z0-9_-]/g,
+      ''
+    );
+    sanitized.push({
+      docNumber: rawNum || `DOC-${sanitized.length + 1}`,
+      title,
+      subtitle: stripHeaderBreaks(rec.subtitle, 160),
+      principalName: stripHeaderBreaks(rec.principalName, 140),
+      principalEmail: stripHeaderBreaks(rec.principalEmail, 160),
+      agentOrCounterparty: stripHeaderBreaks(rec.agentOrCounterparty, 140),
+      propertyReference: stripHeaderBreaks(rec.propertyReference, 200),
+      jurisdiction: stripHeaderBreaks(rec.jurisdiction, 140),
+      effectiveDate: stripHeaderBreaks(rec.effectiveDate, 40),
+      expirationDate: stripHeaderBreaks(rec.expirationDate, 40),
+      monetaryTerms: stripHeaderBreaks(rec.monetaryTerms, 180),
+      body,
+      includeWitnessBlock: rec.includeWitnessBlock === true,
+      includeNotaryBlock: rec.includeNotaryBlock === true,
+    });
+  }
+  return sanitized;
+}
+
+function buildPrintableLegalDocumentHtml(
+  doc: SanitizedLegalDocument,
+  senderEmail: string,
+  siteUrl: string
+): string {
+  const paragraphs = doc.body
+    .split(/\n{2,}/)
+    .filter(Boolean)
+    .map((block) => {
+      const trimmed = block.trim();
+      const isHeading =
+        trimmed.length < 90 &&
+        !trimmed.includes('\n') &&
+        /^[0-9A-Z\s.,&/():'-]+$/.test(trimmed);
+      if (isHeading) {
+        return `<h3 style="margin:20px 0 8px;font-size:13px;font-weight:700;letter-spacing:0.06em;text-transform:uppercase;color:#161b4c;">${escapeHtml(trimmed)}</h3>`;
+      }
+      return `<p style="margin:0 0 12px;font-size:13.5px;line-height:1.72;color:#1f2433;">${escapeHtml(trimmed).replace(/\n/g, '<br />')}</p>`;
+    })
+    .join('');
+
+  const witnessHtml = doc.includeWitnessBlock
+    ? `<table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="margin-top:26px;">
+        <tr>
+          <td width="48%" valign="top" style="padding-right:16px;">
+            <p style="margin:0 0 34px;font-size:11px;font-weight:700;letter-spacing:0.08em;text-transform:uppercase;color:#626a6e;">Witness #1</p>
+            <div style="border-bottom:1px solid #161b4c;height:1px;margin-bottom:6px;"></div>
+            <p style="margin:0;font-size:11px;color:#626a6e;">Signature &amp; Printed Name / Date</p>
+          </td>
+          <td width="4%"></td>
+          <td width="48%" valign="top" style="padding-left:16px;">
+            <p style="margin:0 0 34px;font-size:11px;font-weight:700;letter-spacing:0.08em;text-transform:uppercase;color:#626a6e;">Witness #2</p>
+            <div style="border-bottom:1px solid #161b4c;height:1px;margin-bottom:6px;"></div>
+            <p style="margin:0;font-size:11px;color:#626a6e;">Signature &amp; Printed Name / Date</p>
+          </td>
+        </tr>
+      </table>`
+    : '';
+
+  const notaryHtml = doc.includeNotaryBlock
+    ? `<div style="margin-top:26px;padding:18px 20px;border:1px solid rgba(22,27,76,0.22);border-radius:10px;background-color:#fafaf7;">
+        <p style="margin:0 0 8px;font-size:11px;font-weight:700;letter-spacing:0.09em;text-transform:uppercase;color:#161b4c;">Notary Public Acknowledgment</p>
+        <p style="margin:0 0 12px;font-size:12px;line-height:1.65;color:#2c3345;">
+          Jurisdiction / State / County of ________________________________________. On this ____ day of __________________, 20____, before me personally appeared <strong>${escapeHtml(doc.principalName || 'the Principal')}</strong>, proved to me on the basis of satisfactory evidence to be the person whose name is subscribed to this instrument, and acknowledged that they executed the same for the purposes therein contained.
+        </p>
+        <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="margin-top:18px;">
+          <tr>
+            <td width="55%" valign="bottom">
+              <div style="border-bottom:1px solid #161b4c;height:22px;margin-bottom:6px;"></div>
+              <p style="margin:0;font-size:11px;color:#626a6e;">Notary Public Signature &amp; Commission Expiration</p>
+            </td>
+            <td width="10%"></td>
+            <td width="35%" align="center" valign="middle" style="border:1px dashed rgba(22,27,76,0.35);padding:14px 10px;border-radius:6px;font-size:10px;letter-spacing:0.08em;text-transform:uppercase;color:#626a6e;">
+              Official Notary Seal
+            </td>
+          </tr>
+        </table>
+      </div>`
+    : '';
+
+  return `<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>${escapeHtml(doc.title)} — ${escapeHtml(doc.docNumber)}</title>
+    <style>
+      @media print {
+        body { background: #ffffff !important; padding: 0 !important; }
+        .doc-sheet { box-shadow: none !important; border: none !important; max-width: none !important; padding: 18px 24px !important; }
+        .no-print { display: none !important; }
+      }
+    </style>
+  </head>
+  <body style="margin:0;padding:28px 16px;background-color:#f4f4ee;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;color:#161b4c;">
+    <div class="doc-sheet" style="max-width:780px;margin:0 auto;background:#ffffff;border:1px solid rgba(22,27,76,0.14);border-radius:12px;padding:42px 48px;box-shadow:0 16px 40px rgba(22,27,76,0.08);">
+      <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:16px;padding-bottom:18px;border-bottom:2px solid #161b4c;margin-bottom:24px;">
+        <div>
+          <p style="margin:0;font-size:26px;font-weight:700;letter-spacing:-0.02em;color:#161b4c;line-height:1;">Aurelian</p>
+          <p style="margin:4px 0 0;font-size:10px;font-weight:700;letter-spacing:0.14em;text-transform:uppercase;color:#626a6e;">Aurelian Private Estates &middot; Transaction Advisory Desk</p>
+        </div>
+        <div style="text-align:right;">
+          <p style="margin:0;font-size:11px;font-weight:700;letter-spacing:0.08em;text-transform:uppercase;color:#111eb2;">Document Ref: ${escapeHtml(doc.docNumber)}</p>
+          ${doc.effectiveDate ? `<p style="margin:4px 0 0;font-size:12px;color:#626a6e;">Effective Date: ${escapeHtml(doc.effectiveDate)}</p>` : ''}
+          ${doc.expirationDate ? `<p style="margin:2px 0 0;font-size:12px;color:#626a6e;">Expires: ${escapeHtml(doc.expirationDate)}</p>` : ''}
+        </div>
+      </div>
+
+      <div style="text-align:center;margin-bottom:22px;">
+        <h1 style="margin:0 0 6px;font-size:20px;font-weight:700;letter-spacing:0.03em;text-transform:uppercase;color:#161b4c;">${escapeHtml(doc.title)}</h1>
+        ${doc.subtitle ? `<p style="margin:0;font-size:13px;color:#626a6e;">${escapeHtml(doc.subtitle)}</p>` : ''}
+      </div>
+
+      <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="margin-bottom:22px;border:1px solid rgba(22,27,76,0.12);border-radius:8px;background-color:#fafaf8;">
+        <tr>
+          <td width="50%" style="padding:12px 14px;border-bottom:1px solid rgba(22,27,76,0.08);border-right:1px solid rgba(22,27,76,0.08);">
+            <span style="display:block;font-size:10px;font-weight:700;letter-spacing:0.08em;text-transform:uppercase;color:#626a6e;">Principal / Client</span>
+            <strong style="font-size:13px;color:#161b4c;">${escapeHtml(doc.principalName || '______________________________')}</strong>
+          </td>
+          <td width="50%" style="padding:12px 14px;border-bottom:1px solid rgba(22,27,76,0.08);">
+            <span style="display:block;font-size:10px;font-weight:700;letter-spacing:0.08em;text-transform:uppercase;color:#626a6e;">Attorney-in-Fact / Counterparty</span>
+            <strong style="font-size:13px;color:#161b4c;">${escapeHtml(doc.agentOrCounterparty || '______________________________')}</strong>
+          </td>
+        </tr>
+        <tr>
+          <td width="50%" style="padding:12px 14px;border-right:1px solid rgba(22,27,76,0.08);">
+            <span style="display:block;font-size:10px;font-weight:700;letter-spacing:0.08em;text-transform:uppercase;color:#626a6e;">Property Reference</span>
+            <strong style="font-size:13px;color:#161b4c;">${escapeHtml(doc.propertyReference || 'As Designated in Schedule')}</strong>
+          </td>
+          <td width="50%" style="padding:12px 14px;">
+            <span style="display:block;font-size:10px;font-weight:700;letter-spacing:0.08em;text-transform:uppercase;color:#626a6e;">Governing Jurisdiction</span>
+            <strong style="font-size:13px;color:#161b4c;">${escapeHtml(doc.jurisdiction || 'State of California, United States')}</strong>
+          </td>
+        </tr>
+        ${doc.monetaryTerms ? `<tr><td colspan="2" style="padding:12px 14px;border-top:1px solid rgba(22,27,76,0.08);"><span style="display:block;font-size:10px;font-weight:700;letter-spacing:0.08em;text-transform:uppercase;color:#626a6e;">Financial / Consideration Terms</span><strong style="font-size:13px;color:#161b4c;">${escapeHtml(doc.monetaryTerms)}</strong></td></tr>` : ''}
+      </table>
+
+      <div style="margin-bottom:28px;">
+        ${paragraphs}
+      </div>
+
+      <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="margin-top:34px;padding-top:20px;border-top:1px solid rgba(22,27,76,0.16);">
+        <tr>
+          <td width="48%" valign="top" style="padding-right:16px;">
+            <p style="margin:0 0 36px;font-size:11px;font-weight:700;letter-spacing:0.08em;text-transform:uppercase;color:#626a6e;">Principal / Client Signature</p>
+            <div style="border-bottom:1px solid #161b4c;height:1px;margin-bottom:6px;"></div>
+            <p style="margin:0;font-size:12px;font-weight:600;color:#161b4c;">${escapeHtml(doc.principalName || 'Printed Name')}</p>
+            <p style="margin:3px 0 0;font-size:11px;color:#626a6e;">Date: ________________________</p>
+          </td>
+          <td width="4%"></td>
+          <td width="48%" valign="top" style="padding-left:16px;">
+            <p style="margin:0 0 36px;font-size:11px;font-weight:700;letter-spacing:0.08em;text-transform:uppercase;color:#626a6e;">Attorney-in-Fact / Authorized Signatory</p>
+            <div style="border-bottom:1px solid #161b4c;height:1px;margin-bottom:6px;"></div>
+            <p style="margin:0;font-size:12px;font-weight:600;color:#161b4c;">${escapeHtml(doc.agentOrCounterparty || 'Authorized Representative')}</p>
+            <p style="margin:3px 0 0;font-size:11px;color:#626a6e;">Date: ________________________</p>
+          </td>
+        </tr>
+      </table>
+
+      ${witnessHtml}
+      ${notaryHtml}
+
+      <div style="margin-top:30px;padding-top:14px;border-top:1px solid rgba(22,27,76,0.1);font-size:10.5px;line-height:1.6;color:#626a6e;">
+        <p style="margin:0 0 4px;">Prepared via Aurelian Private Estates Advisory Desk (${escapeHtml(senderEmail)}) &middot; ${escapeHtml(siteUrl.replace(/^https?:\/\//, ''))}</p>
+        <p style="margin:0;">Notice: This template instrument is provided for transaction coordination and administrative convenience and does not constitute independent legal advice. Parties are advised to have qualified local counsel review prior to execution.</p>
+      </div>
+    </div>
+  </body>
+</html>`;
 }
 
 function getSupabaseServerConfig(): { url: string; anonKey: string } {
@@ -210,6 +423,7 @@ function buildLuxuryEmailHtml(params: {
   ctaUrl: string;
   siteUrl: string;
   logoUrl: string;
+  attachedDocuments: SanitizedLegalDocument[];
 }): string {
   const meta = TEMPLATE_META[params.template];
   const safeGreeting = params.recipientName
@@ -232,6 +446,38 @@ function buildLuxuryEmailHtml(params: {
         `<p style="margin:0 0 16px;font-size:15px;line-height:1.7;color:#161b4c;">${escapeHtml(block).replace(/\n/g, '<br />')}</p>`
     )
     .join('');
+
+  const safeDocsBlock =
+    params.attachedDocuments.length > 0
+      ? `<table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="margin:22px 0 12px;border:1px solid rgba(22,27,76,0.14);border-radius:12px;background-color:#f8f9fc;overflow:hidden;">
+          <tr>
+            <td style="padding:12px 18px;background-color:#eef1fb;border-bottom:1px solid rgba(22,27,76,0.1);">
+              <p style="margin:0;font-size:11px;font-weight:700;letter-spacing:0.09em;text-transform:uppercase;color:#161b4c;">
+                Enclosed Legal Document Package (${params.attachedDocuments.length})
+              </p>
+            </td>
+          </tr>
+          ${params.attachedDocuments
+            .map(
+              (doc, idx) => `<tr>
+            <td style="padding:12px 18px;${
+              idx < params.attachedDocuments.length - 1
+                ? 'border-bottom:1px solid rgba(22,27,76,0.08);'
+                : ''
+            }">
+              <p style="margin:0 0 3px;font-size:14px;font-weight:700;color:#161b4c;">${escapeHtml(doc.title)}</p>
+              <p style="margin:0;font-size:12px;color:#626a6e;">
+                Ref: ${escapeHtml(doc.docNumber)}${doc.jurisdiction ? ` &middot; ${escapeHtml(doc.jurisdiction)}` : ''}${doc.effectiveDate ? ` &middot; Effective ${escapeHtml(doc.effectiveDate)}` : ''}
+              </p>
+              <p style="margin:4px 0 0;font-size:11.5px;color:#111eb2;font-weight:600;">
+                Attached printable file: Aurelian-${escapeHtml(doc.docNumber)}.html
+              </p>
+            </td>
+          </tr>`
+            )
+            .join('')}
+        </table>`
+      : '';
 
   const safeCtaBlock =
     params.ctaLabel && params.ctaUrl
@@ -269,7 +515,7 @@ function buildLuxuryEmailHtml(params: {
                       <a href="${escapeHtml(params.siteUrl)}" target="_blank" rel="noopener noreferrer" style="text-decoration:none;display:inline-block;">
                         <img
                           src="${escapeHtml(params.logoUrl)}"
-                          alt="VELORA'S"
+                          alt="AURELIAN PRIVATE ESTATES"
                           height="26"
                           style="display:block;height:26px;width:auto;border:0;font-size:20px;font-weight:800;letter-spacing:0.12em;color:#161b4c;"
                         />
@@ -296,11 +542,12 @@ function buildLuxuryEmailHtml(params: {
                 ${safePropertyBlock}
                 <p style="margin:0 0 16px;font-size:15px;line-height:1.6;font-weight:600;color:#161b4c;">${safeGreeting}</p>
                 ${safeParagraphs}
+                ${safeDocsBlock}
                 ${safeCtaBlock}
                 <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="margin-top:32px;padding-top:22px;border-top:1px solid rgba(22,27,76,0.1);">
                   <tr>
                     <td>
-                      <p style="margin:0 0 4px;font-size:14px;font-weight:700;color:#161b4c;">Velora&#39;s Private Advisory Desk</p>
+                      <p style="margin:0 0 4px;font-size:14px;font-weight:700;color:#161b4c;">Aurelian Private Advisory Desk</p>
                       <p style="margin:0 0 4px;font-size:13px;color:#626a6e;">
                         Direct Advisor: <a href="mailto:${escapeHtml(params.senderEmail)}" style="color:#111eb2;text-decoration:none;">${escapeHtml(params.senderEmail)}</a> &middot; +1 645 219 1559
                       </p>
@@ -315,7 +562,7 @@ function buildLuxuryEmailHtml(params: {
             <tr>
               <td style="padding:20px 34px 24px;background-color:#fafaf6;border-top:1px solid rgba(22,27,76,0.08);">
                 <p style="margin:0 0 8px;font-size:11px;line-height:1.6;color:#626a6e;">
-                  &copy; ${new Date().getFullYear()} Velora&#39;s Real Estate, Inc. Confidential client correspondence intended solely for the named recipient.
+                  &copy; ${new Date().getFullYear()} Aurelian Private Estates, Inc. Confidential client correspondence intended solely for the named recipient.
                 </p>
                 <p style="margin:0;font-size:10px;line-height:1.55;color:#7b8287;">
                   For listings in Canada, the trademarks REALTOR&reg;, REALTORS&reg;, and the REALTOR&reg; logo are controlled by The Canadian Real Estate Association (CREA). The trademarks MLS&reg;, Multiple Listing Service&reg; and the associated logos are owned by CREA. Used under license.
@@ -358,7 +605,9 @@ export async function handleAdminSendEmail(
   if (!isAuthorizedAdmin) {
     return {
       status: 403,
-      body: { error: 'Only authorized Velora’s administrators can send emails.' },
+      body: {
+        error: 'Only authorized Aurelian Private Estates administrators can send emails.',
+      },
     };
   }
 
@@ -377,6 +626,7 @@ export async function handleAdminSendEmail(
   const recipientName = stripHeaderBreaks(rawBody.recipientName, 120);
   const propertyTitle = stripHeaderBreaks(rawBody.propertyTitle, 160);
   const includeCta = rawBody.includeCta !== false;
+  const attachedDocuments = sanitizeAttachedDocuments(rawBody.attachedDocuments);
 
   const siteUrl = sanitizeSafeHttpUrl(
     process.env.SITE_URL || process.env.APP_URL,
@@ -384,7 +634,7 @@ export async function handleAdminSendEmail(
   ).replace(/\/+$/, '');
   const logoUrl = sanitizeSafeHttpUrl(
     process.env.EMAIL_LOGO_URL,
-    `${siteUrl}/assets/veloras/icons/icon-013-93e3dadf13.svg`
+    `${siteUrl}/assets/aurelian-logo.svg`
   );
   const ctaLabel = includeCta
     ? stripHeaderBreaks(rawBody.ctaLabel, 80) || meta.defaultCtaLabel
@@ -414,7 +664,8 @@ export async function handleAdminSendEmail(
 
   const resendApiKey = process.env.RESEND_API_KEY?.trim();
   const emailFrom =
-    process.env.EMAIL_FROM?.trim() || "Velora's Advisory <onboarding@resend.dev>";
+    process.env.EMAIL_FROM?.trim() ||
+    'Aurelian Private Estates <onboarding@resend.dev>';
 
   if (!resendApiKey) {
     return {
@@ -437,23 +688,51 @@ export async function handleAdminSendEmail(
     ctaUrl,
     siteUrl,
     logoUrl,
+    attachedDocuments,
   });
 
+  const attachments = attachedDocuments.map((doc) => {
+    const docHtml = buildPrintableLegalDocumentHtml(
+      doc,
+      verifiedUser.email,
+      siteUrl
+    );
+    return {
+      filename: `Aurelian-${doc.docNumber}.html`,
+      content: Buffer.from(docHtml, 'utf8').toString('base64'),
+    };
+  });
+
+  const textBody =
+    attachedDocuments.length > 0
+      ? `${message}\n\n---\nENCLOSED LEGAL DOCUMENTS (${attachedDocuments.length}):\n${attachedDocuments
+          .map(
+            (doc, i) =>
+              `${i + 1}. ${doc.title} (Ref: ${doc.docNumber}) — Attached as Aurelian-${doc.docNumber}.html`
+          )
+          .join('\n')}`
+      : message;
+
   try {
+    const resendPayload: Record<string, unknown> = {
+      from: emailFrom,
+      to: [to],
+      reply_to: verifiedUser.email,
+      subject,
+      text: textBody,
+      html,
+    };
+    if (attachments.length > 0) {
+      resendPayload.attachments = attachments;
+    }
+
     const resendRes = await fetch('https://api.resend.com/emails', {
       method: 'POST',
       headers: {
         Authorization: `Bearer ${resendApiKey}`,
         'Content-Type': 'application/json',
       },
-      body: JSON.stringify({
-        from: emailFrom,
-        to: [to],
-        reply_to: verifiedUser.email,
-        subject,
-        text: message,
-        html,
-      }),
+      body: JSON.stringify(resendPayload),
     });
 
     const resendData = (await resendRes.json().catch(() => ({}))) as {
@@ -482,6 +761,7 @@ export async function handleAdminSendEmail(
         to,
         subject,
         template,
+        attachmentsCount: attachments.length,
         sentAt: new Date().toISOString(),
       },
     };

@@ -65,6 +65,8 @@ import {
 import { ListingMediaManager } from './ListingMediaManager';
 import { AdminClientsAndDealRoomTab } from './AdminClientsAndDealRoomTab';
 import { AdminShowingsAndValuationsTab } from './AdminShowingsAndValuationsTab';
+import { AdminLegalDocComposer } from './AdminLegalDocComposer';
+import type { AttachedLegalDocument } from '../data/legalDocumentTemplates';
 
 interface UnifiedAdminProperty extends VelorasProperty {
   visibility: ListingVisibility;
@@ -282,6 +284,7 @@ export function AdminDashboardPage({
   );
   const [viewingSentEmail, setViewingSentEmail] =
     useState<SentEmailSnapshot | null>(null);
+  const [attachedDocs, setAttachedDocs] = useState<AttachedLegalDocument[]>([]);
   const [sendingEmail, setSendingEmail] = useState(false);
   const [emailStatus, setEmailStatus] = useState<{
     type: 'success' | 'error';
@@ -848,6 +851,41 @@ export function AdminDashboardPage({
     }
   }
 
+  function handleUseLegalEmailCopy(doc: AttachedLegalDocument) {
+    setEmailTemplate('legal_package');
+    if (doc.principalName && !emailRecipientName.trim()) {
+      setEmailRecipientName(doc.principalName);
+    }
+    if (doc.principalEmail && !emailTo.trim()) {
+      setEmailTo(doc.principalEmail);
+    }
+    if (doc.propertyReference && !emailPropertyTitle.trim()) {
+      setEmailPropertyTitle(doc.propertyReference);
+    }
+    const docList =
+      attachedDocs.length > 1
+        ? attachedDocs
+            .map((d, i) => `${i + 1}. ${d.title} (Ref: ${d.docNumber})`)
+            .join('\n')
+        : `1. ${doc.title} (Ref: ${doc.docNumber})`;
+    setEmailSubject(
+      attachedDocs.length > 1
+        ? `For Review & Execution: ${doc.title} & ${attachedDocs.length - 1} Additional Legal Document${
+            attachedDocs.length - 1 > 1 ? 's' : ''
+          }`
+        : `For Review & Execution: ${doc.title} (${doc.docNumber})`
+    );
+    setEmailBody(
+      `Please find enclosed the following prepared legal document${
+        attachedDocs.length > 1 ? 's' : ''
+      } for your review and execution${
+        doc.propertyReference ? ` regarding ${doc.propertyReference}` : ''
+      }:\n\n${docList}\n\nEach attached instrument is formatted on official Aurelian Private Estates letterhead and ready to print, save as PDF, sign${
+        doc.includeNotaryBlock ? ', and notarize' : ''
+      }. Kindly verify all names, dates, and property details with your counsel and reply directly to this email with your executed copy.\n\nShould any clause require modification prior to signing, let me know and I will reissue an updated draft immediately.`
+    );
+  }
+
   function validateEmailDraft(): string | null {
     const trimmedTo = emailTo.trim();
     if (!trimmedTo || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(trimmedTo)) {
@@ -877,6 +915,7 @@ export function AdminDashboardPage({
     const resolvedCtaLabel = emailIncludeCta
       ? emailCtaLabel.trim() || meta.defaultCtaLabel
       : '';
+    const docsSnapshot = attachedDocs.map((d) => ({ ...d }));
     const payload = {
       template: emailTemplate,
       to: emailTo.trim(),
@@ -886,6 +925,7 @@ export function AdminDashboardPage({
       message: emailBody.trim(),
       includeCta: emailIncludeCta,
       ctaLabel: resolvedCtaLabel,
+      attachedDocuments: docsSnapshot,
     };
 
     const recordDelivered = (resultId?: string, sentAt?: string) => {
@@ -901,15 +941,22 @@ export function AdminDashboardPage({
         ctaLabel: resolvedCtaLabel,
         senderEmail: user.email || '',
         sentAt: sentAt || new Date().toISOString(),
+        attachedDocuments: docsSnapshot,
       };
       setLastSentEmail(snapshot);
       setSentEmailHistory((prev) => [snapshot, ...prev].slice(0, 12));
+      const archivedMessage =
+        docsSnapshot.length > 0
+          ? `${payload.message}\n\n[Enclosed Legal Documents: ${docsSnapshot
+              .map((d) => `${d.title} (${d.docNumber})`)
+              .join(', ')}]`
+          : payload.message;
       void saveSentEmailRecord({
         recipientEmail: payload.to,
         recipientName: payload.recipientName,
         propertyTitle: payload.propertyTitle,
         subject: payload.subject,
-        message: payload.message,
+        message: archivedMessage,
         template: emailTemplate,
         includeCta: emailIncludeCta,
         ctaLabel: resolvedCtaLabel,
@@ -918,10 +965,16 @@ export function AdminDashboardPage({
       setViewingSentEmail(snapshot);
       setEmailStatus({
         type: 'success',
-        text: `Branded email delivered to ${payload.to}.`,
+        text:
+          docsSnapshot.length > 0
+            ? `Branded email and ${docsSnapshot.length} attached legal document${
+                docsSnapshot.length > 1 ? 's' : ''
+              } delivered to ${payload.to}.`
+            : `Branded email delivered to ${payload.to}.`,
       });
       setEmailSubject('');
       setEmailBody('');
+      setAttachedDocs([]);
     };
 
     try {
@@ -2707,6 +2760,19 @@ export function AdminDashboardPage({
                   </div>
                 </div>
 
+                {/* Editable POA & Legal Documents Template Studio */}
+                <AdminLegalDocComposer
+                  documents={attachedDocs}
+                  onChange={setAttachedDocs}
+                  recipientName={emailRecipientName}
+                  recipientEmail={emailTo}
+                  propertyTitle={emailPropertyTitle}
+                  advisorName={
+                    user.displayName || 'Aurelian Private Advisory Desk'
+                  }
+                  onUseLegalEmailCopy={handleUseLegalEmailCopy}
+                />
+
                 {emailStatus && (
                   <p
                     className={
@@ -2742,7 +2808,13 @@ export function AdminDashboardPage({
                     >
                       <Send size={15} />
                       <span>
-                        {sendingEmail ? 'Sending Email...' : 'Send Email'}
+                        {sendingEmail
+                          ? 'Sending Email...'
+                          : attachedDocs.length > 0
+                            ? `Send Email + ${attachedDocs.length} Doc${
+                                attachedDocs.length > 1 ? 's' : ''
+                              }`
+                            : 'Send Email'}
                       </span>
                     </button>
                   </div>
@@ -2757,7 +2829,8 @@ export function AdminDashboardPage({
                       const tpl: EmailTemplateId =
                         rec.template === 'viewing' ||
                         rec.template === 'off_market' ||
-                        rec.template === 'receipt'
+                        rec.template === 'receipt' ||
+                        rec.template === 'legal_package'
                           ? rec.template
                           : rec.template === 'dossier'
                             ? 'off_market'
@@ -2878,6 +2951,7 @@ export function AdminDashboardPage({
                   includeCta={emailIncludeCta}
                   ctaLabel={emailCtaLabel}
                   senderEmail={user.email || ''}
+                  attachedDocuments={attachedDocs}
                   viewport={emailPreviewViewport}
                 />
               </div>
@@ -2910,6 +2984,7 @@ export function AdminDashboardPage({
             includeCta: emailIncludeCta,
             ctaLabel: emailCtaLabel.trim(),
             senderEmail: user.email || '',
+            attachedDocuments: attachedDocs,
           }}
           sending={sendingEmail}
           canSend={!validateEmailDraft()}
