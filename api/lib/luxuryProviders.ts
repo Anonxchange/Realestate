@@ -1,6 +1,10 @@
 import fs from 'fs';
 import path from 'path';
 import {
+  fetchRapidApiListings,
+  type RapidListingCandidate,
+} from './rapidApiImport.js';
+import {
   fetchSimplyRetsListings,
   type SimplyRetsCandidate,
 } from './simplyRetsImport.js';
@@ -22,12 +26,12 @@ export interface LuxuryListingDto {
   mlsNumber?: string;
   lat?: number;
   lng?: number;
-  source?: 'simplyrets';
+  source?: 'rapidapi' | 'simplyrets';
 }
 
 export interface AggregatedListingsResponse {
   configured: boolean;
-  primarySource: 'simplyrets' | 'none';
+  primarySource: 'rapidapi' | 'simplyrets' | 'none';
   providers: string[];
   featured: LuxuryListingDto[];
   premium: LuxuryListingDto[];
@@ -50,8 +54,8 @@ const PERSISTENT_CACHE_TTL_MS = 7 * 24 * 60 * 60 * 1000; // 7 days
 
 function getDiskCachePaths(): string[] {
   return [
-    path.resolve(process.cwd(), '.cache', 'simplyrets-listings.json'),
-    '/tmp/veloras-simplyrets-listings.json',
+    path.resolve(process.cwd(), '.cache', 'aurelian-live-listings.json'),
+    '/tmp/veloras-aurelian-live-listings.json',
   ];
 }
 
@@ -104,7 +108,29 @@ function hydrateDiskCacheForKey(cacheKey: string): CachedListingsResult | null {
   return null;
 }
 
-function toLuxuryDto(item: SimplyRetsCandidate): LuxuryListingDto {
+function mapRapidToDto(item: RapidListingCandidate): LuxuryListingDto {
+  return {
+    id: item.id,
+    slug: item.slug,
+    title: item.title,
+    price: item.price,
+    numericPrice: item.numericPrice,
+    category: item.category,
+    beds: item.beds,
+    baths: item.baths,
+    sqft: item.sqft,
+    image: item.image,
+    gallery: item.gallery,
+    location: item.location,
+    description: item.description,
+    mlsNumber: item.mlsNumber,
+    lat: item.lat,
+    lng: item.lng,
+    source: 'rapidapi',
+  };
+}
+
+function mapSimplyRetsToDto(item: SimplyRetsCandidate): LuxuryListingDto {
   return {
     id: item.id,
     slug: item.slug,
@@ -132,7 +158,9 @@ export async function getAggregatedLuxuryListings(
 ): Promise<AggregatedListingsResponse> {
   const forceRefresh = Boolean(options?.forceRefresh);
   const city = cleanString(cityRaw, 80);
-  const cacheKey = `simplyrets-v2::${city.toLowerCase() || '__default__'}`;
+  const hasRapidKey = Boolean((process.env.RAPIDAPI_KEY || '').trim());
+  const providerTag = hasRapidKey ? 'rapidapi-v1' : 'simplyrets-unique-v1';
+  const cacheKey = `${providerTag}::${city.toLowerCase() || '__default__'}`;
 
   const memCached = listingCache.get(cacheKey);
   const diskCached = !memCached ? hydrateDiskCacheForKey(cacheKey) : null;
@@ -161,29 +189,88 @@ export async function getAggregatedLuxuryListings(
   }
 
   const promise = (async (): Promise<AggregatedListingsResponse> => {
-    let fetched: SimplyRetsCandidate[] = [];
-    try {
-      const res = await fetchSimplyRetsListings({
-        limit: 200,
-        city: city || undefined,
-        includeAllStatuses: true,
-      });
-      fetched = res.listings;
-    } catch (err) {
-      console.warn(
-        `[Aurelian SimplyRETS] fetch failed: ${err instanceof Error ? err.message : 'unknown error'}`
-      );
+    let fetched: LuxuryListingDto[] = [];
+    let primarySource: 'rapidapi' | 'simplyrets' | 'none' = 'none';
+
+    if (hasRapidKey) {
+      try {
+        if (city) {
+          const [saleRes, rentRes] = await Promise.all([
+            fetchRapidApiListings({ city, mode: 'sale', limit: 40 }),
+            fetchRapidApiListings({ city, mode: 'rent', limit: 20 }),
+          ]);
+          fetched = [
+            ...saleRes.listings.map(mapRapidToDto),
+            ...rentRes.listings.map(mapRapidToDto),
+          ];
+        } else {
+          // Pull flagship luxury sales + rentals across top US markets once per 7-day cache window
+          const [bhSale, miamiSale, nyRent] = await Promise.all([
+            fetchRapidApiListings({
+              city: 'Beverly Hills, CA',
+              mode: 'sale',
+              minPrice: 1500000,
+              limit: 40,
+            }).catch(() => ({ host: '', listings: [] })),
+            fetchRapidApiListings({
+              city: 'Miami Beach, FL',
+              mode: 'sale',
+              minPrice: 1200000,
+              limit: 40,
+            }).catch(() => ({ host: '', listings: [] })),
+            fetchRapidApiListings({
+              city: 'New York, NY',
+              mode: 'rent',
+              minPrice: 6000,
+              limit: 25,
+            }).catch(() => ({ host: '', listings: [] })),
+          ]);
+          fetched = [
+            ...bhSale.listings.map(mapRapidToDto),
+            ...miamiSale.listings.map(mapRapidToDto),
+            ...nyRent.listings.map(mapRapidToDto),
+          ];
+        }
+        if (fetched.length > 0) {
+          primarySource = 'rapidapi';
+        }
+      } catch (err) {
+        console.warn(
+          `[Aurelian RapidAPI] fetch failed: ${err instanceof Error ? err.message : 'unknown error'}`
+        );
+      }
+    }
+
+    // Zero-duplicate fallback to SimplyRETS (strictly 1 house per unique cover photo) if RapidAPI is unset or empty
+    if (fetched.length === 0) {
+      try {
+        const res = await fetchSimplyRetsListings({
+          limit: 100,
+          city: city || undefined,
+          includeAllStatuses: true,
+        });
+        fetched = res.listings.map(mapSimplyRetsToDto);
+        if (fetched.length > 0) {
+          primarySource = 'simplyrets';
+        }
+      } catch (err) {
+        console.warn(
+          `[Aurelian SimplyRETS] fallback fetch failed: ${err instanceof Error ? err.message : 'unknown error'}`
+        );
+      }
     }
 
     const combined: LuxuryListingDto[] = [
-      ...fetched.map(toLuxuryDto),
+      ...fetched,
       ...(activeCached?.all || []),
     ];
 
-    const seen = new Set<string>();
+    const seenIds = new Set<string>();
+    const seenCovers = new Set<string>();
     const deduped = combined.filter((item) => {
-      if (seen.has(item.id)) return false;
-      seen.add(item.id);
+      if (seenIds.has(item.id) || seenCovers.has(item.image)) return false;
+      seenIds.add(item.id);
+      seenCovers.add(item.image);
       return true;
     });
 
@@ -199,8 +286,8 @@ export async function getAggregatedLuxuryListings(
     const cachedAt = new Date().toISOString();
     const result: AggregatedListingsResponse = {
       configured: deduped.length > 0,
-      primarySource: deduped.length > 0 ? 'simplyrets' : 'none',
-      providers: deduped.length > 0 ? ['simplyrets'] : [],
+      primarySource: deduped.length > 0 ? primarySource : 'none',
+      providers: primarySource !== 'none' ? [primarySource] : [],
       featured,
       premium,
       all: deduped,

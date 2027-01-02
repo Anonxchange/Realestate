@@ -55,7 +55,7 @@ import { useHomeGsapAnimations } from './hooks/useHomeGsapAnimations';
 
 interface ListingsApiResponse {
   configured: boolean;
-  primarySource?: 'simplyrets' | 'none';
+  primarySource?: 'rapidapi' | 'simplyrets' | 'none';
   featured: VelorasProperty[];
   premium: VelorasProperty[];
   all?: VelorasProperty[];

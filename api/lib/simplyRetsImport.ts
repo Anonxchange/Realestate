@@ -2,28 +2,8 @@ const DEFAULT_ADMIN_EMAIL = 'outt14468@gmail.com';
 const SIMPLYRETS_BASE_URL = 'https://api.simplyrets.com/properties';
 const STORAGE_BUCKET = 'listing-media';
 const MAX_PHOTO_BYTES = 8 * 1024 * 1024; // 8 MB per photo
-const MAX_PHOTOS_PER_LISTING = 8;
-const MIN_GALLERY_PHOTOS = 6;
+const MAX_PHOTOS_PER_LISTING = 16;
 const MAX_IMPORT_BATCH = 100;
-
-const SIMPLYRETS_INTERIOR_POOL = [
-  'https://d2bd5h5te3s67r.cloudfront.net/trial/home-inside-1.jpg',
-  'https://d2bd5h5te3s67r.cloudfront.net/trial/home-inside-2.jpg',
-  'https://d2bd5h5te3s67r.cloudfront.net/trial/home-inside-3.jpg',
-  'https://d2bd5h5te3s67r.cloudfront.net/trial/home-inside-4.jpg',
-  'https://d2bd5h5te3s67r.cloudfront.net/trial/home-inside-5.jpg',
-  'https://d2bd5h5te3s67r.cloudfront.net/trial/home-inside-6.jpg',
-  'https://d2bd5h5te3s67r.cloudfront.net/trial/home-inside-7.jpg',
-  'https://d2bd5h5te3s67r.cloudfront.net/trial/home-inside-8.jpg',
-  'https://d2bd5h5te3s67r.cloudfront.net/trial/home-inside-9.jpg',
-  'https://d2bd5h5te3s67r.cloudfront.net/trial/home-inside-10.jpg',
-  'https://d2bd5h5te3s67r.cloudfront.net/trial/home-inside-11.jpg',
-  'https://d2bd5h5te3s67r.cloudfront.net/trial/home-inside-12.jpg',
-  'https://d2bd5h5te3s67r.cloudfront.net/trial/home-inside-13.jpg',
-  'https://d2bd5h5te3s67r.cloudfront.net/trial/home-inside-14.jpg',
-  'https://d2bd5h5te3s67r.cloudfront.net/trial/home-inside-15.jpg',
-  'https://d2bd5h5te3s67r.cloudfront.net/trial/home-inside-16.jpg',
-];
 
 // Rate limit: 15 preview/import requests per admin per 10 minutes
 const RATE_WINDOW_MS = 10 * 60 * 1000;
@@ -354,33 +334,13 @@ function normalizeSimplyRetsListing(item: RawSimplyRetsItem): SimplyRetsCandidat
       : `${Math.max(1, fullBaths)} Full Baths`;
   const sqftNum = Math.max(950, Math.round(Number(prop.area) || 3600));
 
-  const rawPhotos = Array.isArray(item.photos)
+  const photos = Array.isArray(item.photos)
     ? item.photos
         .filter((p): p is string => typeof p === 'string' && isSafeHttpsImageUrl(p))
         .slice(0, MAX_PHOTOS_PER_LISTING)
     : [];
 
-  if (rawPhotos.length === 0) return null;
-
-  // SimplyRETS free sandbox returns 2 photos per listing (1 exterior + 1 interior).
-  // Enrich sandbox galleries to 6 distinct verified SimplyRETS interior photos deterministically by MLS ID.
-  const photos = [...rawPhotos];
-  if (
-    photos.length < MIN_GALLERY_PHOTOS &&
-    photos.some((u) => u.includes('d2bd5h5te3s67r.cloudfront.net/trial/'))
-  ) {
-    let seed = 0;
-    for (let i = 0; i < mlsRaw.length; i++) {
-      seed = (seed * 31 + mlsRaw.charCodeAt(i)) >>> 0;
-    }
-    const poolLen = SIMPLYRETS_INTERIOR_POOL.length;
-    for (let step = 0; step < poolLen && photos.length < MIN_GALLERY_PHOTOS; step++) {
-      const candidate = SIMPLYRETS_INTERIOR_POOL[(seed + step * 3) % poolLen];
-      if (!photos.includes(candidate)) {
-        photos.push(candidate);
-      }
-    }
-  }
+  if (photos.length === 0) return null;
 
   const rawStatus = String(item.mls?.status || '').toLowerCase();
   const category: SimplyRetsCandidate['category'] = isRental
@@ -580,11 +540,18 @@ export async function fetchSimplyRetsListings(options?: {
   }
 
   const rawItems = (await response.json()) as RawSimplyRetsItem[];
-  const listings = Array.isArray(rawItems)
-    ? rawItems
-        .map(normalizeSimplyRetsListing)
-        .filter((item): item is SimplyRetsCandidate => item !== null)
-    : [];
+  const seenCovers = new Set<string>();
+  const listings: SimplyRetsCandidate[] = [];
+  if (Array.isArray(rawItems)) {
+    for (const rawItem of rawItems) {
+      const item = normalizeSimplyRetsListing(rawItem);
+      if (!item) continue;
+      // Prevent repeated cover photos across listings
+      if (seenCovers.has(item.image)) continue;
+      seenCovers.add(item.image);
+      listings.push(item);
+    }
+  }
 
   return {
     source: process.env.SIMPLYRETS_USERNAME ? 'simplyrets_custom' : 'simplyrets_sandbox',

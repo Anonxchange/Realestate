@@ -11269,3 +11269,130 @@ body {
   }
 }
 
+.veloras-srets-provider-tabs {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+  margin-top: 14px;
+}
+
+.veloras-srets-provider-tab {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+  padding: 10px 14px;
+  border-radius: 9px;
+  border: 1.5px solid rgba(22, 27, 76, 0.14);
+  background-color: #fafaf7;
+  text-align: left;
+  cursor: pointer;
+  transition: border-color 0.14s ease, background-color 0.14s ease;
+}
+
+.veloras-srets-provider-tab strong {
+  font-size: 13.5px;
+  color: #161b4c;
+}
+
+.veloras-srets-provider-tab span {
+  font-size: 11.5px;
+  color: #5b6080;
+}
+
+.veloras-srets-provider-tab.is-active {
+  border-color: #111eb2;
+  background-color: #eef2ff;
+}
+
+.veloras-srets-setup-box {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  margin-top: 12px;
+  padding: 12px 14px;
+  border-radius: 9px;
+  border: 1px solid rgba(180, 83, 9, 0.28);
+  background-color: #fffbeb;
+  color: #78350f;
+  font-size: 12.5px;
+  line-height: 1.55;
+}
+
+.veloras-srets-setup-box strong {
+  display: block;
+  margin-bottom: 3px;
+  font-size: 13px;
+}
+
+.veloras-srets-setup-box p {
+  margin: 0;
+}
+
+.veloras-srets-setup-box code {
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 11.5px;
+  background: rgba(120, 53, 15, 0.08);
+  padding: 1px 5px;
+  border-radius: 4px;
+}
+
+.veloras-srets-city-presets {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 12px;
+}
+
+.veloras-srets-city-chip {
+  padding: 5px 10px;
+  border-radius: 6px;
+  border: 1px solid rgba(22, 27, 76, 0.16);
+  background-color: #ffffff;
+  color: #363d66;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: border-color 0.12s ease, background-color 0.12s ease, color 0.12s ease;
+}
+
+.veloras-srets-city-chip:hover {
+  border-color: #111eb2;
+  color: #111eb2;
+}
+
+.veloras-srets-city-chip.is-active {
+  border-color: #161b4c;
+  background-color: #161b4c;
+  color: #ffffff;
+}
+
+.veloras-srets-controls.is-rapid {
+  grid-template-columns: 1.3fr 1.15fr 0.95fr 0.75fr auto;
+}
+
+.veloras-srets-toggles-stack {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: 12px 0;
+}
+
+.veloras-srets-toggles-stack .veloras-srets-storage-toggle {
+  margin: 0;
+}
+
+@media (max-width: 860px) {
+  .veloras-srets-controls.is-rapid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 600px) {
+  .veloras-srets-provider-tabs,
+  .veloras-srets-controls.is-rapid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+

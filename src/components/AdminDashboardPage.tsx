@@ -1148,7 +1148,7 @@ export function AdminDashboardPage({
               }}
             >
               <CloudDownload size={16} />
-              <span>Import MLS (Free)</span>
+              <span>Import Listings (RapidAPI)</span>
             </button>
             <button
               type="button"
