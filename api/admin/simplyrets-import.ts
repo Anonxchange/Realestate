@@ -54,7 +54,7 @@ export default async function handler(
   }
 
   const authHeader = getHeaderValue(req.headers, 'authorization') || undefined;
-  const parsed = parseJsonObjectBody(req.body, 256 * 1024);
+  const parsed = parseJsonObjectBody(req.body, 512 * 1024);
   if (!parsed.ok) {
     res.status(parsed.status).json({ error: parsed.error });
     return;

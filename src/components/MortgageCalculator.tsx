@@ -6,6 +6,7 @@ type CalcCurrency = 'USD' | 'GBP' | 'CAD';
 type CalcMode = 'financing' | 'yield';
 type TaxJurisdiction =
   | 'us_standard'
+  | 'us_texas'
   | 'nyc_mansion'
   | 'uk_resident'
   | 'uk_non_resident'
@@ -56,6 +57,19 @@ function detectJurisdiction(property: VelorasProperty): TaxJurisdiction {
   ) {
     return 'nyc_mansion';
   }
+  if (
+    loc.includes('texas') ||
+    loc.includes(', tx') ||
+    loc.includes('houston') ||
+    loc.includes('dallas') ||
+    loc.includes('austin') ||
+    loc.includes('katy') ||
+    loc.includes('woodlands') ||
+    loc.includes('cypress') ||
+    loc.includes('tomball')
+  ) {
+    return 'us_texas';
+  }
   return 'us_standard';
 }
 
@@ -77,7 +91,6 @@ function computeUkStampDuty(price: number, nonResident: boolean): number {
   if (price > 1500000) {
     tax += (price - 1500000) * 0.12;
   }
-  // Overseas buyer 2% SDLT surcharge applies across entire consideration
   if (nonResident) {
     tax += price * 0.02;
   }
@@ -100,7 +113,6 @@ function computeNycMansionTax(price: number): number {
 
 // Ontario + Toronto Municipal LTT + optional 25% Non-Resident Speculation Tax (NRST)
 function computeTorontoTransferTax(price: number, nonResident: boolean): number {
-  // Approximate combined Provincial + Municipal LTT (~4.4% effective on luxury estates)
   const ltt = Math.round(price * 0.044);
   const nrst = nonResident ? Math.round(price * 0.25) : 0;
   return ltt + nrst;
@@ -108,42 +120,69 @@ function computeTorontoTransferTax(price: number, nonResident: boolean): number 
 
 const JURISDICTION_META: Record<
   TaxJurisdiction,
-  { label: string; taxLabel: string; legalRate: number; defaultCurrency: CalcCurrency }
+  {
+    label: string;
+    transferTaxLabel: string;
+    legalRate: number;
+    defaultPropertyTaxPct: number;
+    defaultTransferRate: number;
+    defaultCurrency: CalcCurrency;
+  }
 > = {
   us_standard: {
-    label: 'US Standard (Title & Transfer)',
-    taxLabel: 'Est. Buyer Closing & Title Costs',
-    legalRate: 0.022,
+    label: 'US Standard (State Transfer & Property Tax)',
+    transferTaxLabel: 'Est. State & County Transfer Tax',
+    legalRate: 0.015,
+    defaultPropertyTaxPct: 1.15,
+    defaultTransferRate: 0.006,
+    defaultCurrency: 'USD',
+  },
+  us_texas: {
+    label: 'Texas (No State Transfer Tax · ~1.9% Property Tax)',
+    transferTaxLabel: 'State Transfer Tax (Texas Exempt)',
+    legalRate: 0.015,
+    defaultPropertyTaxPct: 1.9,
+    defaultTransferRate: 0,
     defaultCurrency: 'USD',
   },
   nyc_mansion: {
     label: 'New York City (Graduated Mansion Tax)',
-    taxLabel: 'NYC Mansion Tax + Closing & Title',
+    transferTaxLabel: 'NYC Mansion & Transfer Tax',
     legalRate: 0.018,
+    defaultPropertyTaxPct: 1.25,
+    defaultTransferRate: 0,
     defaultCurrency: 'USD',
   },
   uk_resident: {
     label: 'UK Resident (England SDLT)',
-    taxLabel: 'UK Stamp Duty (SDLT) + Legal',
+    transferTaxLabel: 'UK Stamp Duty Land Tax (SDLT)',
     legalRate: 0.005,
+    defaultPropertyTaxPct: 0.25,
+    defaultTransferRate: 0,
     defaultCurrency: 'GBP',
   },
   uk_non_resident: {
     label: 'UK Overseas Buyer (+2% SDLT Surcharge)',
-    taxLabel: 'UK SDLT + 2% Non-Resident Surcharge',
+    transferTaxLabel: 'UK SDLT + 2% Non-Resident Surcharge',
     legalRate: 0.005,
+    defaultPropertyTaxPct: 0.25,
+    defaultTransferRate: 0,
     defaultCurrency: 'GBP',
   },
   toronto_resident: {
     label: 'Canada / Toronto Resident (LTT)',
-    taxLabel: 'Ontario + Municipal LTT & Closing',
+    transferTaxLabel: 'Ontario & Municipal Land Transfer Tax',
     legalRate: 0.006,
+    defaultPropertyTaxPct: 0.75,
+    defaultTransferRate: 0,
     defaultCurrency: 'CAD',
   },
   toronto_non_resident: {
     label: 'Canada / Toronto Foreign Buyer (25% NRST)',
-    taxLabel: 'Toronto LTT + 25% Non-Resident Tax',
+    transferTaxLabel: 'Toronto LTT + 25% Non-Resident Tax',
     legalRate: 0.006,
+    defaultPropertyTaxPct: 0.75,
+    defaultTransferRate: 0,
     defaultCurrency: 'CAD',
   },
 };
@@ -156,15 +195,19 @@ export function MortgageCalculator({
     property.category === 'For Rent' || property.price.includes('/mo');
   const basePrice = Math.max(property.numericPrice || 0, 0);
 
+  const initialJurisdiction = detectJurisdiction(property);
+
   const [mode, setMode] = useState<CalcMode>('financing');
   const [currency, setCurrency] = useState<CalcCurrency>(() =>
     detectCurrency(property)
   );
-  const [jurisdiction, setJurisdiction] = useState<TaxJurisdiction>(() =>
-    detectJurisdiction(property)
-  );
+  const [jurisdiction, setJurisdiction] =
+    useState<TaxJurisdiction>(initialJurisdiction);
   const [downPct, setDownPct] = useState(30);
   const [interestRate, setInterestRate] = useState(6.15);
+  const [propertyTaxPct, setPropertyTaxPct] = useState(
+    () => JURISDICTION_META[initialJurisdiction].defaultPropertyTaxPct
+  );
   const [termYears, setTermYears] = useState<15 | 20 | 30>(30);
 
   // Investor Rental Yield inputs
@@ -193,15 +236,10 @@ export function MortgageCalculator({
                 (Math.pow(1 + monthlyRate, totalMonths) - 1)
             );
 
-    const annualTaxRate =
-      jurisdiction === 'uk_resident' || jurisdiction === 'uk_non_resident'
-        ? 0.0025
-        : jurisdiction === 'toronto_resident' ||
-            jurisdiction === 'toronto_non_resident'
-          ? 0.0075
-          : 0.011;
-    const monthlyTaxIns = Math.round((basePrice * (annualTaxRate + 0.003)) / 12);
-    const totalMonthly = monthlyPI + monthlyTaxIns;
+    const annualPropertyTax = Math.round((basePrice * propertyTaxPct) / 100);
+    const monthlyPropertyTax = Math.round(annualPropertyTax / 12);
+    const monthlyInsurance = Math.round((basePrice * 0.003) / 12);
+    const totalMonthly = monthlyPI + monthlyPropertyTax + monthlyInsurance;
 
     const jMeta = JURISDICTION_META[jurisdiction];
     let transferTax = 0;
@@ -215,16 +253,18 @@ export function MortgageCalculator({
       transferTax = computeTorontoTransferTax(basePrice, false);
     } else if (jurisdiction === 'toronto_non_resident') {
       transferTax = computeTorontoTransferTax(basePrice, true);
+    } else if (jMeta.defaultTransferRate > 0) {
+      transferTax = Math.round(basePrice * jMeta.defaultTransferRate);
     }
 
-    const closingEstimate =
-      transferTax + Math.round(basePrice * jMeta.legalRate);
+    const legalAndTitleFees = Math.round(basePrice * jMeta.legalRate);
+    const closingEstimate = transferTax + legalAndTitleFees;
     const totalCashToClose = downAmount + closingEstimate;
 
     // Investor Yield & Cap Rate calculations
     const grossAnnualRent = Math.round(monthlyRent * 12 * (occupancyPct / 100));
     const annualOpEx = Math.round(grossAnnualRent * (expenseRatioPct / 100));
-    const noi = Math.max(0, grossAnnualRent - annualOpEx);
+    const noi = Math.max(0, grossAnnualRent - annualOpEx - annualPropertyTax);
     const grossYieldPct = basePrice > 0 ? (grossAnnualRent / basePrice) * 100 : 0;
     const netCapRatePct = basePrice > 0 ? (noi / basePrice) * 100 : 0;
     const annualDebtService = monthlyPI * 12;
@@ -236,11 +276,14 @@ export function MortgageCalculator({
       downAmount,
       loanAmount,
       monthlyPI,
-      monthlyTaxIns,
+      annualPropertyTax,
+      monthlyPropertyTax,
+      monthlyInsurance,
       totalMonthly,
       transferTax,
+      transferTaxLabel: jMeta.transferTaxLabel,
+      legalAndTitleFees,
       closingEstimate,
-      closingLabel: jMeta.taxLabel,
       totalCashToClose,
       grossAnnualRent,
       annualOpEx,
@@ -254,6 +297,7 @@ export function MortgageCalculator({
     basePrice,
     downPct,
     interestRate,
+    propertyTaxPct,
     termYears,
     jurisdiction,
     monthlyRent,
@@ -279,7 +323,7 @@ export function MortgageCalculator({
           </span>
           <h2 className="veloras-calc-title">
             {mode === 'financing'
-              ? 'Jumbo Financing & Cross-Border Taxes'
+              ? 'Jumbo Financing & Tax Breakdown'
               : 'Investor Rental Yield & Net Cap Rate'}
           </h2>
         </div>
@@ -308,7 +352,7 @@ export function MortgageCalculator({
           onClick={() => setMode('financing')}
         >
           <Globe2 size={14} />
-          <span>Financing &amp; Cross-Border Taxes</span>
+          <span>Financing &amp; Taxes</span>
         </button>
         <button
           type="button"
@@ -339,6 +383,7 @@ export function MortgageCalculator({
                   const next = e.target.value as TaxJurisdiction;
                   setJurisdiction(next);
                   setCurrency(JURISDICTION_META[next].defaultCurrency);
+                  setPropertyTaxPct(JURISDICTION_META[next].defaultPropertyTaxPct);
                 }}
               >
                 {(
@@ -390,6 +435,26 @@ export function MortgageCalculator({
 
             <div className="veloras-calc-control">
               <div className="veloras-calc-label-row">
+                <label htmlFor="calc-tax">Annual Property Tax Rate</label>
+                <strong>
+                  {propertyTaxPct.toFixed(2)}% ({sym}
+                  {breakdown.annualPropertyTax.toLocaleString()}/yr)
+                </strong>
+              </div>
+              <input
+                id="calc-tax"
+                type="range"
+                min={0.1}
+                max={3.5}
+                step={0.05}
+                value={propertyTaxPct}
+                onChange={(e) => setPropertyTaxPct(Number(e.target.value))}
+                className="veloras-calc-slider"
+              />
+            </div>
+
+            <div className="veloras-calc-control">
+              <div className="veloras-calc-label-row">
                 <span>Amortization Term</span>
                 <strong>{termYears} Years Fixed</strong>
               </div>
@@ -410,7 +475,7 @@ export function MortgageCalculator({
 
           <div className="veloras-calc-summary">
             <div className="veloras-calc-monthly-box">
-              <span>Estimated Monthly Carrying Cost</span>
+              <span>Estimated Monthly Carrying Cost (Incl. Tax)</span>
               <strong className="veloras-tabular">
                 {sym}
                 {breakdown.totalMonthly.toLocaleString()}/mo
@@ -426,10 +491,17 @@ export function MortgageCalculator({
                 </dd>
               </div>
               <div>
-                <dt>Est. Tax &amp; Insurance</dt>
+                <dt>Property Tax ({propertyTaxPct.toFixed(2)}%/yr)</dt>
                 <dd className="veloras-tabular">
                   {sym}
-                  {breakdown.monthlyTaxIns.toLocaleString()}/mo
+                  {breakdown.monthlyPropertyTax.toLocaleString()}/mo
+                </dd>
+              </div>
+              <div>
+                <dt>Homeowners Insurance</dt>
+                <dd className="veloras-tabular">
+                  {sym}
+                  {breakdown.monthlyInsurance.toLocaleString()}/mo
                 </dd>
               </div>
               <div>
@@ -440,14 +512,21 @@ export function MortgageCalculator({
                 </dd>
               </div>
               <div className="is-highlight">
-                <dt>{breakdown.closingLabel}</dt>
+                <dt>{breakdown.transferTaxLabel}</dt>
                 <dd className="veloras-tabular">
                   {sym}
-                  {breakdown.closingEstimate.toLocaleString()}
+                  {breakdown.transferTax.toLocaleString()}
                 </dd>
               </div>
               <div>
-                <dt>Total Est. Cash to Close</dt>
+                <dt>Title &amp; Legal Closing Fees</dt>
+                <dd className="veloras-tabular">
+                  {sym}
+                  {breakdown.legalAndTitleFees.toLocaleString()}
+                </dd>
+              </div>
+              <div>
+                <dt>Total Cash to Close (Incl. Taxes)</dt>
                 <dd className="veloras-tabular">
                   {sym}
                   {breakdown.totalCashToClose.toLocaleString()}
@@ -508,7 +587,7 @@ export function MortgageCalculator({
             <div className="veloras-calc-control">
               <div className="veloras-calc-label-row">
                 <label htmlFor="calc-opex">
-                  Operating Expenses (HOA, Tax, Mgmt)
+                  Operating Expenses (HOA, Insurance, Mgmt)
                 </label>
                 <strong>{expenseRatioPct}% of Gross</strong>
               </div>
@@ -523,11 +602,31 @@ export function MortgageCalculator({
                 className="veloras-calc-slider"
               />
             </div>
+
+            <div className="veloras-calc-control">
+              <div className="veloras-calc-label-row">
+                <label htmlFor="calc-yield-tax">Annual Property Tax Rate</label>
+                <strong>
+                  {propertyTaxPct.toFixed(2)}% ({sym}
+                  {breakdown.annualPropertyTax.toLocaleString()}/yr)
+                </strong>
+              </div>
+              <input
+                id="calc-yield-tax"
+                type="range"
+                min={0.1}
+                max={3.5}
+                step={0.05}
+                value={propertyTaxPct}
+                onChange={(e) => setPropertyTaxPct(Number(e.target.value))}
+                className="veloras-calc-slider"
+              />
+            </div>
           </div>
 
           <div className="veloras-calc-summary">
             <div className="veloras-calc-monthly-box">
-              <span>Projected Net Cap Rate (Unlevered)</span>
+              <span>Projected Net Cap Rate (After Property Tax)</span>
               <strong className="veloras-tabular">
                 {breakdown.netCapRatePct.toFixed(2)}%
               </strong>
@@ -548,7 +647,14 @@ export function MortgageCalculator({
                 </dd>
               </div>
               <div>
-                <dt>Est. Operating Expenses</dt>
+                <dt>Annual Property Tax ({propertyTaxPct.toFixed(2)}%)</dt>
+                <dd className="veloras-tabular">
+                  −{sym}
+                  {breakdown.annualPropertyTax.toLocaleString()}/yr
+                </dd>
+              </div>
+              <div>
+                <dt>Operating Expenses</dt>
                 <dd className="veloras-tabular">
                   −{sym}
                   {breakdown.annualOpEx.toLocaleString()}/yr
@@ -583,14 +689,6 @@ export function MortgageCalculator({
           </div>
         </div>
       )}
-
-      <p className="veloras-calc-disclaimer">
-        Illustrative advisory model only. Cross-border transfer taxes (NYC
-        Mansion Tax, UK SDLT + 2% overseas surcharge, Toronto LTT + 25% NRST)
-        and net rental yields depend on purchasing structure, residency, and
-        local counsel verification.
-      </p>
     </div>
   );
 }
-

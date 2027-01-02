@@ -18,7 +18,7 @@ interface SimplyRetsCandidate {
   title: string;
   price: string;
   numericPrice: number;
-  category: 'For Sale' | 'For Rent';
+  category: 'For Sale' | 'For Rent' | 'Pending' | 'Sold';
   beds: string;
   baths: string;
   sqft: string;
@@ -51,10 +51,10 @@ export function AdminSimplyRetsImportModal({
   onImportComplete,
 }: AdminSimplyRetsImportModalProps) {
   const [propertyType, setPropertyType] = useState<
-    'all' | 'residential' | 'condominium' | 'rental'
+    'all' | 'residential' | 'condominium' | 'multifamily' | 'rental'
   >('all');
   const [cityQuery, setCityQuery] = useState('');
-  const [limit, setLimit] = useState<number>(20);
+  const [limit, setLimit] = useState<number>(100);
   const [archivePhotos, setArchivePhotos] = useState(true);
 
   const [loadingPreview, setLoadingPreview] = useState(false);
@@ -269,13 +269,15 @@ export function AdminSimplyRetsImportModal({
                     | 'all'
                     | 'residential'
                     | 'condominium'
+                    | 'multifamily'
                     | 'rental'
                 )
               }
             >
-              <option value="all">All MLS Types (Sales &amp; Rentals)</option>
+              <option value="all">All MLS Types (Sales, Condos &amp; Rentals)</option>
               <option value="residential">Residential Estates</option>
               <option value="condominium">Condominiums</option>
+              <option value="multifamily">Multifamily Residences</option>
               <option value="rental">Luxury Rentals</option>
             </select>
           </div>
@@ -302,9 +304,10 @@ export function AdminSimplyRetsImportModal({
               disabled={loadingPreview || importing}
               onChange={(e) => setLimit(Number(e.target.value))}
             >
-              <option value={10}>10 listings</option>
-              <option value={20}>20 listings</option>
+              <option value={100}>All available (up to 85)</option>
+              <option value={50}>50 listings</option>
               <option value={30}>30 listings</option>
+              <option value={20}>20 listings</option>
             </select>
           </div>
 

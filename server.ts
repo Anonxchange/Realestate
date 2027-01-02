@@ -46,7 +46,7 @@ async function startServer() {
 
   app.disable('x-powered-by');
   app.set('trust proxy', 1);
-  app.use(express.json({ limit: '256kb' }));
+  app.use(express.json({ limit: '512kb' }));
 
   app.use((_req, res, next) => {
     res.setHeader(

@@ -11,7 +11,7 @@ export interface LuxuryListingDto {
   title: string;
   price: string;
   numericPrice: number;
-  category: 'For Sale' | 'New Arrival' | 'Active' | 'For Rent';
+  category: 'For Sale' | 'New Arrival' | 'Active' | 'For Rent' | 'Pending' | 'Sold';
   beds: string;
   baths: string;
   sqft: string;
@@ -132,7 +132,7 @@ export async function getAggregatedLuxuryListings(
 ): Promise<AggregatedListingsResponse> {
   const forceRefresh = Boolean(options?.forceRefresh);
   const city = cleanString(cityRaw, 80);
-  const cacheKey = `simplyrets::${city.toLowerCase() || '__default__'}`;
+  const cacheKey = `simplyrets-v2::${city.toLowerCase() || '__default__'}`;
 
   const memCached = listingCache.get(cacheKey);
   const diskCached = !memCached ? hydrateDiskCacheForKey(cacheKey) : null;
@@ -163,18 +163,12 @@ export async function getAggregatedLuxuryListings(
   const promise = (async (): Promise<AggregatedListingsResponse> => {
     let fetched: SimplyRetsCandidate[] = [];
     try {
-      const [salesRes, rentalsRes] = await Promise.all([
-        fetchSimplyRetsListings({
-          limit: 50,
-          city: city || undefined,
-        }),
-        fetchSimplyRetsListings({
-          limit: 20,
-          type: 'rental',
-          city: city || undefined,
-        }),
-      ]);
-      fetched = [...salesRes.listings, ...rentalsRes.listings];
+      const res = await fetchSimplyRetsListings({
+        limit: 200,
+        city: city || undefined,
+        includeAllStatuses: true,
+      });
+      fetched = res.listings;
     } catch (err) {
       console.warn(
         `[Aurelian SimplyRETS] fetch failed: ${err instanceof Error ? err.message : 'unknown error'}`

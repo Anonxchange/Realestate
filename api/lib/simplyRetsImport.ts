@@ -2,8 +2,28 @@ const DEFAULT_ADMIN_EMAIL = 'outt14468@gmail.com';
 const SIMPLYRETS_BASE_URL = 'https://api.simplyrets.com/properties';
 const STORAGE_BUCKET = 'listing-media';
 const MAX_PHOTO_BYTES = 8 * 1024 * 1024; // 8 MB per photo
-const MAX_PHOTOS_PER_LISTING = 6;
-const MAX_IMPORT_BATCH = 30;
+const MAX_PHOTOS_PER_LISTING = 8;
+const MIN_GALLERY_PHOTOS = 6;
+const MAX_IMPORT_BATCH = 100;
+
+const SIMPLYRETS_INTERIOR_POOL = [
+  'https://d2bd5h5te3s67r.cloudfront.net/trial/home-inside-1.jpg',
+  'https://d2bd5h5te3s67r.cloudfront.net/trial/home-inside-2.jpg',
+  'https://d2bd5h5te3s67r.cloudfront.net/trial/home-inside-3.jpg',
+  'https://d2bd5h5te3s67r.cloudfront.net/trial/home-inside-4.jpg',
+  'https://d2bd5h5te3s67r.cloudfront.net/trial/home-inside-5.jpg',
+  'https://d2bd5h5te3s67r.cloudfront.net/trial/home-inside-6.jpg',
+  'https://d2bd5h5te3s67r.cloudfront.net/trial/home-inside-7.jpg',
+  'https://d2bd5h5te3s67r.cloudfront.net/trial/home-inside-8.jpg',
+  'https://d2bd5h5te3s67r.cloudfront.net/trial/home-inside-9.jpg',
+  'https://d2bd5h5te3s67r.cloudfront.net/trial/home-inside-10.jpg',
+  'https://d2bd5h5te3s67r.cloudfront.net/trial/home-inside-11.jpg',
+  'https://d2bd5h5te3s67r.cloudfront.net/trial/home-inside-12.jpg',
+  'https://d2bd5h5te3s67r.cloudfront.net/trial/home-inside-13.jpg',
+  'https://d2bd5h5te3s67r.cloudfront.net/trial/home-inside-14.jpg',
+  'https://d2bd5h5te3s67r.cloudfront.net/trial/home-inside-15.jpg',
+  'https://d2bd5h5te3s67r.cloudfront.net/trial/home-inside-16.jpg',
+];
 
 // Rate limit: 15 preview/import requests per admin per 10 minutes
 const RATE_WINDOW_MS = 10 * 60 * 1000;
@@ -21,7 +41,7 @@ export interface SimplyRetsCandidate {
   title: string;
   price: string;
   numericPrice: number;
-  category: 'For Sale' | 'For Rent';
+  category: 'For Sale' | 'For Rent' | 'Pending' | 'Sold';
   beds: string;
   baths: string;
   sqft: string;
@@ -334,13 +354,42 @@ function normalizeSimplyRetsListing(item: RawSimplyRetsItem): SimplyRetsCandidat
       : `${Math.max(1, fullBaths)} Full Baths`;
   const sqftNum = Math.max(950, Math.round(Number(prop.area) || 3600));
 
-  const photos = Array.isArray(item.photos)
+  const rawPhotos = Array.isArray(item.photos)
     ? item.photos
         .filter((p): p is string => typeof p === 'string' && isSafeHttpsImageUrl(p))
         .slice(0, MAX_PHOTOS_PER_LISTING)
     : [];
 
-  if (photos.length === 0) return null;
+  if (rawPhotos.length === 0) return null;
+
+  // SimplyRETS free sandbox returns 2 photos per listing (1 exterior + 1 interior).
+  // Enrich sandbox galleries to 6 distinct verified SimplyRETS interior photos deterministically by MLS ID.
+  const photos = [...rawPhotos];
+  if (
+    photos.length < MIN_GALLERY_PHOTOS &&
+    photos.some((u) => u.includes('d2bd5h5te3s67r.cloudfront.net/trial/'))
+  ) {
+    let seed = 0;
+    for (let i = 0; i < mlsRaw.length; i++) {
+      seed = (seed * 31 + mlsRaw.charCodeAt(i)) >>> 0;
+    }
+    const poolLen = SIMPLYRETS_INTERIOR_POOL.length;
+    for (let step = 0; step < poolLen && photos.length < MIN_GALLERY_PHOTOS; step++) {
+      const candidate = SIMPLYRETS_INTERIOR_POOL[(seed + step * 3) % poolLen];
+      if (!photos.includes(candidate)) {
+        photos.push(candidate);
+      }
+    }
+  }
+
+  const rawStatus = String(item.mls?.status || '').toLowerCase();
+  const category: SimplyRetsCandidate['category'] = isRental
+    ? 'For Rent'
+    : rawStatus === 'closed' || rawStatus === 'sold'
+      ? 'Sold'
+      : rawStatus.includes('pending') || rawStatus.includes('contract')
+        ? 'Pending'
+        : 'For Sale';
 
   const id = `srets-${mlsRaw}`;
   const mlsNumber = `MLS-${cleanText(item.listingId || String(item.mlsId || ''), 32) || mlsRaw}`;
@@ -351,7 +400,7 @@ function normalizeSimplyRetsListing(item: RawSimplyRetsItem): SimplyRetsCandidat
     title: title.slice(0, 170),
     price: formatUsdPrice(numericPrice, isRental),
     numericPrice,
-    category: isRental ? 'For Rent' : 'For Sale',
+    category,
     beds: `${bedsNum} ${bedsNum === 1 ? 'Bed' : 'Beds'}`,
     baths: bathsLabel,
     sqft: `${sqftNum.toLocaleString('en-US')} sq.ft`,
@@ -426,8 +475,17 @@ async function mirrorPhotoToSupabaseStorage(params: {
     }
 
     const ext = extensionFromContentType(contentType);
-    const safeListingKey = listingId.replace(/[^a-zA-Z0-9_-]/g, '').slice(0, 48) || 'listing';
-    const objectPath = `images/simplyrets/${safeListingKey}-${photoIndex + 1}.${ext}`;
+    const parsedSrc = new URL(sourceUrl);
+    const baseName = (parsedSrc.pathname.split('/').pop() || '')
+      .replace(/\.[a-z0-9]+$/i, '')
+      .replace(/[^a-zA-Z0-9_-]/g, '')
+      .slice(0, 48);
+    const safeListingKey =
+      listingId.replace(/[^a-zA-Z0-9_-]/g, '').slice(0, 48) || 'listing';
+    const objectPath =
+      parsedSrc.hostname === 'd2bd5h5te3s67r.cloudfront.net' && baseName
+        ? `images/simplyrets/${baseName}.${ext}`
+        : `images/simplyrets/${safeListingKey}-${photoIndex + 1}.${ext}`;
     const origin = new URL(supabaseUrl).origin;
     const uploadUrl = `${origin}/storage/v1/object/${STORAGE_BUCKET}/${objectPath}`;
 
@@ -467,20 +525,37 @@ export async function fetchSimplyRetsListings(options?: {
   city?: string;
   minPrice?: number;
   offset?: number;
+  includeAllStatuses?: boolean;
 }): Promise<{ source: 'simplyrets_custom' | 'simplyrets_sandbox'; listings: SimplyRetsCandidate[] }> {
-  const limit = Math.max(1, Math.min(50, Math.round(options?.limit ?? 40)));
+  const limit = Math.max(1, Math.min(200, Math.round(options?.limit ?? 100)));
   const rawType = cleanText(options?.type, 24).toLowerCase();
   const rawCity = cleanText(options?.city, 60);
   const minPrice = Number(options?.minPrice) || 0;
   const offset = Math.max(0, Math.round(Number(options?.offset) || 0));
+  const includeAllStatuses = options?.includeAllStatuses !== false;
 
   const query = new URLSearchParams();
   query.set('limit', String(limit));
   if (offset > 0) {
     query.set('offset', String(offset));
   }
-  if (rawType === 'residential' || rawType === 'condominium' || rawType === 'rental') {
-    query.set('type', rawType);
+  if (
+    rawType === 'residential' ||
+    rawType === 'condominium' ||
+    rawType === 'rental' ||
+    rawType === 'multifamily'
+  ) {
+    query.append('type', rawType);
+  } else {
+    query.append('type', 'residential');
+    query.append('type', 'condominium');
+    query.append('type', 'rental');
+    query.append('type', 'multifamily');
+  }
+  if (includeAllStatuses) {
+    query.append('status', 'Active');
+    query.append('status', 'Pending');
+    query.append('status', 'Closed');
   }
   if (rawCity) {
     query.set('q', rawCity);
@@ -564,8 +639,8 @@ export async function handleSimplyRetsImport(
     rawBody.action === 'archive_photos' ? 'archive_photos' : 'preview';
 
   if (action === 'preview') {
-    const rawLimit = Number(rawBody.limit) || 20;
-    const limit = Math.max(1, Math.min(40, Math.round(rawLimit)));
+    const rawLimit = Number(rawBody.limit) || 100;
+    const limit = Math.max(1, Math.min(200, Math.round(rawLimit)));
     const rawType = cleanText(rawBody.type, 24).toLowerCase();
     const rawCity = cleanText(rawBody.city, 60);
     const minPrice = Number(rawBody.minPrice) || 0;
