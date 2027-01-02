@@ -461,6 +461,62 @@ async function mirrorPhotoToSupabaseStorage(params: {
   }
 }
 
+export async function fetchSimplyRetsListings(options?: {
+  limit?: number;
+  type?: string;
+  city?: string;
+  minPrice?: number;
+  offset?: number;
+}): Promise<{ source: 'simplyrets_custom' | 'simplyrets_sandbox'; listings: SimplyRetsCandidate[] }> {
+  const limit = Math.max(1, Math.min(50, Math.round(options?.limit ?? 40)));
+  const rawType = cleanText(options?.type, 24).toLowerCase();
+  const rawCity = cleanText(options?.city, 60);
+  const minPrice = Number(options?.minPrice) || 0;
+  const offset = Math.max(0, Math.round(Number(options?.offset) || 0));
+
+  const query = new URLSearchParams();
+  query.set('limit', String(limit));
+  if (offset > 0) {
+    query.set('offset', String(offset));
+  }
+  if (rawType === 'residential' || rawType === 'condominium' || rawType === 'rental') {
+    query.set('type', rawType);
+  }
+  if (rawCity) {
+    query.set('q', rawCity);
+  }
+  if (minPrice > 0) {
+    query.set('minprice', String(Math.round(minPrice)));
+  }
+
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), 15000);
+  const response = await fetch(`${SIMPLYRETS_BASE_URL}?${query.toString()}`, {
+    method: 'GET',
+    headers: {
+      Authorization: getSimplyRetsAuthHeader(),
+      Accept: 'application/json',
+    },
+    signal: controller.signal,
+  }).finally(() => clearTimeout(timer));
+
+  if (!response.ok) {
+    throw new Error(`SimplyRETS responded with HTTP ${response.status}.`);
+  }
+
+  const rawItems = (await response.json()) as RawSimplyRetsItem[];
+  const listings = Array.isArray(rawItems)
+    ? rawItems
+        .map(normalizeSimplyRetsListing)
+        .filter((item): item is SimplyRetsCandidate => item !== null)
+    : [];
+
+  return {
+    source: process.env.SIMPLYRETS_USERNAME ? 'simplyrets_custom' : 'simplyrets_sandbox',
+    listings,
+  };
+}
+
 export async function handleSimplyRetsImport(
   authHeader: string | undefined,
   rawBody: Record<string, unknown>
@@ -514,52 +570,20 @@ export async function handleSimplyRetsImport(
     const rawCity = cleanText(rawBody.city, 60);
     const minPrice = Number(rawBody.minPrice) || 0;
 
-    const query = new URLSearchParams();
-    query.set('limit', String(limit));
-    if (rawType === 'residential' || rawType === 'condominium' || rawType === 'rental') {
-      query.set('type', rawType);
-    }
-    if (rawCity) {
-      query.set('q', rawCity);
-    }
-    if (minPrice > 0) {
-      query.set('minprice', String(Math.round(minPrice)));
-    }
-
     try {
-      const controller = new AbortController();
-      const timer = setTimeout(() => controller.abort(), 15000);
-      const response = await fetch(`${SIMPLYRETS_BASE_URL}?${query.toString()}`, {
-        method: 'GET',
-        headers: {
-          Authorization: getSimplyRetsAuthHeader(),
-          Accept: 'application/json',
-        },
-        signal: controller.signal,
-      }).finally(() => clearTimeout(timer));
-
-      if (!response.ok) {
-        return {
-          status: 502,
-          body: {
-            error: `SimplyRETS responded with HTTP ${response.status}. Please try again shortly.`,
-          },
-        };
-      }
-
-      const rawItems = (await response.json()) as RawSimplyRetsItem[];
-      const candidates = Array.isArray(rawItems)
-        ? rawItems
-            .map(normalizeSimplyRetsListing)
-            .filter((item): item is SimplyRetsCandidate => item !== null)
-        : [];
+      const { source, listings } = await fetchSimplyRetsListings({
+        limit,
+        type: rawType,
+        city: rawCity,
+        minPrice,
+      });
 
       return {
         status: 200,
         body: {
-          source: process.env.SIMPLYRETS_USERNAME ? 'simplyrets_custom' : 'simplyrets_sandbox',
-          count: candidates.length,
-          listings: candidates,
+          source,
+          count: listings.length,
+          listings,
         },
       };
     } catch (err) {

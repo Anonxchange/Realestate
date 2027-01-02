@@ -42,14 +42,10 @@ import {
 import { LoginPage } from './components/LoginPage';
 import { useFirebase } from './context/FirebaseContext';
 import {
-  BUY_PAGE_PROPERTIES,
   FEATURED_PROPERTIES,
   PREMIUM_PROPERTIES,
-  RENT_PAGE_PROPERTIES,
-  SELL_PAGE_PROPERTIES,
   type VelorasProperty,
 } from './data/velorasData';
-import { GLOBAL_LUXURY_CATALOG } from './data/globalLuxuryCatalog';
 import {
   VELORAS_AGENTS,
   VELORAS_BLOGS,
@@ -59,7 +55,7 @@ import { useHomeGsapAnimations } from './hooks/useHomeGsapAnimations';
 
 interface ListingsApiResponse {
   configured: boolean;
-  primarySource?: 'rapidapi' | 'none';
+  primarySource?: 'simplyrets' | 'none';
   featured: VelorasProperty[];
   premium: VelorasProperty[];
   all?: VelorasProperty[];
@@ -361,30 +357,6 @@ export function App() {
     [applyPublicOverrides, liveMandatesOnly, publicListings]
   );
 
-  const effectiveBuyCurated = useMemo(
-    () =>
-      liveMandatesOnly
-        ? publicListings.filter((item) => item.category !== 'For Rent')
-        : applyPublicOverrides(BUY_PAGE_PROPERTIES),
-    [applyPublicOverrides, liveMandatesOnly, publicListings]
-  );
-
-  const effectiveSellCurated = useMemo(
-    () =>
-      liveMandatesOnly
-        ? publicListings
-        : applyPublicOverrides(SELL_PAGE_PROPERTIES),
-    [applyPublicOverrides, liveMandatesOnly, publicListings]
-  );
-
-  const effectiveRentCurated = useMemo(
-    () =>
-      liveMandatesOnly
-        ? publicListings.filter((item) => item.category === 'For Rent')
-        : applyPublicOverrides(RENT_PAGE_PROPERTIES),
-    [applyPublicOverrides, liveMandatesOnly, publicListings]
-  );
-
   const allLiveLuxury = useMemo(() => {
     if (liveMandatesOnly) {
       return [...publicListings];
@@ -396,7 +368,6 @@ export function App() {
       ...liveAllApi,
       ...liveFeatured,
       ...livePremium,
-      ...GLOBAL_LUXURY_CATALOG,
     ]) {
       if (seen.has(item.id)) continue;
       const publicOverride = publicOverrideById.get(item.id);
@@ -435,7 +406,6 @@ export function App() {
       ...allLiveLuxury,
       ...FEATURED_PROPERTIES,
       ...PREMIUM_PROPERTIES,
-      ...GLOBAL_LUXURY_CATALOG,
     ]) {
       if (!seen.has(item.id)) {
         seen.add(item.id);
@@ -750,14 +720,11 @@ export function App() {
   }, []);
 
   const liveSaleLuxury = useMemo(() => {
-    const sales = allLiveLuxury.filter((p) => p.category !== 'For Rent');
-    return sales.length > 0 ? sales : allLiveLuxury;
+    return allLiveLuxury.filter((p) => p.category !== 'For Rent');
   }, [allLiveLuxury]);
 
   const liveRentLuxury = useMemo(() => {
-    const rentals = allLiveLuxury.filter((p) => p.category === 'For Rent');
-    const rest = allLiveLuxury.filter((p) => p.category !== 'For Rent');
-    return [...rentals, ...rest];
+    return allLiveLuxury.filter((p) => p.category === 'For Rent');
   }, [allLiveLuxury]);
 
   const recentlyViewedProperties = useMemo(() => {
@@ -892,7 +859,7 @@ export function App() {
       {!isNotFound && locationState.route === '/buy' && (
         <ListingPageView
           variant="buy"
-          curatedProperties={effectiveBuyCurated}
+          curatedProperties={[]}
           liveProperties={liveSaleLuxury}
           onSearchLiveCity={handleSearchLiveCity}
           initialSearch={buyInitialSearch}
@@ -903,7 +870,7 @@ export function App() {
       {!isNotFound && locationState.route === '/sell' && (
         <ListingPageView
           variant="sell"
-          curatedProperties={effectiveSellCurated}
+          curatedProperties={[]}
           liveProperties={allLiveLuxury}
           onSearchLiveCity={handleSearchLiveCity}
           onSelectProperty={handleOpenProperty}
@@ -913,7 +880,7 @@ export function App() {
       {!isNotFound && locationState.route === '/rent' && (
         <ListingPageView
           variant="rent"
-          curatedProperties={effectiveRentCurated}
+          curatedProperties={[]}
           liveProperties={liveRentLuxury}
           onSearchLiveCity={handleSearchLiveCity}
           initialSearch={buyInitialSearch}

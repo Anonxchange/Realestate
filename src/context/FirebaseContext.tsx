@@ -27,7 +27,6 @@ import {
   type PropertyVideo,
   type VelorasProperty,
 } from '../data/velorasData';
-import { GLOBAL_LUXURY_CATALOG } from '../data/globalLuxuryCatalog';
 
 export interface TimestampLike {
   toDate: () => Date;
@@ -142,7 +141,6 @@ export function formatReceiptMoney(
 export const BUILT_IN_PROPERTY_IDS: ReadonlySet<string> = new Set([
   ...FEATURED_PROPERTIES.map((p) => p.id),
   ...PREMIUM_PROPERTIES.map((p) => p.id),
-  ...GLOBAL_LUXURY_CATALOG.map((p) => p.id),
 ]);
 
 const VALID_STATUS_SET: ReadonlySet<string> = new Set(PROPERTY_STATUS_OPTIONS);

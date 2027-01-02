@@ -56,7 +56,6 @@ import {
   type PropertyStatus,
   type VelorasProperty,
 } from '../data/velorasData';
-import { GLOBAL_LUXURY_CATALOG } from '../data/globalLuxuryCatalog';
 import { LoginPage } from './LoginPage';
 import { ReceiptDocumentModal } from './ReceiptDocumentModal';
 import {
@@ -79,7 +78,7 @@ import { downloadCsv } from '../utils/csvExport';
 interface UnifiedAdminProperty extends VelorasProperty {
   visibility: ListingVisibility;
   featured: boolean;
-  source: 'custom' | 'homepage' | 'global';
+  source: 'custom' | 'homepage';
   isBuiltIn: boolean;
   isHidden: boolean;
   hasFirestoreDoc: boolean;
@@ -352,28 +351,6 @@ export function AdminDashboardPage({
         visibility,
         featured: override ? override.featured : true,
         source: 'homepage',
-        isBuiltIn: true,
-        isHidden: hiddenFlag || visibility === 'draft',
-        hasFirestoreDoc: Boolean(override),
-      });
-    }
-
-    // 3. Global US ($) & UK (£) luxury catalog
-    for (const base of GLOBAL_LUXURY_CATALOG) {
-      if (seen.has(base.id)) continue;
-      seen.add(base.id);
-      const override = dbById.get(base.id);
-      const hiddenFlag = hiddenCatalogIds.has(base.id);
-      const visibility: ListingVisibility = override
-        ? override.visibility
-        : hiddenFlag
-          ? 'draft'
-          : 'public';
-      list.push({
-        ...(override || base),
-        visibility,
-        featured: override ? override.featured : false,
-        source: 'global',
         isBuiltIn: true,
         isHidden: hiddenFlag || visibility === 'draft',
         hasFirestoreDoc: Boolean(override),
@@ -1732,11 +1709,11 @@ export function AdminDashboardPage({
                     setCurrentPage(1);
                   }}
                 >
-                  <option value="all">All Markets &amp; Sources</option>
+                  <option value="all">All Portfolio Sources</option>
+                  <option value="custom">Saved &amp; Imported (Supabase)</option>
                   <option value="homepage">Homepage Showcase</option>
                   <option value="us">United States · $</option>
                   <option value="uk">United Kingdom · £</option>
-                  <option value="custom">Custom Created</option>
                 </select>
 
                 <select
