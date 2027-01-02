@@ -3,6 +3,7 @@ import {
   Building2,
   CalendarClock,
   CheckCircle2,
+  CloudDownload,
   Download,
   Eye,
   EyeOff,
@@ -71,6 +72,7 @@ import { AdminClientsAndDealRoomTab } from './AdminClientsAndDealRoomTab';
 import { AdminInboxTab } from './AdminInboxTab';
 import { AdminShowingsAndValuationsTab } from './AdminShowingsAndValuationsTab';
 import { AdminLegalDocComposer } from './AdminLegalDocComposer';
+import { AdminSimplyRetsImportModal } from './AdminSimplyRetsImportModal';
 import type { AttachedLegalDocument } from '../data/legalDocumentTemplates';
 import { downloadCsv } from '../utils/csvExport';
 
@@ -217,6 +219,7 @@ export function AdminDashboardPage({
     liveMandatesOnly,
     signOut,
     createListing,
+    importListingsBatch,
     upsertAnyProperty,
     setCatalogPropertyHidden,
     deleteListing,
@@ -230,6 +233,7 @@ export function AdminDashboardPage({
   } = useFirebase();
 
   const [togglingMandateMode, setTogglingMandateMode] = useState(false);
+  const [simplyRetsOpen, setSimplyRetsOpen] = useState(false);
 
   const [activeTab, setActiveTab] = useState<AdminTab>('listings');
   const [inboxTargetClient, setInboxTargetClient] = useState<{
@@ -1155,6 +1159,19 @@ export function AdminDashboardPage({
             >
               <Plus size={16} />
               <span>List New Property</span>
+            </button>
+            <button
+              type="button"
+              className="veloras-portal-outline-btn"
+              onClick={() => {
+                setFormOpen(false);
+                setEditingListing(null);
+                setActiveTab('listings');
+                setSimplyRetsOpen(true);
+              }}
+            >
+              <CloudDownload size={16} />
+              <span>Import MLS (Free)</span>
             </button>
             <button
               type="button"
@@ -3356,6 +3373,20 @@ export function AdminDashboardPage({
           mode="post_send"
           snapshot={viewingSentEmail}
           onClose={() => setViewingSentEmail(null)}
+        />
+      )}
+
+      {simplyRetsOpen && (
+        <AdminSimplyRetsImportModal
+          existingListingIds={new Set(allAdminListings.map((l) => l.id))}
+          getAccessToken={() => user.getIdToken()}
+          onImportListings={importListingsBatch}
+          onClose={() => setSimplyRetsOpen(false)}
+          onImportComplete={(summary) => {
+            setFeedback(summary);
+            setSourceFilter('custom');
+            setCurrentPage(1);
+          }}
         />
       )}
     </section>

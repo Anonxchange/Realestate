@@ -37,6 +37,7 @@ import {
   type SentLegalDocumentRecord,
 } from '../context/FirebaseContext';
 import { useCurrency } from '../context/CurrencyContext';
+import { THIRD_PARTY_DOCUMENT_REQUESTS } from '../data/legalDocumentTemplates';
 import { VELORAS_ICONS, type VelorasProperty } from '../data/velorasData';
 import { VELORAS_AGENTS } from '../data/velorasPagesData';
 import { downloadShowingCalendarInvite } from '../utils/calendarInvite';
@@ -991,10 +992,21 @@ export function ClientDashboardPage({
                   ) : (
                     myMessages.map((msg) => {
                       const isClientMsg = msg.senderRole === 'client';
-                      const linkedDoc = msg.linkedDocId
-                        ? myLegalDocuments.find((d) => d.id === msg.linkedDocId) ||
-                          null
+                      const isThirdPartyRequest =
+                        typeof msg.linkedDocId === 'string' &&
+                        msg.linkedDocId.startsWith('request:');
+                      const thirdPartyReq = isThirdPartyRequest
+                        ? THIRD_PARTY_DOCUMENT_REQUESTS.find(
+                            (r) =>
+                              r.id === msg.linkedDocId.replace(/^request:/, '')
+                          ) || null
                         : null;
+                      const linkedDoc =
+                        msg.linkedDocId && !isThirdPartyRequest
+                          ? myLegalDocuments.find(
+                              (d) => d.id === msg.linkedDocId
+                            ) || null
+                          : null;
                       return (
                         <article
                           key={msg.id}
@@ -1031,6 +1043,29 @@ export function ClientDashboardPage({
                             </p>
                           )}
                           <p className="veloras-inbox-bubble-body">{msg.body}</p>
+                          {thirdPartyReq && (
+                            <div className="veloras-inbox-doc-attachment">
+                              <div>
+                                <strong>{thirdPartyReq.label}</strong>
+                                <span>
+                                  Issued by: {thirdPartyReq.issuedBy} · Deal Room
+                                  folder: {thirdPartyReq.dealRoomCategory}
+                                </span>
+                              </div>
+                              <button
+                                type="button"
+                                className="veloras-portal-primary-btn sm"
+                                onClick={() => {
+                                  setDocCategory(thirdPartyReq.dealRoomCategory);
+                                  setDocTitle(thirdPartyReq.label);
+                                  onChangeSection('receipts');
+                                }}
+                              >
+                                <Upload size={13} />
+                                <span>Upload Official PDF to Deal Room</span>
+                              </button>
+                            </div>
+                          )}
                           {linkedDoc && (
                             <div className="veloras-inbox-doc-attachment">
                               <div>

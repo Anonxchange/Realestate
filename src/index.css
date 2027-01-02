@@ -10727,3 +10727,545 @@ body {
     align-items: flex-start;
   }
 }
+
+/* ============================================================================
+   THIRD-PARTY, LAWYER & MORTGAGE LETTERHEAD CONTROLS
+   ============================================================================ */
+
+.veloras-docstudio-tpl-cat {
+  display: inline-block;
+  font-size: 9.5px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  margin-bottom: 2px;
+  color: #5b6080;
+}
+
+.veloras-docstudio-tpl-cat.is-third_party {
+  color: #0f766e;
+}
+
+.veloras-docstudio-tpl-cat.is-legal_counsel,
+.veloras-docstudio-tpl-cat.is-neutral {
+  color: #7c2d12;
+}
+
+.veloras-docstudio-tpl-cat.is-brokerage {
+  color: #111eb2;
+}
+
+.veloras-letterhead-picker {
+  padding: 16px 18px;
+  border-radius: 12px;
+  border: 1px solid rgba(22, 27, 76, 0.14);
+  background-color: #f8f9fc;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.veloras-letterhead-picker-head strong {
+  display: block;
+  font-size: 13.5px;
+  font-weight: 700;
+  color: #161b4c;
+  margin-bottom: 3px;
+}
+
+.veloras-letterhead-picker-head p {
+  margin: 0;
+  font-size: 12px;
+  line-height: 1.5;
+  color: #5b6080;
+}
+
+.veloras-letterhead-mode-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.veloras-letterhead-mode-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 7px 12px;
+  border-radius: 8px;
+  border: 1px solid rgba(22, 27, 76, 0.15);
+  background-color: #ffffff;
+  color: #4f5574;
+  font-size: 12.5px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: border-color 0.14s ease, background-color 0.14s ease, color 0.14s ease;
+}
+
+.veloras-letterhead-mode-btn:hover {
+  border-color: #111eb2;
+  color: #161b4c;
+}
+
+.veloras-letterhead-mode-btn.is-active {
+  border-color: #161b4c;
+  background-color: #161b4c;
+  color: #ffffff;
+}
+
+.veloras-letterhead-issuer-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+  padding-top: 8px;
+  border-top: 1px solid rgba(22, 27, 76, 0.09);
+}
+
+.veloras-letterhead-logo-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.veloras-letterhead-issuer-col {
+  min-width: 0;
+  flex: 1 1 auto;
+}
+
+.veloras-thirdparty-letterhead {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 3px;
+}
+
+.veloras-thirdparty-eyebrow {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.11em;
+  text-transform: uppercase;
+  color: #5b6080;
+}
+
+.veloras-thirdparty-firm-name {
+  font-size: 20px;
+  font-weight: 700;
+  line-height: 1.2;
+  color: #161b4c;
+  letter-spacing: -0.01em;
+}
+
+.veloras-thirdparty-firm-name.is-serif {
+  font-family: Georgia, 'Times New Roman', serif;
+  letter-spacing: 0.01em;
+}
+
+.veloras-thirdparty-logo-img {
+  max-height: 46px;
+  max-width: 220px;
+  object-fit: contain;
+  display: block;
+  margin: 4px 0 2px;
+}
+
+.veloras-letterhead-license {
+  margin: 2px 0 0;
+  font-size: 11px;
+  color: #5b6080;
+  font-variant-numeric: tabular-nums;
+}
+
+@media (max-width: 760px) {
+  .veloras-letterhead-issuer-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+.veloras-docstudio-tpl-item.is-selected-req {
+  border-color: #111eb2;
+  background-color: #f4f6ff;
+  box-shadow: inset 3px 0 0 #111eb2;
+}
+
+.veloras-thirdparty-req-card {
+  margin-bottom: 18px;
+  padding: 20px 22px;
+  border: 1px solid rgba(17, 30, 178, 0.22);
+  border-radius: 10px;
+  background-color: #f6f8ff;
+}
+
+.veloras-thirdparty-req-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 16px;
+  margin-bottom: 12px;
+}
+
+.veloras-thirdparty-req-head h3 {
+  margin: 4px 0 4px;
+  font-size: 17px;
+  line-height: 1.3;
+  color: #161b4c;
+  font-weight: 700;
+}
+
+.veloras-thirdparty-req-head p {
+  margin: 0;
+  font-size: 13px;
+  line-height: 1.5;
+  color: #4f5578;
+}
+
+@media (max-width: 640px) {
+  .veloras-thirdparty-req-card {
+    padding: 16px;
+  }
+
+  .veloras-thirdparty-req-head {
+    flex-direction: column;
+    align-items: stretch;
+  }
+}
+
+@keyframes velorasSpin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+.veloras-spin {
+  animation: velorasSpin 0.85s linear infinite;
+}
+
+.veloras-srets-modal {
+  width: min(980px, 95vw);
+  max-height: 90vh;
+  display: flex;
+  flex-direction: column;
+  padding: 26px 28px;
+  background-color: #ffffff;
+  border-radius: 14px;
+  border: 1px solid rgba(22, 27, 76, 0.14);
+  box-shadow: 0 24px 64px rgba(10, 14, 42, 0.28);
+  overflow: hidden;
+}
+
+.veloras-srets-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 16px;
+  padding-bottom: 16px;
+  border-bottom: 1px solid rgba(22, 27, 76, 0.1);
+}
+
+.veloras-srets-head h2 {
+  margin: 6px 0 4px;
+  font-size: 21px;
+  line-height: 1.25;
+  color: #161b4c;
+  font-weight: 700;
+}
+
+.veloras-srets-head p {
+  margin: 0;
+  font-size: 13.5px;
+  line-height: 1.55;
+  color: #545b78;
+}
+
+.veloras-srets-head code,
+.veloras-srets-storage-toggle code {
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 12px;
+  background: rgba(22, 27, 76, 0.06);
+  padding: 1px 5px;
+  border-radius: 4px;
+  color: #161b4c;
+}
+
+.veloras-srets-controls {
+  display: grid;
+  grid-template-columns: 1.15fr 1.2fr 0.75fr auto;
+  gap: 12px;
+  align-items: end;
+  margin-top: 16px;
+}
+
+.veloras-srets-control-group {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.veloras-srets-control-group label {
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.07em;
+  text-transform: uppercase;
+  color: #5b6080;
+}
+
+.veloras-srets-storage-toggle {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 14px 0 12px;
+  padding: 11px 14px;
+  border-radius: 9px;
+  border: 1px solid rgba(17, 30, 178, 0.18);
+  background-color: #f6f8ff;
+  font-size: 13px;
+  line-height: 1.45;
+  color: #252b54;
+  cursor: pointer;
+}
+
+.veloras-srets-storage-toggle input {
+  width: 16px;
+  height: 16px;
+  flex-shrink: 0;
+  accent-color: #111eb2;
+}
+
+.veloras-srets-progress {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 12px;
+  padding: 11px 14px;
+  border-radius: 9px;
+  background-color: #eef2ff;
+  border: 1px solid rgba(17, 30, 178, 0.24);
+  color: #161b4c;
+  font-size: 13.5px;
+  font-weight: 600;
+}
+
+.veloras-srets-empty {
+  flex: 1 1 auto;
+  min-height: 210px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  padding: 32px 24px;
+  border: 1px dashed rgba(22, 27, 76, 0.2);
+  border-radius: 10px;
+  background-color: #fafaf7;
+  color: #545b78;
+}
+
+.veloras-srets-empty h3 {
+  margin: 10px 0 6px;
+  font-size: 16px;
+  color: #161b4c;
+}
+
+.veloras-srets-empty p {
+  margin: 0;
+  max-width: 480px;
+  font-size: 13.5px;
+  line-height: 1.55;
+}
+
+.veloras-srets-selection-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+  margin-bottom: 10px;
+  font-size: 13px;
+  color: #3a4066;
+}
+
+.veloras-srets-selection-btns {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.veloras-srets-grid {
+  flex: 1 1 auto;
+  min-height: 200px;
+  max-height: 390px;
+  overflow-y: auto;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+  padding: 2px 4px 8px 2px;
+}
+
+.veloras-srets-card {
+  display: flex;
+  flex-direction: column;
+  text-align: left;
+  padding: 0;
+  border: 1.5px solid rgba(22, 27, 76, 0.13);
+  border-radius: 10px;
+  background-color: #ffffff;
+  overflow: hidden;
+  cursor: pointer;
+  transition: border-color 0.14s ease, box-shadow 0.14s ease, transform 0.14s ease;
+}
+
+.veloras-srets-card:hover {
+  border-color: #111eb2;
+  transform: translateY(-1px);
+}
+
+.veloras-srets-card.is-selected {
+  border-color: #111eb2;
+  box-shadow: 0 0 0 2px rgba(17, 30, 178, 0.16);
+}
+
+.veloras-srets-card.is-saved {
+  opacity: 0.86;
+}
+
+.veloras-srets-card-img-wrap {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 16 / 10;
+  background-color: #eef0f6;
+  overflow: hidden;
+}
+
+.veloras-srets-card-img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+.veloras-srets-card-check {
+  position: absolute;
+  top: 8px;
+  left: 8px;
+  width: 26px;
+  height: 26px;
+  border-radius: 6px;
+  background: rgba(255, 255, 255, 0.94);
+  color: #111eb2;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  box-shadow: 0 2px 8px rgba(10, 14, 42, 0.18);
+}
+
+.veloras-srets-card-badge {
+  position: absolute;
+  bottom: 8px;
+  right: 8px;
+  padding: 3px 8px;
+  border-radius: 5px;
+  background: rgba(22, 27, 76, 0.84);
+  color: #ffffff;
+  font-size: 10.5px;
+  font-weight: 600;
+  letter-spacing: 0.03em;
+}
+
+.veloras-srets-card-body {
+  padding: 11px 12px 13px;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.veloras-srets-card-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.veloras-srets-card-top strong {
+  font-size: 15px;
+  color: #161b4c;
+  font-variant-numeric: tabular-nums;
+}
+
+.veloras-srets-mls {
+  font-size: 10.5px;
+  font-weight: 600;
+  color: #626a7e;
+  font-variant-numeric: tabular-nums;
+}
+
+.veloras-srets-saved-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 10.5px;
+  font-weight: 700;
+  color: #0f766e;
+}
+
+.veloras-srets-card-body h4 {
+  margin: 2px 0 0;
+  font-size: 13.5px;
+  line-height: 1.3;
+  color: #161b4c;
+  font-weight: 600;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+.veloras-srets-loc {
+  margin: 0;
+  font-size: 12px;
+  color: #545b78;
+}
+
+.veloras-srets-specs {
+  margin: 2px 0 0;
+  font-size: 11.5px;
+  color: #6f7690;
+}
+
+.veloras-srets-footer {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 10px;
+  margin-top: 16px;
+  padding-top: 14px;
+  border-top: 1px solid rgba(22, 27, 76, 0.1);
+}
+
+@media (max-width: 860px) {
+  .veloras-srets-controls {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .veloras-srets-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 600px) {
+  .veloras-srets-modal {
+    padding: 18px 16px;
+  }
+
+  .veloras-srets-controls,
+  .veloras-srets-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .veloras-srets-footer {
+    flex-direction: column-reverse;
+    align-items: stretch;
+  }
+}
+

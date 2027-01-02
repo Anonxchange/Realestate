@@ -30,6 +30,10 @@ interface SanitizedLegalDocument {
   body: string;
   includeWitnessBlock: boolean;
   includeNotaryBlock: boolean;
+  letterheadMode: 'brokerage' | 'legal_counsel' | 'third_party' | 'neutral';
+  issuerName: string;
+  issuerSubtitle: string;
+  issuerLicense: string;
 }
 
 const TEMPLATE_META: Record<
@@ -142,6 +146,16 @@ function sanitizeAttachedDocuments(raw: unknown): SanitizedLegalDocument[] {
       body,
       includeWitnessBlock: rec.includeWitnessBlock === true,
       includeNotaryBlock: rec.includeNotaryBlock === true,
+      letterheadMode:
+        rec.letterheadMode === 'brokerage' ||
+        rec.letterheadMode === 'legal_counsel' ||
+        rec.letterheadMode === 'third_party' ||
+        rec.letterheadMode === 'neutral'
+          ? rec.letterheadMode
+          : 'brokerage',
+      issuerName: stripHeaderBreaks(rec.issuerName, 160),
+      issuerSubtitle: stripHeaderBreaks(rec.issuerSubtitle, 200),
+      issuerLicense: stripHeaderBreaks(rec.issuerLicense, 140),
     });
   }
   return sanitized;
@@ -225,8 +239,15 @@ function buildPrintableLegalDocumentHtml(
     <div class="doc-sheet" style="max-width:780px;margin:0 auto;background:#ffffff;border:1px solid rgba(22,27,76,0.14);border-radius:12px;padding:42px 48px;box-shadow:0 16px 40px rgba(22,27,76,0.08);">
       <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:16px;padding-bottom:18px;border-bottom:2px solid #161b4c;margin-bottom:24px;">
         <div>
-          <p style="margin:0;font-size:26px;font-weight:700;letter-spacing:-0.02em;color:#161b4c;line-height:1;">Aurelian</p>
-          <p style="margin:4px 0 0;font-size:10px;font-weight:700;letter-spacing:0.14em;text-transform:uppercase;color:#626a6e;">Aurelian Private Estates &middot; Transaction Advisory Desk</p>
+          ${
+            doc.letterheadMode === 'brokerage'
+              ? `<p style="margin:0;font-size:26px;font-weight:700;letter-spacing:-0.02em;color:#161b4c;line-height:1;">Aurelian</p>
+                 <p style="margin:4px 0 0;font-size:10px;font-weight:700;letter-spacing:0.14em;text-transform:uppercase;color:#626a6e;">${escapeHtml(doc.issuerSubtitle || 'Aurelian Private Estates · Transaction Advisory Desk')}</p>`
+              : `<p style="margin:0 0 4px;font-size:10px;font-weight:700;letter-spacing:0.12em;text-transform:uppercase;color:#626a6e;">Unbranded Coordination Draft &middot; No Brokerage Logo</p>
+                 <p style="margin:0;font-size:20px;font-weight:700;color:#161b4c;line-height:1.2;font-family:Georgia,'Times New Roman',serif;">${escapeHtml(doc.issuerName || 'UNBRANDED COORDINATION DRAFT')}</p>
+                 <p style="margin:4px 0 0;font-size:11px;color:#626a6e;">${escapeHtml(doc.issuerSubtitle || 'For Independent Legal Counsel Review & Statutory Notarization Only')}</p>`
+          }
+          ${doc.issuerLicense ? `<p style="margin:3px 0 0;font-size:10.5px;color:#5b6080;">${escapeHtml(doc.issuerLicense)}</p>` : ''}
         </div>
         <div style="text-align:right;">
           <p style="margin:0;font-size:11px;font-weight:700;letter-spacing:0.08em;text-transform:uppercase;color:#111eb2;">Document Ref: ${escapeHtml(doc.docNumber)}</p>

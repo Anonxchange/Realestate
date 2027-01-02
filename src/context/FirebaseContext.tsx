@@ -473,6 +473,11 @@ export interface SentLegalDocumentRecord {
   body: string;
   includeWitnessBlock: boolean;
   includeNotaryBlock: boolean;
+  letterheadMode?: 'brokerage' | 'legal_counsel' | 'third_party' | 'neutral';
+  issuerName?: string;
+  issuerSubtitle?: string;
+  issuerLicense?: string;
+  issuerLogoUrl?: string;
   status: SentLegalDocumentStatus;
   signatureMode: '' | 'drawn' | 'typed';
   signatureData: string;
@@ -500,6 +505,11 @@ export interface DispatchLegalDocumentInput {
   body: string;
   includeWitnessBlock: boolean;
   includeNotaryBlock: boolean;
+  letterheadMode?: 'brokerage' | 'legal_counsel' | 'third_party' | 'neutral';
+  issuerName?: string;
+  issuerSubtitle?: string;
+  issuerLicense?: string;
+  issuerLogoUrl?: string;
   notifyMessage?: string;
 }
 
@@ -1520,6 +1530,32 @@ function mapRowToLegalDocument(
     includeNotaryBlock: Boolean(
       row.include_notary_block ?? row.includeNotaryBlock ?? true
     ),
+    letterheadMode: (() => {
+      const m = String(row.letterhead_mode ?? row.letterheadMode ?? '');
+      if (
+        m === 'brokerage' ||
+        m === 'legal_counsel' ||
+        m === 'third_party' ||
+        m === 'neutral'
+      ) {
+        return m;
+      }
+      const t = String(row.type_id ?? row.typeId ?? '');
+      if (t === 'poa' || t === 'special_poa') return 'neutral';
+      if (t === 'legal_retainer') return 'legal_counsel';
+      if (
+        t === 'mortgage_commitment' ||
+        t === 'mortgage_note' ||
+        t === 'escrow_instructions'
+      ) {
+        return 'third_party';
+      }
+      return 'brokerage';
+    })(),
+    issuerName: String(row.issuer_name ?? row.issuerName ?? ''),
+    issuerSubtitle: String(row.issuer_subtitle ?? row.issuerSubtitle ?? ''),
+    issuerLicense: String(row.issuer_license ?? row.issuerLicense ?? ''),
+    issuerLogoUrl: sanitizeAvatarUrl(row.issuer_logo_url ?? row.issuerLogoUrl),
     status,
     signatureMode,
     signatureData: String(row.signature_data ?? row.signatureData ?? ''),
@@ -4662,10 +4698,10 @@ export function FirebaseProvider({ children }: { children: React.ReactNode }) {
       const id = sanitizeId(
         `ldoc-${Date.now()}-${Math.floor(1000 + Math.random() * 9000)}`
       );
-      const row = {
+      const baseRow = {
         id,
         doc_number: input.docNumber.trim().slice(0, 80) || `AURL-DOC-${Date.now()}`,
-        type_id: input.typeId.trim().slice(0, 60) || 'special_poa',
+        type_id: input.typeId.trim().slice(0, 60) || 'poa',
         title: input.title.trim().slice(0, 200) || 'Legal Instrument',
         subtitle: input.subtitle.trim().slice(0, 240),
         client_uid: resolvedClientUid,
@@ -4692,13 +4728,33 @@ export function FirebaseProvider({ children }: { children: React.ReactNode }) {
         created_at: nowIso,
         updated_at: nowIso,
       };
+      const row = {
+        ...baseRow,
+        letterhead_mode: input.letterheadMode || 'neutral',
+        issuer_name: (input.issuerName || '').trim().slice(0, 180),
+        issuer_subtitle: (input.issuerSubtitle || '').trim().slice(0, 220),
+        issuer_license: (input.issuerLicense || '').trim().slice(0, 160),
+        issuer_logo_url: sanitizeAvatarUrl(input.issuerLogoUrl).slice(0, 120000),
+      };
 
       const mapped = mapRowToLegalDocument(row);
 
       if (supabase) {
         const { error } = await supabase.from('legal_documents').insert(row);
         if (error) {
-          if (isMissingTableError(error.message)) {
+          if (/column.*(letterhead_mode|issuer_)|schema cache/i.test(error.message)) {
+            const { error: retryErr } = await supabase
+              .from('legal_documents')
+              .insert(baseRow);
+            if (retryErr) {
+              if (isMissingTableError(retryErr.message)) {
+                const existing = readLocalRows(LOCAL_LEGAL_DOCS_KEY);
+                writeLocalRows(LOCAL_LEGAL_DOCS_KEY, [row, ...existing]);
+              } else {
+                throw new Error(retryErr.message);
+              }
+            }
+          } else if (isMissingTableError(error.message)) {
             const existing = readLocalRows(LOCAL_LEGAL_DOCS_KEY);
             writeLocalRows(LOCAL_LEGAL_DOCS_KEY, [row, ...existing]);
           } else {

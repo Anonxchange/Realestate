@@ -5,6 +5,7 @@ import path from 'path';
 import { fileURLToPath } from 'url';
 import { createServer as createViteServer } from 'vite';
 import { handleAdminSendEmail } from './api/lib/adminEmail.js';
+import { handleSimplyRetsImport } from './api/lib/simplyRetsImport.js';
 import { handlePublicConfirmationEmail } from './api/lib/publicConfirmation.js';
 import {
   applyApiSecurityHeaders,
@@ -124,6 +125,34 @@ async function startServer() {
       req.headers.authorization,
       body
     );
+    return res.status(result.status).json(result.body);
+  });
+
+  app.post('/api/admin/simplyrets-import', async (req, res) => {
+    applyApiSecurityHeaders(res);
+    if (!isSameOriginRequest(req.headers)) {
+      return res
+        .status(403)
+        .json({ error: 'Cross-site requests are not allowed.' });
+    }
+    const clientIp = getClientIp(req.headers);
+    if (
+      !checkSlidingWindowRateLimit(
+        `admin-simplyrets-ip:${clientIp}`,
+        20,
+        10 * 60 * 1000
+      )
+    ) {
+      res.setHeader('Retry-After', '600');
+      return res.status(429).json({
+        error: 'Too many import requests from this network. Please wait a few minutes.',
+      });
+    }
+    const body =
+      req.body && typeof req.body === 'object' && !Array.isArray(req.body)
+        ? (req.body as Record<string, unknown>)
+        : {};
+    const result = await handleSimplyRetsImport(req.headers.authorization, body);
     return res.status(result.status).json(result.body);
   });
 

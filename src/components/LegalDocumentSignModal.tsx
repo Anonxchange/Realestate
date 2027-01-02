@@ -10,7 +10,10 @@ import {
   X,
 } from 'lucide-react';
 import type { SentLegalDocumentRecord } from '../context/FirebaseContext';
-import { BrandLogo } from './BrandLogo';
+import {
+  LegalDocumentLetterhead,
+  getLegalDocumentDisclaimer,
+} from './LegalDocumentLetterhead';
 
 interface LegalDocumentSignModalProps {
   document: SentLegalDocumentRecord;
@@ -243,37 +246,27 @@ export function LegalDocumentSignModal({
           </div>
         </div>
 
-        {/* Printable Formal Aurelian Letterhead Sheet */}
+        {/* Printable Formal Letterhead Sheet */}
         <article
           className="veloras-receipt-sheet veloras-legal-print-sheet"
           id="veloras-printable-receipt"
         >
-          <header className="veloras-receipt-letterhead">
-            <div>
-              <BrandLogo variant="nav" />
-              <p className="veloras-receipt-brand-sub" style={{ marginTop: 8 }}>
-                Private Real Estate Advisory &amp; Transaction Desk · US · UK ·
-                Canada
-              </p>
-            </div>
-            <div className="veloras-receipt-number-block">
-              <span className="veloras-receipt-number-label">Document Ref</span>
-              <strong className="veloras-receipt-number-val">
-                {currentDoc.docNumber}
-              </strong>
-              <span
-                className={`veloras-legal-sheet-status${
-                  isSigned ? ' is-signed' : isVoid ? ' is-void' : ''
-                }`}
-              >
-                {isSigned
-                  ? 'Electronically Executed'
-                  : isVoid
-                    ? 'Voided'
-                    : 'Pending Signature'}
-              </span>
-            </div>
-          </header>
+          <LegalDocumentLetterhead
+            letterheadMode={currentDoc.letterheadMode}
+            issuerName={currentDoc.issuerName}
+            issuerSubtitle={currentDoc.issuerSubtitle}
+            issuerLicense={currentDoc.issuerLicense}
+            issuerLogoUrl={currentDoc.issuerLogoUrl}
+            docNumber={currentDoc.docNumber}
+            statusLabel={
+              isSigned
+                ? 'Electronically Executed'
+                : isVoid
+                  ? 'Voided'
+                  : 'Pending Signature'
+            }
+            statusTone={isSigned ? 'signed' : isVoid ? 'void' : 'draft'}
+          />
 
           <div className="veloras-receipt-body">
             <div className="veloras-legal-doc-banner">
@@ -294,7 +287,9 @@ export function LegalDocumentSignModal({
                 </span>
                 <strong>
                   {currentDoc.agentOrCounterparty ||
-                    'Aurelian Private Advisory Desk'}
+                    (currentDoc.letterheadMode === 'brokerage'
+                      ? 'Aurelian Private Advisory Desk'
+                      : 'Independent Counsel / Representative')}
                 </strong>
               </div>
               <div>
@@ -456,10 +451,7 @@ export function LegalDocumentSignModal({
             )}
 
             <p className="veloras-legal-disclaimer">
-              Prepared for transaction coordination through Aurelian Private
-              Estates Advisory. Parties are advised to have independent legal
-              counsel review jurisdiction-specific execution and notarization
-              requirements prior to closing.
+              {getLegalDocumentDisclaimer(currentDoc.letterheadMode)}
             </p>
           </div>
         </article>

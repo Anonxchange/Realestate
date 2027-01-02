@@ -1131,3 +1131,26 @@ create policy "avatars_owner_delete" on storage.objects
     and (storage.foldername(name))[1] = auth.uid()::text
   );
 
+-- ============================================================================
+-- 19. Third-Party / Law Firm / Mortgage Lender Letterhead Metadata on Legal Docs
+-- ============================================================================
+alter table public.legal_documents
+  add column if not exists letterhead_mode text not null default 'neutral'
+  check (letterhead_mode in ('brokerage', 'legal_counsel', 'third_party', 'neutral'));
+
+alter table public.legal_documents
+  add column if not exists issuer_name text not null default ''
+  check (char_length(issuer_name) <= 180);
+
+alter table public.legal_documents
+  add column if not exists issuer_subtitle text not null default ''
+  check (char_length(issuer_subtitle) <= 220);
+
+alter table public.legal_documents
+  add column if not exists issuer_license text not null default ''
+  check (char_length(issuer_license) <= 160);
+
+alter table public.legal_documents
+  add column if not exists issuer_logo_url text not null default ''
+  check (char_length(issuer_logo_url) <= 120000);
+

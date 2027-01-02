@@ -2,6 +2,7 @@ import React, { useEffect, useState } from 'react';
 import {
   ArrowRight,
   Ban,
+  Building2,
   Check,
   CheckCircle2,
   Copy,
@@ -9,10 +10,13 @@ import {
   FileCheck2,
   FileSignature,
   FileText,
+  FolderUp,
+  Landmark,
   Mail,
   Plus,
   Printer,
   RotateCcw,
+  Scale,
   Send,
   ShieldCheck,
   SlidersHorizontal,
@@ -25,13 +29,33 @@ import {
 } from '../context/FirebaseContext';
 import {
   LEGAL_DOCUMENT_TEMPLATES,
+  THIRD_PARTY_DOCUMENT_REQUESTS,
   createDocumentFromTemplate,
   getLegalDocumentTemplate,
   type AttachedLegalDocument,
   type LegalDocumentTypeId,
+  type LegalLetterheadMode,
+  type ThirdPartyDocumentRequestDef,
 } from '../data/legalDocumentTemplates';
-import { BrandLogo } from './BrandLogo';
+import {
+  LegalDocumentLetterhead,
+  getLegalDocumentDisclaimer,
+} from './LegalDocumentLetterhead';
 import { LegalDocumentSignModal } from './LegalDocumentSignModal';
+
+const LETTERHEAD_MODE_OPTIONS: readonly {
+  id: 'brokerage' | 'neutral';
+  label: string;
+}[] = [
+  {
+    id: 'brokerage',
+    label: 'Aurelian Brokerage Letterhead',
+  },
+  {
+    id: 'neutral',
+    label: 'Unbranded Draft (No Logo)',
+  },
+];
 
 type DocWorkbenchTab = 'details' | 'clauses' | 'preview';
 
@@ -64,22 +88,16 @@ function LegalLetterheadSheet({
       className="veloras-receipt-sheet veloras-legal-print-sheet"
       id={printableId}
     >
-      <header className="veloras-receipt-letterhead">
-        <div>
-          <BrandLogo variant="nav" />
-          <p className="veloras-receipt-brand-sub" style={{ marginTop: 8 }}>
-            Private Real Estate Advisory &amp; Transaction Desk · US · UK ·
-            Canada
-          </p>
-        </div>
-        <div className="veloras-receipt-number-block">
-          <span className="veloras-receipt-number-label">Document Ref</span>
-          <strong className="veloras-receipt-number-val">{doc.docNumber}</strong>
-          <span className="veloras-legal-sheet-status">
-            Draft for Execution
-          </span>
-        </div>
-      </header>
+      <LegalDocumentLetterhead
+        letterheadMode={doc.letterheadMode}
+        issuerName={doc.issuerName}
+        issuerSubtitle={doc.issuerSubtitle}
+        issuerLicense={doc.issuerLicense}
+        issuerLogoUrl={doc.issuerLogoUrl}
+        docNumber={doc.docNumber}
+        statusLabel="Draft for Execution"
+        statusTone="draft"
+      />
 
       <div className="veloras-receipt-body">
         <div className="veloras-legal-doc-banner">
@@ -103,7 +121,10 @@ function LegalLetterheadSheet({
                 : 'Representing Advisor / Party'}
             </span>
             <strong>
-              {doc.agentOrCounterparty || 'Aurelian Private Advisory Desk'}
+              {doc.agentOrCounterparty ||
+                (doc.letterheadMode === 'brokerage'
+                  ? 'Aurelian Private Advisory Desk'
+                  : '[Independent Counsel / Attorney-in-Fact]')}
             </strong>
           </div>
           <div>
@@ -231,10 +252,7 @@ function LegalLetterheadSheet({
         )}
 
         <p className="veloras-legal-disclaimer">
-          Prepared for transaction coordination through Aurelian Private Estates
-          Advisory. Parties are advised to have independent legal counsel review
-          jurisdiction-specific execution and notarization requirements prior to
-          signing.
+          {getLegalDocumentDisclaimer(doc.letterheadMode)}
         </p>
       </div>
     </article>
@@ -258,6 +276,7 @@ export function AdminLegalDocComposer({
     allAdminLegalDocuments,
     dispatchLegalDocumentToClient,
     voidAdminLegalDocument,
+    sendPortalMessage,
   } = useFirebase();
 
   const [internalSelectedId, setInternalSelectedId] = useState<string | null>(
@@ -274,6 +293,16 @@ export function AdminLegalDocComposer({
   const [dispatchError, setDispatchError] = useState('');
   const [inspectSentDoc, setInspectSentDoc] =
     useState<SentLegalDocumentRecord | null>(null);
+
+  // Official 3rd-party PDF upload request workflow (Bank, Lawyer, Escrow)
+  const [activeThirdPartyReq, setActiveThirdPartyReq] =
+    useState<ThirdPartyDocumentRequestDef | null>(null);
+  const [reqClientEmail, setReqClientEmail] = useState(recipientEmail);
+  const [reqClientName, setReqClientName] = useState(recipientName);
+  const [reqMessage, setReqMessage] = useState('');
+  const [reqSending, setReqSending] = useState(false);
+  const [reqError, setReqError] = useState('');
+  const [reqSuccess, setReqSuccess] = useState('');
 
   useEffect(() => {
     if (recipientEmail && !dispatchEmail) {
@@ -348,6 +377,8 @@ export function AdminLegalDocComposer({
       effectiveDate: doc.effectiveDate,
       expirationDate: doc.expirationDate,
       monetaryTerms: doc.monetaryTerms,
+      issuerName: doc.issuerName,
+      issuerLicense: doc.issuerLicense,
     });
     handleUpdateDoc(doc.id, { body: rebuilt });
     flashNotice('Updated clauses from current form fields.');
@@ -367,6 +398,8 @@ export function AdminLegalDocComposer({
       effectiveDate: doc.effectiveDate,
       expirationDate: doc.expirationDate,
       monetaryTerms: doc.monetaryTerms,
+      issuerName: doc.issuerName,
+      issuerLicense: doc.issuerLicense,
     });
     handleUpdateDoc(doc.id, {
       principalName: nextPrincipal,
@@ -389,8 +422,12 @@ export function AdminLegalDocComposer({
   }
 
   function handleCopyDocumentText(doc: AttachedLegalDocument) {
+    const headerLine =
+      doc.letterheadMode === 'brokerage'
+        ? 'AURELIAN PRIVATE ESTATES ADVISORY'
+        : doc.issuerName || 'FORMAL LEGAL INSTRUMENT';
     const fullText = [
-      `AURELIAN PRIVATE ESTATES ADVISORY`,
+      headerLine,
       `${doc.title}`,
       `Document Ref: ${doc.docNumber} | Jurisdiction: ${doc.jurisdiction}`,
       `Effective Date: ${doc.effectiveDate}${doc.expirationDate ? ` | Expiration: ${doc.expirationDate}` : ''}`,
@@ -400,6 +437,54 @@ export function AdminLegalDocComposer({
     if (navigator.clipboard) {
       void navigator.clipboard.writeText(fullText);
       flashNotice('Copied full document text to clipboard.');
+    }
+  }
+
+  function handleOpenThirdPartyRequest(req: ThirdPartyDocumentRequestDef) {
+    setActiveThirdPartyReq(req);
+    setReqClientEmail(recipientEmail || reqClientEmail || '');
+    setReqClientName(recipientName || reqClientName || '');
+    setReqMessage(req.defaultMessage);
+    setReqError('');
+    setReqSuccess('');
+  }
+
+  async function handleSendThirdPartyRequest(e: React.FormEvent) {
+    e.preventDefault();
+    if (!activeThirdPartyReq) return;
+    setReqError('');
+    setReqSuccess('');
+    const cleanEmail = reqClientEmail.trim().toLowerCase();
+    if (!cleanEmail || !cleanEmail.includes('@')) {
+      setReqError('Enter a valid client email address.');
+      return;
+    }
+    setReqSending(true);
+    try {
+      const matched = allAdminClients.find(
+        (c) => c.email.toLowerCase() === cleanEmail
+      );
+      await sendPortalMessage({
+        clientUid: matched?.uid,
+        clientEmail: cleanEmail,
+        clientName:
+          reqClientName.trim() ||
+          matched?.displayName ||
+          cleanEmail.split('@')[0],
+        subject: activeThirdPartyReq.subject,
+        body: reqMessage.trim() || activeThirdPartyReq.defaultMessage,
+        propertyTitle: propertyTitle.trim() || undefined,
+        linkedDocId: `request:${activeThirdPartyReq.id}`,
+      });
+      setReqSuccess(
+        `Request sent to ${cleanEmail}'s Client Portal Inbox. They can now upload the official PDF directly to their Deal Room (${activeThirdPartyReq.dealRoomCategory}).`
+      );
+    } catch (err) {
+      setReqError(
+        err instanceof Error ? err.message : 'Unable to send document request.'
+      );
+    } finally {
+      setReqSending(false);
     }
   }
 
@@ -432,8 +517,9 @@ export function AdminLegalDocComposer({
           targetEmail.split('@')[0],
         agentOrCounterparty:
           activeDoc.agentOrCounterparty ||
-          advisorName ||
-          'Aurelian Private Advisory Desk',
+          (activeDoc.letterheadMode === 'brokerage'
+            ? advisorName || 'Aurelian Private Advisory Desk'
+            : activeDoc.issuerName || ''),
         propertyReference: activeDoc.propertyReference || propertyTitle,
         jurisdiction: activeDoc.jurisdiction,
         effectiveDate: activeDoc.effectiveDate,
@@ -442,6 +528,11 @@ export function AdminLegalDocComposer({
         body: activeDoc.body,
         includeWitnessBlock: activeDoc.includeWitnessBlock,
         includeNotaryBlock: activeDoc.includeNotaryBlock,
+        letterheadMode: activeDoc.letterheadMode,
+        issuerName: activeDoc.issuerName,
+        issuerSubtitle: activeDoc.issuerSubtitle,
+        issuerLicense: activeDoc.issuerLicense,
+        issuerLogoUrl: activeDoc.issuerLogoUrl,
         notifyMessage: dispatchNote.trim() || undefined,
       });
       setDispatchDrawerOpen(false);
@@ -564,7 +655,7 @@ export function AdminLegalDocComposer({
           {/* Clean Structured Template Library */}
           <div className="veloras-docstudio-rail-section">
             <div className="veloras-docstudio-rail-head">
-              <h3>Template Library</h3>
+              <h3>Brokerage Templates</h3>
               <span className="veloras-docstudio-rail-count">
                 {LEGAL_DOCUMENT_TEMPLATES.length}
               </span>
@@ -575,14 +666,61 @@ export function AdminLegalDocComposer({
                   key={tpl.id}
                   type="button"
                   className="veloras-docstudio-tpl-item"
-                  onClick={() => handleAddDocument(tpl.id)}
+                  onClick={() => {
+                    setActiveThirdPartyReq(null);
+                    handleAddDocument(tpl.id);
+                  }}
                 >
                   <div className="veloras-docstudio-tpl-copy">
+                    <span
+                      className={`veloras-docstudio-tpl-cat is-${tpl.defaultLetterheadMode}`}
+                    >
+                      {tpl.category}
+                    </span>
                     <strong>{tpl.shortLabel}</strong>
                     <span>{tpl.subtitle}</span>
                   </div>
                   <span className="veloras-docstudio-tpl-add" aria-hidden="true">
                     <Plus size={14} />
+                  </span>
+                </button>
+              ))}
+            </div>
+          </div>
+
+          <div className="veloras-docstudio-rail-divider" />
+
+          {/* Official 3rd-Party PDF Requests (Mortgage Lender, Lawyer, Escrow) */}
+          <div className="veloras-docstudio-rail-section">
+            <div className="veloras-docstudio-rail-head">
+              <h3>Request 3rd-Party PDF</h3>
+              <span className="veloras-docstudio-rail-count">
+                {THIRD_PARTY_DOCUMENT_REQUESTS.length}
+              </span>
+            </div>
+            <p className="veloras-docstudio-rail-empty" style={{ marginBottom: 8 }}>
+              Bank mortgage letters, attorney POAs &amp; escrow instructions must
+              be issued by those third parties and uploaded to the Deal Room.
+            </p>
+            <div className="veloras-docstudio-tpl-list">
+              {THIRD_PARTY_DOCUMENT_REQUESTS.map((req) => (
+                <button
+                  key={req.id}
+                  type="button"
+                  className={`veloras-docstudio-tpl-item${
+                    activeThirdPartyReq?.id === req.id ? ' is-selected-req' : ''
+                  }`}
+                  onClick={() => handleOpenThirdPartyRequest(req)}
+                >
+                  <div className="veloras-docstudio-tpl-copy">
+                    <span className="veloras-docstudio-tpl-cat is-third_party">
+                      {req.issuedBy}
+                    </span>
+                    <strong>{req.label}</strong>
+                    <span>Uploads to: {req.dealRoomCategory}</span>
+                  </div>
+                  <span className="veloras-docstudio-tpl-add" aria-hidden="true">
+                    <FolderUp size={14} />
                   </span>
                 </button>
               ))}
@@ -653,6 +791,103 @@ export function AdminLegalDocComposer({
 
         {/* Right Main Workbench */}
         <section className="veloras-docstudio-main">
+          {activeThirdPartyReq && (
+            <form
+              className="veloras-thirdparty-req-card"
+              onSubmit={(e) => void handleSendThirdPartyRequest(e)}
+            >
+              <div className="veloras-thirdparty-req-head">
+                <div>
+                  <span className="veloras-thirdparty-eyebrow">
+                    <Landmark size={12} aria-hidden="true" />
+                    <span>Official 3rd-Party Document Request → Deal Room</span>
+                  </span>
+                  <h3>{activeThirdPartyReq.label}</h3>
+                  <p>
+                    Must be issued directly by{' '}
+                    <strong>{activeThirdPartyReq.issuedBy}</strong>. Sending
+                    this request puts an upload action card in the client&apos;s
+                    Portal Inbox routed directly to{' '}
+                    <strong>{activeThirdPartyReq.dealRoomCategory}</strong>.
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  className="veloras-admin-ghost-btn"
+                  onClick={() => setActiveThirdPartyReq(null)}
+                >
+                  <X size={14} />
+                  <span>Close</span>
+                </button>
+              </div>
+
+              <div className="veloras-docstudio-dispatch-grid">
+                <div className="single-field-wrapper">
+                  <label htmlFor="veloras-3p-email">Client Portal Email *</label>
+                  <input
+                    id="veloras-3p-email"
+                    type="email"
+                    list="veloras-legal-clients-list"
+                    className="form-field w-input"
+                    placeholder="client@familyoffice.com"
+                    value={reqClientEmail}
+                    onChange={(e) => setReqClientEmail(e.target.value)}
+                    required
+                  />
+                </div>
+                <div className="single-field-wrapper">
+                  <label htmlFor="veloras-3p-name">Client Name</label>
+                  <input
+                    id="veloras-3p-name"
+                    type="text"
+                    className="form-field w-input"
+                    placeholder="Private Client"
+                    value={reqClientName}
+                    onChange={(e) => setReqClientName(e.target.value)}
+                  />
+                </div>
+              </div>
+
+              <div className="single-field-wrapper">
+                <label htmlFor="veloras-3p-msg">Request Instructions</label>
+                <textarea
+                  id="veloras-3p-msg"
+                  rows={3}
+                  className="form-field w-input"
+                  value={reqMessage}
+                  onChange={(e) => setReqMessage(e.target.value)}
+                />
+              </div>
+
+              {reqError && (
+                <div className="veloras-auth-error" role="alert">
+                  {reqError}
+                </div>
+              )}
+              {reqSuccess && (
+                <div className="veloras-esign-success" role="status">
+                  <CheckCircle2 size={16} />
+                  <span>{reqSuccess}</span>
+                </div>
+              )}
+
+              <div className="veloras-form-footer-row" style={{ marginTop: 4 }}>
+                <button
+                  type="submit"
+                  className="veloras-portal-primary-btn"
+                  disabled={reqSending}
+                >
+                  <Send size={14} />
+                  <span>
+                    {reqSending
+                      ? 'Sending Request...'
+                      : 'Send Official PDF Request to Client Inbox'}
+                  </span>
+                </button>
+              </div>
+            </form>
+          )}
+
           {!activeDoc ? (
             <div className="veloras-docstudio-empty">
               <div className="veloras-docstudio-empty-icon">
@@ -876,6 +1111,76 @@ export function AdminLegalDocComposer({
               {/* Sub-tab 1: Details & Parties */}
               {editorTab === 'details' && (
                 <div className="veloras-docstudio-pane">
+                  {/* Compliant Brokerage vs. Unbranded Coordination Draft Selector */}
+                  <div className="veloras-letterhead-picker">
+                    <div className="veloras-letterhead-picker-head">
+                      <div>
+                        <strong>Document Letterhead &amp; Compliance Mode</strong>
+                        <p>
+                          Use <strong>Aurelian Brokerage Letterhead</strong> for
+                          brokerage documents (NDA, LOI, Buyer Mandate, KYC).
+                          Use <strong>Unbranded Draft</strong> for legal drafts
+                          (like a POA) that the client&apos;s independent lawyer
+                          will finalize and notarize.
+                        </p>
+                      </div>
+                    </div>
+
+                    <div
+                      className="veloras-letterhead-mode-row"
+                      role="radiogroup"
+                      aria-label="Document letterhead mode"
+                    >
+                      {LETTERHEAD_MODE_OPTIONS.map((opt) => {
+                        const normalizedMode: LegalLetterheadMode =
+                          activeDoc.letterheadMode === 'brokerage'
+                            ? 'brokerage'
+                            : 'neutral';
+                        const isSelected = normalizedMode === opt.id;
+                        return (
+                          <button
+                            key={opt.id}
+                            type="button"
+                            role="radio"
+                            aria-checked={isSelected}
+                            className={`veloras-letterhead-mode-btn${
+                              isSelected ? ' is-active' : ''
+                            }`}
+                            onClick={() => {
+                              if (opt.id === 'brokerage') {
+                                handleUpdateDoc(activeDoc.id, {
+                                  letterheadMode: 'brokerage',
+                                  issuerName: 'Aurelian Private Estates',
+                                  issuerSubtitle:
+                                    'Private Real Estate Advisory & Transaction Desk · US · UK · Canada',
+                                  issuerLicense: 'Licensed Luxury Brokerage Advisory',
+                                  issuerLogoUrl: '',
+                                });
+                              } else {
+                                handleUpdateDoc(activeDoc.id, {
+                                  letterheadMode: 'neutral',
+                                  issuerName: 'UNBRANDED COORDINATION DRAFT',
+                                  issuerSubtitle:
+                                    'For Independent Legal Counsel Review & Statutory Notarization Only',
+                                  issuerLicense:
+                                    'Not Legal Advice · No Brokerage Endorsement',
+                                  issuerLogoUrl: '',
+                                });
+                              }
+                            }}
+                          >
+                            {opt.id === 'brokerage' ? (
+                              <Building2 size={13} />
+                            ) : (
+                              <Scale size={13} />
+                            )}
+                            <span>{opt.label}</span>
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
+
                   <div className="veloras-legal-editor-grid">
                     <div className="single-field-wrapper">
                       <label htmlFor={`doc-title-${activeDoc.id}`}>
@@ -936,9 +1241,7 @@ export function AdminLegalDocComposer({
                       <label htmlFor={`doc-agent-${activeDoc.id}`}>
                         {activeDoc.typeId === 'poa'
                           ? 'Attorney-in-Fact / Appointed Agent'
-                          : activeDoc.typeId === 'escrow_instructions'
-                            ? 'Escrow Holder / Solicitor'
-                            : 'Advisor / Counterparty Representative'}
+                          : 'Advisor / Counterparty Representative'}
                       </label>
                       <input
                         id={`doc-agent-${activeDoc.id}`}
