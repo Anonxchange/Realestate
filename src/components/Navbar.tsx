@@ -83,10 +83,17 @@ export function Navbar({
   const dropdownRef = useRef<HTMLDivElement | null>(null);
   const profileMenuRef = useRef<HTMLDivElement | null>(null);
 
+  const [avatarImgError, setAvatarImgError] = useState(false);
+
   const initials = getUserInitials(
     profile?.displayName || user?.displayName,
     user?.email
   );
+  const avatarUrl = profile?.avatarUrl || user?.photoURL || '';
+
+  useEffect(() => {
+    setAvatarImgError(false);
+  }, [avatarUrl]);
 
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
@@ -724,13 +731,24 @@ export function Navbar({
                 <div ref={profileMenuRef} className="veloras-profile-anchor">
                   <button
                     type="button"
-                    className="veloras-avatar-trigger"
+                    className={`veloras-avatar-trigger${
+                      avatarUrl && !avatarImgError ? ' has-photo' : ''
+                    }`}
                     aria-label="Account menu"
                     aria-haspopup="menu"
                     aria-expanded={profileMenuOpen}
                     onClick={() => setProfileMenuOpen((prev) => !prev)}
                   >
-                    {initials}
+                    {avatarUrl && !avatarImgError ? (
+                      <img
+                        src={avatarUrl}
+                        alt={profile?.displayName || user.displayName || 'Account'}
+                        className="veloras-avatar-trigger-img"
+                        onError={() => setAvatarImgError(true)}
+                      />
+                    ) : (
+                      initials
+                    )}
                   </button>
 
                   {profileMenuOpen && (
@@ -739,6 +757,36 @@ export function Navbar({
                       role="menu"
                       aria-label="Account menu"
                     >
+                      <button
+                        type="button"
+                        className="veloras-profile-menu-header"
+                        onClick={() =>
+                          handleProfileSectionClick('account-settings')
+                        }
+                      >
+                        <span className="veloras-profile-menu-avatar">
+                          {avatarUrl && !avatarImgError ? (
+                            <img
+                              src={avatarUrl}
+                              alt={profile?.displayName || 'Profile photo'}
+                              onError={() => setAvatarImgError(true)}
+                            />
+                          ) : (
+                            initials
+                          )}
+                        </span>
+                        <span className="veloras-profile-menu-identity">
+                          <strong>
+                            {profile?.displayName ||
+                              user.displayName ||
+                              'Private Client'}
+                          </strong>
+                          <span>{user.email}</span>
+                        </span>
+                      </button>
+
+                      <div className="veloras-profile-divider" />
+
                       <div className="veloras-profile-group">
                         <button
                           type="button"

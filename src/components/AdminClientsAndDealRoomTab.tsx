@@ -329,12 +329,27 @@ export function AdminClientsAndDealRoomTab({
                       )}
                     </div>
 
-                    <h3 className="veloras-admin-row-title">
-                      {client.displayName}{' '}
-                      <span style={{ fontWeight: 400, color: '#526074' }}>
-                        · {client.email}
+                    <div className="veloras-crm-client-identity">
+                      <span className="veloras-crm-client-avatar" aria-hidden="true">
+                        {client.avatarUrl ? (
+                          <img
+                            src={client.avatarUrl}
+                            alt={client.displayName}
+                          />
+                        ) : (
+                          (client.displayName || client.email || 'PC')
+                            .trim()
+                            .slice(0, 2)
+                            .toUpperCase()
+                        )}
                       </span>
-                    </h3>
+                      <h3 className="veloras-admin-row-title" style={{ margin: 0 }}>
+                        {client.displayName}{' '}
+                        <span style={{ fontWeight: 400, color: '#526074' }}>
+                          · {client.email}
+                        </span>
+                      </h3>
+                    </div>
                     <p className="veloras-admin-row-meta">
                       {client.phone ? `${client.phone} · ` : ''}
                       {client.preferredRegions

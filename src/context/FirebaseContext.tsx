@@ -161,6 +161,7 @@ export interface UserProfileRecord {
   phone: string;
   preferredRegions: string;
   budgetRange: string;
+  avatarUrl?: string;
   createdAt?: TimestampLike | null;
   updatedAt?: TimestampLike | null;
 }
@@ -562,6 +563,8 @@ interface FirebaseContextValue {
     preferredRegions: string;
     budgetRange: string;
   }) => Promise<void>;
+  uploadProfileAvatar: (file: File) => Promise<string>;
+  removeProfileAvatar: () => Promise<void>;
   toggleSavedProperty: (property: VelorasProperty) => Promise<boolean>;
   createClientInquiry: (payload: {
     fullName: string;
@@ -1102,6 +1105,126 @@ function mapRowToSellerValuation(
   };
 }
 
+function sanitizeAvatarUrl(raw: unknown): string {
+  if (typeof raw !== 'string') return '';
+  const trimmed = raw.trim();
+  if (!trimmed || trimmed.length > 200_000) return '';
+  if (/^https?:\/\/[^\s"'<>]+$/i.test(trimmed)) return trimmed;
+  if (/^data:image\/(jpeg|jpg|png|webp);base64,[A-Za-z0-9+/=]+$/i.test(trimmed)) {
+    return trimmed;
+  }
+  return '';
+}
+
+function readLocalAvatarCache(uid: string): string {
+  if (typeof window === 'undefined' || !uid) return '';
+  try {
+    return sanitizeAvatarUrl(
+      window.localStorage.getItem(`aurelian_avatar_${uid}`)
+    );
+  } catch {
+    return '';
+  }
+}
+
+function writeLocalAvatarCache(uid: string, avatarUrl: string): void {
+  if (typeof window === 'undefined' || !uid) return;
+  try {
+    if (avatarUrl) {
+      window.localStorage.setItem(`aurelian_avatar_${uid}`, avatarUrl);
+    } else {
+      window.localStorage.removeItem(`aurelian_avatar_${uid}`);
+    }
+  } catch {
+    // Ignore storage quota errors
+  }
+}
+
+const ALLOWED_AVATAR_MIME_TYPES = new Set([
+  'image/jpeg',
+  'image/jpg',
+  'image/png',
+  'image/webp',
+]);
+const MAX_AVATAR_RAW_BYTES = 8 * 1024 * 1024; // 8 MB before crop/compression
+
+async function processAvatarImageFile(
+  file: File
+): Promise<{ blob: Blob; fallbackDataUrl: string }> {
+  const mime = (file.type || '').toLowerCase();
+  const hasAllowedExt = /\.(jpe?g|png|webp)$/i.test(file.name);
+  if (!ALLOWED_AVATAR_MIME_TYPES.has(mime) && !hasAllowedExt) {
+    throw new Error('Please upload a JPG, PNG, or WebP image.');
+  }
+  if (file.size > MAX_AVATAR_RAW_BYTES) {
+    throw new Error('Profile image must be 8 MB or smaller.');
+  }
+
+  const image = await new Promise<HTMLImageElement>((resolve, reject) => {
+    const objectUrl = URL.createObjectURL(file);
+    const img = new Image();
+    img.onload = () => {
+      URL.revokeObjectURL(objectUrl);
+      resolve(img);
+    };
+    img.onerror = () => {
+      URL.revokeObjectURL(objectUrl);
+      reject(new Error('Could not read image file. Please try another photo.'));
+    };
+    img.src = objectUrl;
+  });
+
+  const srcW = image.naturalWidth || image.width;
+  const srcH = image.naturalHeight || image.height;
+  if (!srcW || !srcH) {
+    throw new Error('Selected file does not contain a valid image.');
+  }
+
+  const cropSize = Math.min(srcW, srcH);
+  const sx = Math.floor((srcW - cropSize) / 2);
+  const sy = Math.floor((srcH - cropSize) / 2);
+
+  // High-res 320x320 square JPEG for Supabase Storage (also strips EXIF metadata)
+  const storageCanvas = document.createElement('canvas');
+  storageCanvas.width = 320;
+  storageCanvas.height = 320;
+  const storageCtx = storageCanvas.getContext('2d');
+  if (!storageCtx) {
+    throw new Error('Browser canvas is unavailable for image processing.');
+  }
+  storageCtx.fillStyle = '#ffffff';
+  storageCtx.fillRect(0, 0, 320, 320);
+  storageCtx.drawImage(image, sx, sy, cropSize, cropSize, 0, 0, 320, 320);
+
+  const blob = await new Promise<Blob>((resolve, reject) => {
+    storageCanvas.toBlob(
+      (result) => {
+        if (result) resolve(result);
+        else reject(new Error('Failed to encode profile photo.'));
+      },
+      'image/jpeg',
+      0.88
+    );
+  });
+
+  // Compact 192x192 JPEG fallback for environments before the avatars bucket is created
+  const fallbackCanvas = document.createElement('canvas');
+  fallbackCanvas.width = 192;
+  fallbackCanvas.height = 192;
+  const fallbackCtx = fallbackCanvas.getContext('2d');
+  let fallbackDataUrl = '';
+  if (fallbackCtx) {
+    fallbackCtx.fillStyle = '#ffffff';
+    fallbackCtx.fillRect(0, 0, 192, 192);
+    fallbackCtx.drawImage(image, sx, sy, cropSize, cropSize, 0, 0, 192, 192);
+    fallbackDataUrl = sanitizeAvatarUrl(
+      fallbackCanvas.toDataURL('image/jpeg', 0.8)
+    );
+  }
+
+  return { blob, fallbackDataUrl };
+}
+
 function mapRowToProfile(row: Record<string, unknown>): UserProfileRecord {
   return {
     uid: String(row.id || ''),
@@ -1110,6 +1233,7 @@ function mapRowToProfile(row: Record<string, unknown>): UserProfileRecord {
     phone: String(row.phone || ''),
     preferredRegions: String(row.preferred_regions || ''),
     budgetRange: String(row.budget_range || ''),
+    avatarUrl: sanitizeAvatarUrl(row.avatar_url),
     createdAt: toTimestampLike(row.created_at),
     updatedAt: toTimestampLike(row.updated_at),
   };
@@ -1465,13 +1589,27 @@ function triggerPublicConfirmationEmail(payload: {
   summary?: string;
 }): void {
   if (typeof window === 'undefined' || !payload.recipientEmail) return;
-  void fetch('/api/public/confirm-submission', {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify(payload),
-  }).catch(() => {
-    // Fire-and-forget confirmation email must never interrupt user flow
-  });
+  void (async () => {
+    try {
+      if (supabase && isSupabaseConfigured) {
+        const { error } = await supabase.functions.invoke('confirm-submission', {
+          body: payload,
+        });
+        if (!error) return;
+      }
+    } catch {
+      // Fall through to local/Vercel server endpoint
+    }
+    try {
+      await fetch('/api/public/confirm-submission', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload),
+      });
+    } catch {
+      // Fire-and-forget confirmation email must never interrupt user flow
+    }
+  })();
 }
 
 export function FirebaseProvider({ children }: { children: React.ReactNode }) {
@@ -1749,6 +1887,10 @@ export function FirebaseProvider({ children }: { children: React.ReactNode }) {
           .maybeSingle();
 
         if (profRow && !cancelled) {
+          const resolvedAvatar =
+            sanitizeAvatarUrl(profRow.avatar_url) ||
+            sanitizeAvatarUrl(user?.photoURL) ||
+            readLocalAvatarCache(uid);
           setProfile({
             uid,
             displayName: String(
@@ -1758,6 +1900,7 @@ export function FirebaseProvider({ children }: { children: React.ReactNode }) {
             phone: String(profRow.phone || ''),
             preferredRegions: String(profRow.preferred_regions || ''),
             budgetRange: String(profRow.budget_range || ''),
+            avatarUrl: resolvedAvatar,
             createdAt: toTimestampLike(profRow.created_at),
             updatedAt: toTimestampLike(profRow.updated_at),
           });
@@ -1767,6 +1910,8 @@ export function FirebaseProvider({ children }: { children: React.ReactNode }) {
             userEmail.split('@')[0] ||
             'Private Client'
           ).slice(0, 120);
+          const resolvedAvatar =
+            sanitizeAvatarUrl(user?.photoURL) || readLocalAvatarCache(uid);
 
           await supabase.from('profiles').upsert(
             {
@@ -1788,6 +1933,7 @@ export function FirebaseProvider({ children }: { children: React.ReactNode }) {
               phone: '',
               preferredRegions: '',
               budgetRange: '',
+              avatarUrl: resolvedAvatar,
             });
           }
         }
@@ -1801,6 +1947,8 @@ export function FirebaseProvider({ children }: { children: React.ReactNode }) {
             phone: '',
             preferredRegions: '',
             budgetRange: '',
+            avatarUrl:
+              sanitizeAvatarUrl(user?.photoURL) || readLocalAvatarCache(uid),
           });
         }
       }
@@ -2517,12 +2665,147 @@ export function FirebaseProvider({ children }: { children: React.ReactNode }) {
         phone: cleanPhone,
         preferredRegions: cleanRegions,
         budgetRange: cleanBudget,
+        avatarUrl: prev?.avatarUrl || '',
         createdAt: prev?.createdAt ?? null,
         updatedAt: toTimestampLike(new Date().toISOString()),
       }));
     },
     [uid, userEmail]
   );
+
+  const uploadProfileAvatar = useCallback(
+    async (file: File): Promise<string> => {
+      if (!uid || !userEmail) {
+        throw new Error('Please sign in to upload a profile photo.');
+      }
+      const client = assertSupabaseClient();
+      const { blob, fallbackDataUrl } = await processAvatarImageFile(file);
+
+      let finalUrl = '';
+      const objectPath = `${uid}/avatar.jpg`;
+      const { error: uploadErr } = await client.storage
+        .from('avatars')
+        .upload(objectPath, blob, {
+          upsert: true,
+          contentType: 'image/jpeg',
+          cacheControl: '3600',
+        });
+
+      if (!uploadErr) {
+        const { data } = client.storage.from('avatars').getPublicUrl(objectPath);
+        if (data?.publicUrl) {
+          finalUrl = sanitizeAvatarUrl(`${data.publicUrl}?v=${Date.now()}`);
+        }
+      }
+
+      if (!finalUrl && fallbackDataUrl) {
+        finalUrl = fallbackDataUrl;
+      }
+
+      if (!finalUrl) {
+        throw new Error(
+          uploadErr?.message ||
+            'Unable to upload profile image right now. Please try again.'
+        );
+      }
+
+      // Persist to profiles.avatar_url (gracefully ignores missing column before SQL upgrade)
+      const nowIso = new Date().toISOString();
+      const { error: profileErr } = await client
+        .from('profiles')
+        .update({
+          avatar_url: finalUrl,
+          updated_at: nowIso,
+        })
+        .eq('id', uid);
+
+      if (profileErr && !/column.*avatar_url|schema cache/i.test(profileErr.message)) {
+        // Best-effort upsert if profile row doesn't exist yet
+        await client.from('profiles').upsert(
+          {
+            id: uid,
+            email: userEmail.toLowerCase().slice(0, 160),
+            display_name: (
+              profile?.displayName ||
+              user?.displayName ||
+              userEmail.split('@')[0] ||
+              'Private Client'
+            ).slice(0, 120),
+            avatar_url: finalUrl,
+            updated_at: nowIso,
+          },
+          { onConflict: 'id' }
+        );
+      }
+
+      // Only store short HTTPS URLs in auth user_metadata so JWT tokens stay compact
+      if (/^https?:\/\//i.test(finalUrl)) {
+        await client.auth
+          .updateUser({ data: { avatar_url: finalUrl } })
+          .catch(() => {});
+      }
+
+      writeLocalAvatarCache(uid, finalUrl);
+
+      setProfile((prev) => ({
+        uid,
+        displayName:
+          prev?.displayName ||
+          user?.displayName ||
+          userEmail.split('@')[0] ||
+          'Private Client',
+        email: prev?.email || userEmail,
+        phone: prev?.phone || '',
+        preferredRegions: prev?.preferredRegions || '',
+        budgetRange: prev?.budgetRange || '',
+        avatarUrl: finalUrl,
+        createdAt: prev?.createdAt ?? null,
+        updatedAt: toTimestampLike(nowIso),
+      }));
+
+      setUser((prev) => (prev ? { ...prev, photoURL: finalUrl } : prev));
+      setAllAdminClients((prev) =>
+        prev.map((c) => (c.uid === uid ? { ...c, avatarUrl: finalUrl } : c))
+      );
+
+      return finalUrl;
+    },
+    [uid, userEmail, profile?.displayName, user?.displayName]
+  );
+
+  const removeProfileAvatar = useCallback(async (): Promise<void> => {
+    if (!uid || !userEmail) return;
+    const client = assertSupabaseClient();
+
+    await client.storage
+      .from('avatars')
+      .remove([`${uid}/avatar.jpg`])
+      .catch(() => {});
+
+    await client
+      .from('profiles')
+      .update({
+        avatar_url: '',
+        updated_at: new Date().toISOString(),
+      })
+      .eq('id', uid)
+      .then(
+        () => {},
+        () => {}
+      );
+
+    await client.auth
+      .updateUser({ data: { avatar_url: '' } })
+      .catch(() => {});
+
+    writeLocalAvatarCache(uid, '');
+
+    setProfile((prev) => (prev ? { ...prev, avatarUrl: '' } : prev));
+    setUser((prev) => (prev ? { ...prev, photoURL: null } : prev));
+    setAllAdminClients((prev) =>
+      prev.map((c) => (c.uid === uid ? { ...c, avatarUrl: '' } : c))
+    );
+  }, [uid, userEmail]);
 
   const toggleSavedProperty = useCallback(
     async (property: VelorasProperty): Promise<boolean> => {
@@ -4688,6 +4971,8 @@ export function FirebaseProvider({ children }: { children: React.ReactNode }) {
       signUpWithPassword,
       signOut,
       saveProfile,
+      uploadProfileAvatar,
+      removeProfileAvatar,
       toggleSavedProperty,
       createClientInquiry,
       updateMyInquiryMessage,
@@ -4769,6 +5054,8 @@ export function FirebaseProvider({ children }: { children: React.ReactNode }) {
       signUpWithPassword,
       signOut,
       saveProfile,
+      uploadProfileAvatar,
+      removeProfileAvatar,
       toggleSavedProperty,
       createClientInquiry,
       updateMyInquiryMessage,

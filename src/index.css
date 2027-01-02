@@ -10421,3 +10421,309 @@ body {
     padding: 16px;
   }
 }
+
+/* ============================================================================
+   USER PROFILE AVATAR UPLOAD & DISPLAY
+   ============================================================================ */
+
+.veloras-sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+.veloras-avatar-trigger.has-photo {
+  padding: 0;
+  overflow: hidden;
+  background-color: #161b4c;
+}
+
+.veloras-avatar-trigger-img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+.veloras-profile-menu-header {
+  width: 100%;
+  padding: 10px 16px 12px;
+  border: 0;
+  background: transparent;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  text-align: left;
+  cursor: pointer;
+  transition: background-color 0.14s ease;
+}
+
+.veloras-profile-menu-header:hover {
+  background-color: #f6f7fb;
+}
+
+.veloras-profile-menu-avatar {
+  width: 42px;
+  height: 42px;
+  border-radius: 50%;
+  overflow: hidden;
+  flex: 0 0 42px;
+  background-color: #161b4c;
+  color: #ffffff;
+  font-size: 14px;
+  font-weight: 700;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.veloras-profile-menu-avatar img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+.veloras-profile-menu-identity {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  gap: 2px;
+}
+
+.veloras-profile-menu-identity strong {
+  font-size: 13.5px;
+  font-weight: 700;
+  color: #161b4c;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.veloras-profile-menu-identity span {
+  font-size: 12px;
+  color: #5b6080;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* Dashboard Header Profile Chip */
+.veloras-zdash-title-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  flex-wrap: wrap;
+}
+
+.veloras-zdash-profile-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  padding: 6px 14px 6px 6px;
+  border-radius: 999px;
+  border: 1px solid rgba(22, 27, 76, 0.14);
+  background-color: #ffffff;
+  cursor: pointer;
+  transition: border-color 0.15s ease, background-color 0.15s ease;
+}
+
+.veloras-zdash-profile-chip:hover {
+  border-color: #111eb2;
+  background-color: #f8f9fc;
+}
+
+.veloras-zdash-profile-chip-avatar {
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  overflow: hidden;
+  background-color: #161b4c;
+  color: #ffffff;
+  font-size: 13px;
+  font-weight: 700;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: 0 0 36px;
+}
+
+.veloras-zdash-profile-chip-avatar img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+.veloras-zdash-profile-chip-text {
+  display: flex;
+  flex-direction: column;
+  text-align: left;
+  line-height: 1.25;
+}
+
+.veloras-zdash-profile-chip-text strong {
+  font-size: 13px;
+  font-weight: 700;
+  color: #161b4c;
+}
+
+.veloras-zdash-profile-chip-text span {
+  font-size: 11px;
+  color: #5b6080;
+}
+
+/* Account Settings Profile Photo Uploader Card */
+.veloras-avatar-uploader-card {
+  display: flex;
+  align-items: center;
+  gap: 20px;
+  padding: 18px 20px;
+  margin-bottom: 22px;
+  border-radius: 14px;
+  border: 1px solid rgba(22, 27, 76, 0.12);
+  background-color: #f8f9fc;
+}
+
+.veloras-avatar-uploader-preview-wrap {
+  flex: 0 0 auto;
+}
+
+.veloras-avatar-uploader-circle {
+  position: relative;
+  width: 84px;
+  height: 84px;
+  border-radius: 50%;
+  border: 2px solid #ffffff;
+  box-shadow: 0 4px 14px rgba(22, 27, 76, 0.14);
+  background-color: #161b4c;
+  color: #ffffff;
+  font-size: 24px;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  padding: 0;
+  cursor: pointer;
+}
+
+.veloras-avatar-uploader-circle img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+.veloras-avatar-uploader-overlay {
+  position: absolute;
+  inset: 0;
+  background-color: rgba(22, 27, 76, 0.56);
+  color: #ffffff;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  opacity: 0;
+  transition: opacity 0.16s ease;
+}
+
+.veloras-avatar-uploader-circle:hover .veloras-avatar-uploader-overlay,
+.veloras-avatar-uploader-circle:focus-visible .veloras-avatar-uploader-overlay {
+  opacity: 1;
+}
+
+.veloras-avatar-uploader-meta {
+  flex: 1 1 auto;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.veloras-avatar-uploader-meta h3 {
+  margin: 0;
+  font-size: 15px;
+  font-weight: 700;
+  color: #161b4c;
+}
+
+.veloras-avatar-uploader-meta p {
+  margin: 0;
+  font-size: 12.5px;
+  line-height: 1.5;
+  color: #5b6080;
+}
+
+.veloras-avatar-uploader-actions {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+  margin-top: 4px;
+}
+
+.veloras-avatar-uploader-actions .veloras-portal-primary-btn,
+.veloras-avatar-uploader-actions .veloras-portal-ghost-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+}
+
+.veloras-avatar-notice {
+  margin: 4px 0 0 !important;
+  font-size: 12.5px !important;
+  font-weight: 600;
+}
+
+.veloras-avatar-notice.is-success {
+  color: #0d7a47 !important;
+}
+
+.veloras-avatar-notice.is-error {
+  color: #b91c1c !important;
+}
+
+/* Admin Client Roster Avatar */
+.veloras-crm-client-identity {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 6px 0 4px;
+}
+
+.veloras-crm-client-avatar {
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  overflow: hidden;
+  flex: 0 0 34px;
+  background-color: #161b4c;
+  color: #ffffff;
+  font-size: 12px;
+  font-weight: 700;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.veloras-crm-client-avatar img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+@media (max-width: 640px) {
+  .veloras-avatar-uploader-card {
+    flex-direction: column;
+    align-items: flex-start;
+  }
+}

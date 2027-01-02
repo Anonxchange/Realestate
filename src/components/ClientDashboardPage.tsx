@@ -4,6 +4,7 @@ import {
   BellRing,
   CalendarClock,
   CalendarPlus,
+  Camera,
   CheckCircle2,
   Download,
   FileSignature,
@@ -206,6 +207,8 @@ export function ClientDashboardPage({
     unreadClientMessageCount,
     myLegalDocuments,
     saveProfile,
+    uploadProfileAvatar,
+    removeProfileAvatar,
     toggleSavedProperty,
     updateMyInquiryMessage,
     submitOffMarketNdaAndPof,
@@ -234,6 +237,81 @@ export function ClientDashboardPage({
     type: 'success' | 'error';
     text: string;
   } | null>(null);
+
+  const avatarInputRef = useRef<HTMLInputElement | null>(null);
+  const [uploadingAvatar, setUploadingAvatar] = useState(false);
+  const [removingAvatar, setRemovingAvatar] = useState(false);
+  const [avatarImgError, setAvatarImgError] = useState(false);
+  const [avatarNotice, setAvatarNotice] = useState<{
+    type: 'success' | 'error';
+    text: string;
+  } | null>(null);
+
+  const activeAvatarUrl = profile?.avatarUrl || user?.photoURL || '';
+  const profileInitials = (() => {
+    const src = (profile?.displayName || user?.displayName || '').trim();
+    if (src) {
+      const parts = src.split(/\s+/).filter(Boolean);
+      return parts.length >= 2
+        ? `${parts[0][0]}${parts[parts.length - 1][0]}`.toUpperCase()
+        : src.slice(0, 2).toUpperCase();
+    }
+    return (user?.email || 'AP').slice(0, 2).toUpperCase();
+  })();
+
+  useEffect(() => {
+    setAvatarImgError(false);
+  }, [activeAvatarUrl]);
+
+  async function handleAvatarFileChange(
+    e: React.ChangeEvent<HTMLInputElement>
+  ) {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    setAvatarNotice(null);
+    setUploadingAvatar(true);
+    try {
+      await uploadProfileAvatar(file);
+      setAvatarImgError(false);
+      setAvatarNotice({
+        type: 'success',
+        text: 'Profile photo updated.',
+      });
+    } catch (err) {
+      setAvatarNotice({
+        type: 'error',
+        text:
+          err instanceof Error
+            ? err.message
+            : 'Unable to upload profile photo right now.',
+      });
+    } finally {
+      setUploadingAvatar(false);
+      if (avatarInputRef.current) avatarInputRef.current.value = '';
+    }
+  }
+
+  async function handleRemoveAvatar() {
+    setAvatarNotice(null);
+    setRemovingAvatar(true);
+    try {
+      await removeProfileAvatar();
+      setAvatarNotice({
+        type: 'success',
+        text: 'Profile photo removed.',
+      });
+    } catch (err) {
+      setAvatarNotice({
+        type: 'error',
+        text:
+          err instanceof Error
+            ? err.message
+            : 'Unable to remove profile photo right now.',
+      });
+    } finally {
+      setRemovingAvatar(false);
+    }
+  }
 
   const pendingLegalDocs = myLegalDocuments.filter((d) => d.status === 'sent');
   const inboxAttentionCount =
@@ -711,6 +789,32 @@ export function ClientDashboardPage({
             <h1 className="veloras-zdash-page-title">
               {SECTION_TITLES[activeSection]}
             </h1>
+            {activeSection !== 'account-settings' && (
+              <button
+                type="button"
+                className="veloras-zdash-profile-chip"
+                onClick={() => onChangeSection('account-settings')}
+                title="Update profile & photo"
+              >
+                <span className="veloras-zdash-profile-chip-avatar">
+                  {activeAvatarUrl && !avatarImgError ? (
+                    <img
+                      src={activeAvatarUrl}
+                      alt={profile?.displayName || 'Profile photo'}
+                      onError={() => setAvatarImgError(true)}
+                    />
+                  ) : (
+                    profileInitials
+                  )}
+                </span>
+                <span className="veloras-zdash-profile-chip-text">
+                  <strong>
+                    {profile?.displayName || user.displayName || 'Client Account'}
+                  </strong>
+                  <span>Edit photo &amp; settings</span>
+                </span>
+              </button>
+            )}
           </div>
 
           {activeSection === 'your-home' && (
@@ -2305,6 +2409,85 @@ export function ClientDashboardPage({
                 <p className="veloras-zsettings-email">
                   Signed in as <strong>{user.email}</strong>
                 </p>
+
+                <div className="veloras-avatar-uploader-card">
+                  <div className="veloras-avatar-uploader-preview-wrap">
+                    <button
+                      type="button"
+                      className="veloras-avatar-uploader-circle"
+                      onClick={() => avatarInputRef.current?.click()}
+                      disabled={uploadingAvatar || removingAvatar}
+                      aria-label="Upload profile photo"
+                    >
+                      {activeAvatarUrl && !avatarImgError ? (
+                        <img
+                          src={activeAvatarUrl}
+                          alt={profile?.displayName || 'Profile photo'}
+                          onError={() => setAvatarImgError(true)}
+                        />
+                      ) : (
+                        <span>{profileInitials}</span>
+                      )}
+                      <span className="veloras-avatar-uploader-overlay" aria-hidden="true">
+                        <Camera size={16} />
+                      </span>
+                    </button>
+                    <input
+                      ref={avatarInputRef}
+                      type="file"
+                      accept="image/jpeg,image/png,image/webp"
+                      className="veloras-sr-only"
+                      onChange={handleAvatarFileChange}
+                    />
+                  </div>
+
+                  <div className="veloras-avatar-uploader-meta">
+                    <h3>Profile Photo</h3>
+                    <p>
+                      Displayed in your navigation bar, Client Portal, and advisor
+                      conversations. JPG, PNG, or WebP up to 8 MB.
+                    </p>
+                    <div className="veloras-avatar-uploader-actions">
+                      <button
+                        type="button"
+                        className="veloras-portal-primary-btn"
+                        disabled={uploadingAvatar || removingAvatar}
+                        onClick={() => avatarInputRef.current?.click()}
+                      >
+                        <Upload size={14} />
+                        <span>
+                          {uploadingAvatar
+                            ? 'Uploading photo...'
+                            : activeAvatarUrl
+                              ? 'Change Photo'
+                              : 'Upload Photo'}
+                        </span>
+                      </button>
+                      {activeAvatarUrl && (
+                        <button
+                          type="button"
+                          className="veloras-portal-ghost-btn"
+                          disabled={uploadingAvatar || removingAvatar}
+                          onClick={() => void handleRemoveAvatar()}
+                        >
+                          <Trash2 size={14} />
+                          <span>{removingAvatar ? 'Removing...' : 'Remove'}</span>
+                        </button>
+                      )}
+                    </div>
+                    {avatarNotice && (
+                      <p
+                        className={
+                          avatarNotice.type === 'error'
+                            ? 'veloras-avatar-notice is-error'
+                            : 'veloras-avatar-notice is-success'
+                        }
+                      >
+                        {avatarNotice.text}
+                      </p>
+                    )}
+                  </div>
+                </div>
 
                 <div className="veloras-admin-form-grid">
                   <div className="single-field-wrapper">
