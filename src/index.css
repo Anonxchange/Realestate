@@ -8750,120 +8750,139 @@ body {
 }
 
 /* ============================================================================
-   Admin POA & Legal Documents Template Studio + Email Attachments Preview
+   Dedicated POA & Legal Document Studio + Clean Email Attachments Bar
    ============================================================================ */
-.veloras-legal-composer-box {
-  margin-top: 20px;
-  padding: 20px;
-  border-radius: 16px;
-  background-color: #fafaf6;
-  border: 1px solid rgba(22, 27, 76, 0.14);
-  min-width: 0;
-  box-sizing: border-box;
+.veloras-docstudio {
+  background-color: #ffffff;
+  border: 1px solid rgba(22, 27, 76, 0.12);
+  border-radius: 18px;
+  overflow: hidden;
+  box-shadow: 0 12px 32px rgba(22, 27, 76, 0.05);
 }
 
-.veloras-legal-composer-head {
+.veloras-docstudio-header {
   display: flex;
-  align-items: flex-start;
+  align-items: center;
   justify-content: space-between;
-  gap: 14px;
+  gap: 18px;
   flex-wrap: wrap;
-  margin-bottom: 14px;
+  padding: 22px 26px;
+  border-bottom: 1px solid rgba(22, 27, 76, 0.1);
+  background-color: #ffffff;
 }
 
-.veloras-legal-composer-kicker {
-  display: inline-flex;
-  align-items: center;
-  gap: 7px;
+.veloras-docstudio-title {
   margin: 0 0 4px;
   font-family: var(--font-family--heading-font);
-  font-size: 14px;
+  font-size: 22px;
   font-weight: 700;
   color: #161b4c;
+  letter-spacing: -0.015em;
 }
 
-.veloras-legal-composer-sub {
+.veloras-docstudio-sub {
   margin: 0;
-  font-size: 12.5px;
+  font-size: 13.5px;
   line-height: 1.5;
   color: #5b6080;
 }
 
-.veloras-legal-count-badge {
-  display: inline-flex;
-  align-items: center;
-  padding: 5px 12px;
-  border-radius: 999px;
-  background-color: #161b4c;
-  color: #ffffff;
-  font-size: 11.5px;
-  font-weight: 700;
-  letter-spacing: 0.04em;
-  white-space: nowrap;
-}
-
-.veloras-legal-template-pills {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-}
-
-.veloras-legal-add-pill {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  padding: 8px 13px;
-  border-radius: 999px;
-  border: 1px solid rgba(22, 27, 76, 0.2);
-  background-color: #ffffff;
+.veloras-docstudio-sub strong {
   color: #161b4c;
-  font-size: 12.5px;
   font-weight: 600;
-  cursor: pointer;
-  transition: all 0.16s ease;
 }
 
-.veloras-legal-add-pill:hover {
-  border-color: #111eb2;
-  color: #111eb2;
-  background-color: #f3f5ff;
+.veloras-docstudio-layout {
+  display: grid;
+  grid-template-columns: 310px minmax(0, 1fr);
+  min-height: 600px;
 }
 
-.veloras-legal-doc-stack {
+/* Left Rail: Attached Queue + Template Library */
+.veloras-docstudio-rail {
+  background-color: #fafaf7;
+  border-right: 1px solid rgba(22, 27, 76, 0.1);
+  padding: 20px 18px;
   display: flex;
   flex-direction: column;
-  gap: 12px;
-  margin-top: 16px;
+  gap: 18px;
+  min-width: 0;
 }
 
-.veloras-legal-doc-card {
-  border-radius: 14px;
-  background-color: #ffffff;
-  border: 1px solid rgba(22, 27, 76, 0.14);
-  overflow: hidden;
-  transition: border-color 0.16s ease, box-shadow 0.16s ease;
+.veloras-docstudio-rail-section {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  min-width: 0;
 }
 
-.veloras-legal-doc-card.is-expanded {
-  border-color: #111eb2;
-  box-shadow: 0 8px 24px rgba(17, 30, 178, 0.08);
-}
-
-.veloras-legal-doc-card-head {
+.veloras-docstudio-rail-head {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 12px;
-  flex-wrap: wrap;
-  padding: 12px 14px;
-  background-color: #f7f8fc;
+  gap: 8px;
+  padding: 0 2px;
 }
 
-.veloras-legal-doc-toggle {
+.veloras-docstudio-rail-head h3 {
+  margin: 0;
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: #5b6080;
+}
+
+.veloras-docstudio-rail-count {
+  font-size: 12px;
+  font-weight: 700;
+  color: #161b4c;
+  font-variant-numeric: tabular-nums;
+}
+
+.veloras-docstudio-rail-empty {
+  margin: 0;
+  padding: 12px 14px;
+  border-radius: 10px;
+  border: 1px dashed rgba(22, 27, 76, 0.16);
+  background-color: #ffffff;
+  font-size: 12.5px;
+  line-height: 1.5;
+  color: #626a6e;
+}
+
+.veloras-docstudio-rail-divider {
+  height: 1px;
+  background-color: rgba(22, 27, 76, 0.09);
+}
+
+.veloras-docstudio-queue {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.veloras-docstudio-queue-item {
   display: flex;
   align-items: center;
-  gap: 10px;
-  flex: 1 1 240px;
+  gap: 6px;
+  padding: 8px 10px;
+  border-radius: 10px;
+  border: 1px solid rgba(22, 27, 76, 0.1);
+  background-color: #ffffff;
+  transition: border-color 0.15s ease, background-color 0.15s ease;
+}
+
+.veloras-docstudio-queue-item.is-selected {
+  border-color: #111eb2;
+  background-color: #f3f5ff;
+}
+
+.veloras-docstudio-queue-btn {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  flex: 1 1 auto;
   min-width: 0;
   border: 0;
   background: transparent;
@@ -8873,27 +8892,20 @@ body {
   color: #161b4c;
 }
 
-.veloras-legal-doc-icon {
-  flex: 0 0 34px;
-  width: 34px;
-  height: 34px;
-  border-radius: 10px;
-  background-color: #161b4c;
-  color: #ffffff;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
+.veloras-docstudio-queue-btn svg {
+  flex: 0 0 auto;
+  color: #111eb2;
 }
 
-.veloras-legal-doc-summary {
+.veloras-docstudio-queue-copy {
   display: flex;
   flex-direction: column;
   gap: 2px;
   min-width: 0;
 }
 
-.veloras-legal-doc-summary strong {
-  font-size: 13.5px;
+.veloras-docstudio-queue-copy strong {
+  font-size: 13px;
   font-weight: 700;
   color: #161b4c;
   overflow: hidden;
@@ -8901,40 +8913,311 @@ body {
   white-space: nowrap;
 }
 
-.veloras-legal-doc-summary span {
+.veloras-docstudio-queue-copy span {
   font-size: 11.5px;
   color: #5b6080;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+  font-variant-numeric: tabular-nums;
 }
 
-.veloras-legal-doc-head-actions {
+.veloras-docstudio-queue-del {
+  flex: 0 0 auto;
+  width: 28px;
+  height: 28px;
+  border-radius: 8px;
+  border: 1px solid transparent;
+  background: transparent;
+  color: #6b718f;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  padding: 0;
+  transition: background-color 0.15s ease, color 0.15s ease;
+}
+
+.veloras-docstudio-queue-del:hover {
+  background-color: #fef2f2;
+  color: #b91c1c;
+}
+
+.veloras-docstudio-tpl-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.veloras-docstudio-tpl-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  width: 100%;
+  padding: 10px 12px;
+  border-radius: 10px;
+  border: 1px solid rgba(22, 27, 76, 0.08);
+  background-color: #ffffff;
+  text-align: left;
+  cursor: pointer;
+  transition: border-color 0.15s ease, background-color 0.15s ease;
+}
+
+.veloras-docstudio-tpl-item:hover {
+  border-color: #111eb2;
+  background-color: #f6f8ff;
+}
+
+.veloras-docstudio-tpl-copy {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.veloras-docstudio-tpl-copy strong {
+  font-size: 13px;
+  font-weight: 600;
+  color: #161b4c;
+  line-height: 1.3;
+}
+
+.veloras-docstudio-tpl-copy span {
+  font-size: 11.5px;
+  color: #626a6e;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.veloras-docstudio-tpl-add {
+  flex: 0 0 26px;
+  width: 26px;
+  height: 26px;
+  border-radius: 7px;
+  background-color: #f1f3fa;
+  color: #161b4c;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  transition: background-color 0.15s ease, color 0.15s ease;
+}
+
+.veloras-docstudio-tpl-item:hover .veloras-docstudio-tpl-add {
+  background-color: #111eb2;
+  color: #ffffff;
+}
+
+/* Right Main Workbench */
+.veloras-docstudio-main {
+  background-color: #ffffff;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.veloras-docstudio-empty {
+  flex: 1 1 auto;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  padding: 56px 32px;
+  max-width: 560px;
+  margin: 0 auto;
+}
+
+.veloras-docstudio-empty-icon {
+  width: 52px;
+  height: 52px;
+  border-radius: 14px;
+  background-color: #f3f5ff;
+  color: #111eb2;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  margin-bottom: 16px;
+}
+
+.veloras-docstudio-empty h3 {
+  margin: 0 0 8px;
+  font-family: var(--font-family--heading-font);
+  font-size: 20px;
+  font-weight: 700;
+  color: #161b4c;
+}
+
+.veloras-docstudio-empty p {
+  margin: 0 0 22px;
+  font-size: 14px;
+  line-height: 1.6;
+  color: #5b6080;
+}
+
+.veloras-docstudio-empty-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 10px;
+}
+
+.veloras-docstudio-editor-wrap {
+  display: flex;
+  flex-direction: column;
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.veloras-docstudio-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  flex-wrap: wrap;
+  padding: 18px 24px 14px;
+}
+
+.veloras-docstudio-bar-meta {
+  min-width: 0;
+}
+
+.veloras-docstudio-bar-meta h3 {
+  margin: 0 0 3px;
+  font-size: 17px;
+  font-weight: 700;
+  color: #161b4c;
+}
+
+.veloras-docstudio-bar-meta p {
+  margin: 0;
+  font-size: 12.5px;
+  color: #5b6080;
+  font-variant-numeric: tabular-nums;
+}
+
+.veloras-docstudio-bar-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.veloras-docstudio-subbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+  padding: 0 24px 14px;
+  border-bottom: 1px solid rgba(22, 27, 76, 0.09);
+}
+
+.veloras-docstudio-subtabs {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 4px;
+  border-radius: 10px;
+  background-color: #f3f4f8;
+}
+
+.veloras-docstudio-subtab {
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  flex-wrap: wrap;
+  padding: 7px 14px;
+  border: 0;
+  border-radius: 7px;
+  background: transparent;
+  color: #4f5574;
+  font-size: 13px;
+  font-weight: 600;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background-color 0.15s ease, color 0.15s ease;
 }
 
-.veloras-legal-doc-editor {
-  padding: 16px;
-  border-top: 1px solid rgba(22, 27, 76, 0.1);
+.veloras-docstudio-subtab:hover {
+  color: #161b4c;
+}
+
+.veloras-docstudio-subtab.is-active {
   background-color: #ffffff;
+  color: #161b4c;
+  box-shadow: 0 1px 4px rgba(22, 27, 76, 0.1);
 }
 
-.veloras-legal-editor-toolbar {
+.veloras-docstudio-toast {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12.5px;
+  font-weight: 600;
+  color: #0d7a47;
+}
+
+.veloras-docstudio-pane {
+  padding: 22px 24px 24px;
   display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.veloras-docstudio-pane.is-preview {
+  background-color: #f5f5ef;
+}
+
+.veloras-docstudio-clause-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
   flex-wrap: wrap;
+}
+
+.veloras-docstudio-clause-head label {
+  margin: 0;
+  font-size: 13.5px;
+  font-weight: 700;
+  color: #161b4c;
+}
+
+.veloras-docstudio-clause-tools {
+  display: inline-flex;
+  align-items: center;
   gap: 8px;
-  margin-bottom: 14px;
-  padding-bottom: 12px;
-  border-bottom: 1px solid rgba(22, 27, 76, 0.08);
+  flex-wrap: wrap;
+}
+
+.veloras-docstudio-pane-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+  padding-top: 14px;
+  border-top: 1px solid rgba(22, 27, 76, 0.08);
+}
+
+.veloras-docstudio-pane-foot-left {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.veloras-docstudio-charcount {
+  font-size: 12px;
+  color: #626a6e;
+  font-variant-numeric: tabular-nums;
 }
 
 .veloras-legal-editor-grid {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 12px;
+  gap: 14px;
 }
 
 .veloras-legal-date-pair {
@@ -8945,24 +9228,133 @@ body {
 
 .veloras-legal-textarea {
   font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
-  font-size: 12.5px !important;
-  line-height: 1.65 !important;
-  min-height: 220px;
+  font-size: 13px !important;
+  line-height: 1.7 !important;
+  min-height: 360px;
 }
 
 .veloras-legal-checkboxes {
   display: flex;
   flex-wrap: wrap;
-  gap: 16px;
-  padding: 10px 12px;
+  gap: 18px;
+  padding: 12px 14px;
   border-radius: 10px;
-  background-color: #fafaf6;
+  background-color: #fafaf7;
   border: 1px solid rgba(22, 27, 76, 0.08);
 }
 
-/* Printable Legal Document Modal Sheet */
+/* Slim Attachment Strip & Archive Card inside Email Studio */
+.veloras-email-studio-tools {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.veloras-email-archive-card {
+  max-width: 100%;
+}
+
+.veloras-email-archive-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 14px;
+  flex-wrap: wrap;
+  margin-bottom: 18px;
+}
+
+.veloras-email-docbar {
+  margin-top: 18px;
+  padding: 14px 16px;
+  border-radius: 12px;
+  background-color: #fafaf7;
+  border: 1px solid rgba(22, 27, 76, 0.11);
+}
+
+.veloras-email-docbar-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.veloras-email-docbar-title {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 13px;
+  font-weight: 700;
+  color: #161b4c;
+}
+
+.veloras-email-docbar-empty {
+  margin: 8px 0 0;
+  font-size: 12.5px;
+  line-height: 1.5;
+  color: #5b6080;
+}
+
+.veloras-email-docbar-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin-top: 10px;
+}
+
+.veloras-email-docbar-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 9px 12px;
+  border-radius: 9px;
+  background-color: #ffffff;
+  border: 1px solid rgba(22, 27, 76, 0.09);
+}
+
+.veloras-email-docbar-meta {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.veloras-email-docbar-meta strong {
+  font-size: 13px;
+  font-weight: 600;
+  color: #161b4c;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.veloras-email-docbar-meta span {
+  font-size: 11.5px;
+  color: #5b6080;
+  font-variant-numeric: tabular-nums;
+}
+
+.veloras-email-docbar-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
+}
+
+/* Printable Legal Document Sheet */
 .veloras-legal-print-sheet {
   color: #161b4c;
+  margin: 0 auto;
+}
+
+.veloras-legal-sheet-status {
+  display: block;
+  margin-top: 4px;
+  font-size: 11px;
+  font-weight: 600;
+  color: #111eb2;
 }
 
 .veloras-legal-doc-banner {
@@ -9195,19 +9587,36 @@ body {
 
 .veloras-email-attachment-file {
   flex: 0 0 auto;
-  padding: 3px 9px;
-  border-radius: 999px;
-  background-color: #ffffff;
-  border: 1px solid rgba(17, 30, 178, 0.22);
-  color: #111eb2;
-  font-size: 10.5px;
+  font-size: 11.5px;
   font-weight: 600;
+  color: #111eb2;
   white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+
+@media (max-width: 980px) {
+  .veloras-docstudio-layout {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .veloras-docstudio-rail {
+    border-right: 0;
+    border-bottom: 1px solid rgba(22, 27, 76, 0.1);
+  }
 }
 
 @media (max-width: 760px) {
-  .veloras-legal-composer-box {
-    padding: 14px 12px;
+  .veloras-docstudio-header,
+  .veloras-docstudio-bar,
+  .veloras-docstudio-subbar,
+  .veloras-docstudio-pane {
+    padding-left: 16px;
+    padding-right: 16px;
+  }
+
+  .veloras-docstudio-subtabs {
+    width: 100%;
+    overflow-x: auto;
   }
 
   .veloras-legal-editor-grid,
@@ -9220,5 +9629,795 @@ body {
 
   .veloras-email-attachment-item {
     flex-wrap: wrap;
+  }
+}
+
+/* ============================================================================
+   AURELIAN ADVISOR INBOX, LEGAL DISPATCH DRAWER & E-SIGNATURE PAD
+   ============================================================================ */
+
+.veloras-field-span-2 {
+  grid-column: span 2;
+}
+
+/* Legal Document Studio: Dispatch for E-Sign Drawer */
+.veloras-docstudio-dispatch-bar {
+  margin: 0 24px 16px;
+  padding: 16px 18px;
+  border-radius: 12px;
+  border: 1px solid rgba(17, 30, 178, 0.22);
+  background-color: #f6f8ff;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.veloras-docstudio-dispatch-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.veloras-docstudio-dispatch-head strong {
+  font-size: 13.5px;
+  font-weight: 700;
+  color: #161b4c;
+}
+
+.veloras-docstudio-dispatch-head span {
+  font-size: 12px;
+  color: #4f5574;
+}
+
+.veloras-docstudio-dispatch-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+
+/* Legal Document Executed Status & Audit Certificate */
+.veloras-legal-sheet-status {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 10px;
+  border-radius: 6px;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  border: 1px solid rgba(180, 83, 9, 0.28);
+  background-color: #fffbeb;
+  color: #92400e;
+}
+
+.veloras-legal-sheet-status.is-signed {
+  border-color: rgba(13, 122, 71, 0.28);
+  background-color: #ecfdf5;
+  color: #065f46;
+}
+
+.veloras-legal-sheet-status.is-void {
+  border-color: rgba(185, 28, 28, 0.25);
+  background-color: #fef2f2;
+  color: #991b1b;
+}
+
+.veloras-doc-signed-capture {
+  min-height: 54px;
+  display: flex;
+  align-items: flex-end;
+  padding: 6px 0 4px;
+  border-bottom: 1.5px solid #161b4c;
+  margin-bottom: 4px;
+}
+
+.veloras-doc-signed-img {
+  max-height: 54px;
+  max-width: 100%;
+  object-fit: contain;
+  display: block;
+}
+
+.veloras-doc-signed-script {
+  font-family: 'Georgia', 'Times New Roman', serif;
+  font-style: italic;
+  font-size: 26px;
+  line-height: 1.15;
+  color: #161b4c;
+  letter-spacing: 0.01em;
+}
+
+.veloras-doc-signed-stamp {
+  margin-top: 22px;
+  padding: 16px 18px;
+  border-radius: 10px;
+  border: 1px solid rgba(13, 122, 71, 0.28);
+  background-color: #f3fbf7;
+  page-break-inside: avoid;
+}
+
+.veloras-doc-signed-stamp strong {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.07em;
+  text-transform: uppercase;
+  color: #065f46;
+  margin-bottom: 8px;
+}
+
+.veloras-doc-signed-stamp p {
+  margin: 0;
+  font-size: 12px;
+  line-height: 1.6;
+  color: #1f3b31;
+  font-variant-numeric: tabular-nums;
+}
+
+/* Interactive E-Signature Pad Panel inside Modal */
+.veloras-esign-panel {
+  margin-top: 20px;
+  padding: 22px 24px;
+  border-radius: 14px;
+  border: 1px solid rgba(22, 27, 76, 0.14);
+  background-color: #ffffff;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.veloras-esign-panel-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 14px;
+  flex-wrap: wrap;
+}
+
+.veloras-esign-panel-head h4 {
+  margin: 0 0 4px;
+  font-size: 16px;
+  font-weight: 700;
+  color: #161b4c;
+}
+
+.veloras-esign-panel-head p {
+  margin: 0;
+  font-size: 13px;
+  color: #5b6080;
+}
+
+.veloras-esign-mode-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 4px;
+  border-radius: 9px;
+  background-color: #f3f4f8;
+}
+
+.veloras-esign-mode-toggle button {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 7px 12px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: #4f5574;
+  font-size: 12.5px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background-color 0.15s ease, color 0.15s ease;
+}
+
+.veloras-esign-mode-toggle button.is-active {
+  background-color: #ffffff;
+  color: #161b4c;
+  box-shadow: 0 1px 3px rgba(22, 27, 76, 0.12);
+}
+
+.veloras-esign-fields {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 12px;
+}
+
+.veloras-esign-pad-wrap {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.veloras-esign-pad-label {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  font-size: 12.5px;
+  font-weight: 600;
+  color: #161b4c;
+}
+
+.veloras-esign-canvas {
+  width: 100%;
+  height: 150px;
+  display: block;
+  border-radius: 10px;
+  border: 1.5px dashed rgba(22, 27, 76, 0.28);
+  background-color: #fafaf7;
+  touch-action: none;
+  cursor: crosshair;
+}
+
+.veloras-esign-canvas:focus-visible {
+  outline: 2px solid #111eb2;
+  outline-offset: 2px;
+}
+
+.veloras-esign-typed-preview {
+  margin-top: 8px;
+  padding: 18px 20px;
+  border-radius: 10px;
+  border: 1px solid rgba(22, 27, 76, 0.14);
+  background-color: #fafaf7;
+  font-family: 'Georgia', 'Times New Roman', serif;
+  font-style: italic;
+  font-size: 30px;
+  line-height: 1.2;
+  color: #161b4c;
+  min-height: 76px;
+  display: flex;
+  align-items: center;
+}
+
+.veloras-esign-consent {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 12px 14px;
+  border-radius: 10px;
+  background-color: #f8f9fc;
+  border: 1px solid rgba(22, 27, 76, 0.1);
+  font-size: 12.5px;
+  line-height: 1.55;
+  color: #2c3345;
+  cursor: pointer;
+}
+
+.veloras-esign-consent input[type='checkbox'] {
+  margin-top: 3px;
+  width: 16px;
+  height: 16px;
+  accent-color: #111eb2;
+  flex: 0 0 auto;
+}
+
+.veloras-esign-actions {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.veloras-esign-success {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 14px 16px;
+  border-radius: 10px;
+  border: 1px solid rgba(13, 122, 71, 0.25);
+  background-color: #ecfdf5;
+  color: #065f46;
+  font-size: 13px;
+  font-weight: 600;
+}
+
+/* Admin Two-Pane Client Portal Inbox Workbench */
+.veloras-inbox-studio {
+  border-radius: 16px;
+  border: 1px solid rgba(22, 27, 76, 0.12);
+  background-color: #ffffff;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+}
+
+.veloras-inbox-layout {
+  display: grid;
+  grid-template-columns: 310px minmax(0, 1fr);
+  min-height: 580px;
+}
+
+.veloras-inbox-rail {
+  border-right: 1px solid rgba(22, 27, 76, 0.1);
+  background-color: #f8f9fc;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.veloras-inbox-search {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 12px 14px;
+  border-bottom: 1px solid rgba(22, 27, 76, 0.09);
+  background-color: #ffffff;
+  color: #5b6080;
+}
+
+.veloras-inbox-search input {
+  width: 100%;
+  border: 0;
+  outline: 0;
+  background: transparent;
+  font-size: 13px;
+  color: #161b4c;
+}
+
+.veloras-inbox-thread-list {
+  flex: 1 1 auto;
+  overflow-y: auto;
+  max-height: 620px;
+  display: flex;
+  flex-direction: column;
+}
+
+.veloras-inbox-thread-item {
+  width: 100%;
+  text-align: left;
+  padding: 13px 16px;
+  border: 0;
+  border-bottom: 1px solid rgba(22, 27, 76, 0.08);
+  background: transparent;
+  cursor: pointer;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  transition: background-color 0.14s ease;
+}
+
+.veloras-inbox-thread-item:hover {
+  background-color: #eef1fb;
+}
+
+.veloras-inbox-thread-item.is-selected {
+  background-color: #ffffff;
+  box-shadow: inset 3px 0 0 #111eb2;
+}
+
+.veloras-inbox-thread-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.veloras-inbox-thread-top strong {
+  font-size: 13.5px;
+  font-weight: 700;
+  color: #161b4c;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.veloras-inbox-unread-dot {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 18px;
+  height: 18px;
+  padding: 0 5px;
+  border-radius: 999px;
+  background-color: #111eb2;
+  color: #ffffff;
+  font-size: 10.5px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.veloras-inbox-time {
+  font-size: 11px;
+  color: #6b7280;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+
+.veloras-inbox-thread-email {
+  font-size: 11.5px;
+  color: #5b6080;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.veloras-inbox-thread-preview {
+  margin: 2px 0 0;
+  font-size: 12px;
+  line-height: 1.4;
+  color: #4f5574;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+.veloras-inbox-main {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  background-color: #ffffff;
+}
+
+.veloras-inbox-new-banner {
+  padding: 16px 20px;
+  border-bottom: 1px solid rgba(22, 27, 76, 0.1);
+  background-color: #f6f8ff;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.veloras-inbox-new-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.veloras-inbox-chat-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+  padding: 16px 22px;
+  border-bottom: 1px solid rgba(22, 27, 76, 0.09);
+  background-color: #ffffff;
+}
+
+.veloras-inbox-chat-head h3 {
+  margin: 0 0 2px;
+  font-size: 16px;
+  font-weight: 700;
+  color: #161b4c;
+}
+
+.veloras-inbox-chat-head p {
+  margin: 0;
+  font-size: 12.5px;
+  color: #5b6080;
+}
+
+.veloras-inbox-chat-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.veloras-inbox-empty-state,
+.veloras-inbox-empty-thread {
+  flex: 1 1 auto;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  gap: 8px;
+  padding: 44px 24px;
+  color: #5b6080;
+}
+
+.veloras-inbox-empty-state h4,
+.veloras-inbox-empty-thread h4 {
+  margin: 4px 0 0;
+  font-size: 15px;
+  font-weight: 700;
+  color: #161b4c;
+}
+
+.veloras-inbox-empty-state p,
+.veloras-inbox-empty-thread p {
+  margin: 0;
+  max-width: 420px;
+  font-size: 13px;
+  line-height: 1.55;
+}
+
+.veloras-inbox-stream {
+  flex: 1 1 auto;
+  padding: 20px 22px;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  overflow-y: auto;
+  max-height: 460px;
+  background-color: #fafaf8;
+}
+
+.veloras-inbox-bubble {
+  max-width: 82%;
+  padding: 14px 16px;
+  border-radius: 12px;
+  border: 1px solid rgba(22, 27, 76, 0.11);
+  background-color: #ffffff;
+  color: #161b4c;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  align-self: flex-start;
+}
+
+.veloras-inbox-bubble.is-outgoing {
+  align-self: flex-end;
+  background-color: #161b4c;
+  border-color: #161b4c;
+  color: #ffffff;
+}
+
+.veloras-inbox-bubble-meta {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  font-size: 11px;
+  font-weight: 600;
+  color: #5b6080;
+  font-variant-numeric: tabular-nums;
+}
+
+.veloras-inbox-bubble.is-outgoing .veloras-inbox-bubble-meta {
+  color: rgba(255, 255, 255, 0.72);
+}
+
+.veloras-inbox-bubble-subject {
+  font-size: 13.5px;
+  font-weight: 700;
+  color: inherit;
+}
+
+.veloras-inbox-bubble-prop {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 11.5px;
+  font-weight: 600;
+  color: #111eb2;
+}
+
+.veloras-inbox-bubble.is-outgoing .veloras-inbox-bubble-prop {
+  color: #c7d2fe;
+}
+
+.veloras-inbox-bubble-body {
+  margin: 0;
+  font-size: 13.5px;
+  line-height: 1.6;
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+
+.veloras-inbox-doc-attachment {
+  margin-top: 8px;
+  padding: 12px 14px;
+  border-radius: 10px;
+  border: 1px solid rgba(22, 27, 76, 0.14);
+  background-color: #f8f9fc;
+  color: #161b4c;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.veloras-inbox-bubble.is-outgoing .veloras-inbox-doc-attachment {
+  background-color: rgba(255, 255, 255, 0.1);
+  border-color: rgba(255, 255, 255, 0.22);
+  color: #ffffff;
+}
+
+.veloras-inbox-doc-attachment strong {
+  display: block;
+  font-size: 12.5px;
+  font-weight: 700;
+}
+
+.veloras-inbox-doc-attachment span {
+  display: block;
+  font-size: 11.5px;
+  opacity: 0.8;
+  font-variant-numeric: tabular-nums;
+}
+
+.veloras-inbox-composer {
+  padding: 14px 20px 18px;
+  border-top: 1px solid rgba(22, 27, 76, 0.1);
+  background-color: #ffffff;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.veloras-inbox-composer-meta {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.veloras-inbox-composer-meta input {
+  width: 100%;
+  padding: 8px 12px;
+  border-radius: 8px;
+  border: 1px solid rgba(22, 27, 76, 0.15);
+  background-color: #f8f9fc;
+  font-size: 12.5px;
+  color: #161b4c;
+}
+
+.veloras-inbox-composer-row {
+  display: flex;
+  align-items: flex-end;
+  gap: 10px;
+}
+
+.veloras-inbox-composer-row textarea {
+  flex: 1 1 auto;
+  min-height: 76px;
+  padding: 10px 12px;
+  border-radius: 10px;
+  border: 1px solid rgba(22, 27, 76, 0.18);
+  background-color: #ffffff;
+  font-size: 13.5px;
+  line-height: 1.5;
+  color: #161b4c;
+  resize: vertical;
+}
+
+.veloras-inbox-composer-row textarea:focus,
+.veloras-inbox-composer-meta input:focus {
+  outline: none;
+  border-color: #111eb2;
+  background-color: #ffffff;
+}
+
+/* Client Portal Advisor Inbox & Pending E-Sign Cards */
+.veloras-client-inbox-wrap {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+}
+
+.veloras-client-pending-docs {
+  padding: 18px 20px;
+  border-radius: 14px;
+  border: 1px solid rgba(180, 83, 9, 0.25);
+  background-color: #fffdf7;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.veloras-client-pending-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.veloras-client-pending-head h3 {
+  margin: 0 0 2px;
+  font-size: 15px;
+  font-weight: 700;
+  color: #161b4c;
+  display: flex;
+  align-items: center;
+  gap: 7px;
+}
+
+.veloras-client-pending-head p {
+  margin: 0;
+  font-size: 12.5px;
+  color: #5b6080;
+}
+
+.veloras-client-pending-list {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.veloras-client-pending-item {
+  padding: 14px 16px;
+  border-radius: 10px;
+  border: 1px solid rgba(22, 27, 76, 0.12);
+  background-color: #ffffff;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  flex-wrap: wrap;
+}
+
+.veloras-client-pending-item strong {
+  display: block;
+  font-size: 14px;
+  font-weight: 700;
+  color: #161b4c;
+}
+
+.veloras-client-pending-item p {
+  margin: 3px 0 0;
+  font-size: 12.5px;
+  color: #5b6080;
+  font-variant-numeric: tabular-nums;
+}
+
+.veloras-client-inbox-card {
+  border-radius: 16px;
+  border: 1px solid rgba(22, 27, 76, 0.12);
+  background-color: #ffffff;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+}
+
+@media (max-width: 960px) {
+  .veloras-inbox-layout {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .veloras-inbox-rail {
+    border-right: 0;
+    border-bottom: 1px solid rgba(22, 27, 76, 0.1);
+  }
+
+  .veloras-inbox-thread-list {
+    max-height: 260px;
+  }
+}
+
+@media (max-width: 760px) {
+  .veloras-field-span-2 {
+    grid-column: span 1;
+  }
+
+  .veloras-docstudio-dispatch-bar {
+    margin: 0 16px 14px;
+  }
+
+  .veloras-docstudio-dispatch-grid,
+  .veloras-inbox-new-grid,
+  .veloras-inbox-composer-meta {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .veloras-inbox-chat-head,
+  .veloras-inbox-stream,
+  .veloras-inbox-composer {
+    padding-left: 16px;
+    padding-right: 16px;
+  }
+
+  .veloras-inbox-bubble {
+    max-width: 94%;
+  }
+
+  .veloras-inbox-composer-row {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .veloras-esign-panel {
+    padding: 16px;
   }
 }

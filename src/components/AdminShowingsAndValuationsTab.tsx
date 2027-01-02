@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import {
   ArrowRight,
   CalendarClock,
+  Download,
   ExternalLink,
   FileSignature,
   Home,
@@ -21,6 +22,7 @@ import {
   type ShowingStatus,
   type ValuationStatus,
 } from '../context/FirebaseContext';
+import { downloadCsv } from '../utils/csvExport';
 import { ClosingMilestoneTracker } from './ClosingMilestoneTracker';
 import {
   ExecutedLoiPreviewModal,
@@ -174,13 +176,59 @@ export function AdminShowingsAndValuationsTab({
 
       {/* 0. Confidential Offers & Letters of Intent (LOI) */}
       <div className="veloras-admin-form-card" style={{ marginBottom: 0 }}>
-        <h2 className="veloras-form-heading" style={{ marginBottom: 14 }}>
-          <FileSignature
-            size={18}
-            style={{ display: 'inline', marginRight: 8, verticalAlign: -3 }}
-          />
-          Confidential Offers &amp; Letters of Intent ({allAdminOffers.length})
-        </h2>
+        <div className="veloras-admin-form-header" style={{ marginBottom: 14 }}>
+          <h2 className="veloras-form-heading" style={{ margin: 0 }}>
+            <FileSignature
+              size={18}
+              style={{ display: 'inline', marginRight: 8, verticalAlign: -3 }}
+            />
+            Confidential Offers &amp; Letters of Intent ({allAdminOffers.length})
+          </h2>
+          {allAdminOffers.length > 0 && (
+            <button
+              type="button"
+              className="veloras-portal-outline-btn sm"
+              onClick={() =>
+                downloadCsv(
+                  'aurelian-offers-loi',
+                  [
+                    'Reference #',
+                    'Property',
+                    'Buyer Name',
+                    'Buyer Email',
+                    'Entity',
+                    'Currency',
+                    'Offer Amount',
+                    'Earnest Deposit',
+                    'Financing',
+                    'Closing Timeline',
+                    'Status',
+                    'Closing Stage',
+                    'Signed At',
+                  ],
+                  allAdminOffers.map((o) => [
+                    o.referenceNumber,
+                    o.propertyTitle,
+                    o.buyerName,
+                    o.buyerEmail,
+                    o.buyerEntity,
+                    o.currency,
+                    o.offerAmount,
+                    o.earnestDeposit,
+                    o.financingType,
+                    o.closingTimeline,
+                    o.status,
+                    o.closingStage,
+                    o.signedAt,
+                  ])
+                )
+              }
+            >
+              <Download size={14} />
+              <span>Export Offers CSV</span>
+            </button>
+          )}
+        </div>
 
         {allAdminOffers.length === 0 ? (
           <div className="veloras-portal-empty">
@@ -422,13 +470,53 @@ export function AdminShowingsAndValuationsTab({
 
       {/* 1. Private Showings & Live Video Walkthroughs */}
       <div className="veloras-admin-form-card" style={{ marginBottom: 0 }}>
-        <h2 className="veloras-form-heading" style={{ marginBottom: 14 }}>
-          <CalendarClock
-            size={18}
-            style={{ display: 'inline', marginRight: 8, verticalAlign: -3 }}
-          />
-          Private Showings &amp; Video Tour Requests ({allAdminShowings.length})
-        </h2>
+        <div className="veloras-admin-form-header" style={{ marginBottom: 14 }}>
+          <h2 className="veloras-form-heading" style={{ margin: 0 }}>
+            <CalendarClock
+              size={18}
+              style={{ display: 'inline', marginRight: 8, verticalAlign: -3 }}
+            />
+            Private Showings &amp; Video Tour Requests ({allAdminShowings.length})
+          </h2>
+          {allAdminShowings.length > 0 && (
+            <button
+              type="button"
+              className="veloras-portal-outline-btn sm"
+              onClick={() =>
+                downloadCsv(
+                  'aurelian-showings',
+                  [
+                    'ID',
+                    'Client Name',
+                    'Client Email',
+                    'Phone',
+                    'Property',
+                    'Tour Type',
+                    'Preferred Date',
+                    'Preferred Time',
+                    'Status',
+                    'Assigned Advisor',
+                  ],
+                  allAdminShowings.map((s) => [
+                    s.id,
+                    s.clientName,
+                    s.clientEmail,
+                    s.clientPhone,
+                    s.propertyTitle,
+                    s.tourType,
+                    s.preferredDate,
+                    s.preferredTime,
+                    s.status,
+                    s.assignedAdvisor,
+                  ])
+                )
+              }
+            >
+              <Download size={14} />
+              <span>Export Showings CSV</span>
+            </button>
+          )}
+        </div>
 
         {allAdminShowings.length === 0 ? (
           <div className="veloras-portal-empty">

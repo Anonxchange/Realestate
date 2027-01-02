@@ -752,6 +752,14 @@ export function Navbar({
                           type="button"
                           role="menuitem"
                           className="veloras-profile-item"
+                          onClick={() => handleProfileSectionClick('inbox')}
+                        >
+                          Advisor Inbox &amp; E-Sign
+                        </button>
+                        <button
+                          type="button"
+                          role="menuitem"
+                          className="veloras-profile-item"
                           onClick={() => handleProfileSectionClick('your-team')}
                         >
                           Your team

@@ -909,12 +909,160 @@ create policy "saved_searches_delete_owner_or_admin" on public.saved_searches
     or user_id = auth.uid()
   );
 
--- Enable Realtime on offers, site_settings, and saved_searches
+-- ============================================================================
+-- 16. Client Portal Inbox & Direct Advisory Messages
+-- ============================================================================
+create table if not exists public.portal_messages (
+  id text primary key check (char_length(id) between 1 and 120),
+  client_uid uuid references auth.users (id) on delete set null,
+  client_email text not null check (char_length(client_email) between 3 and 160),
+  client_name text not null default 'Private Client' check (char_length(client_name) <= 140),
+  sender_role text not null check (sender_role in ('admin', 'client')),
+  sender_name text not null default 'Aurelian Advisory' check (char_length(sender_name) <= 140),
+  sender_email text not null default '' check (char_length(sender_email) <= 160),
+  subject text not null default '' check (char_length(subject) <= 200),
+  body text not null check (char_length(body) between 1 and 6000),
+  property_title text not null default '' check (char_length(property_title) <= 180),
+  linked_doc_id text not null default '' check (char_length(linked_doc_id) <= 120),
+  read_by_client boolean not null default false,
+  read_by_admin boolean not null default false,
+  created_at timestamptz not null default now()
+);
+
+create index if not exists idx_portal_messages_client_email on public.portal_messages (lower(client_email), created_at desc);
+create index if not exists idx_portal_messages_client_uid on public.portal_messages (client_uid, created_at desc);
+create index if not exists idx_portal_messages_created on public.portal_messages (created_at desc);
+
+alter table public.portal_messages enable row level security;
+
+drop policy if exists "portal_messages_select_owner_or_admin" on public.portal_messages;
+create policy "portal_messages_select_owner_or_admin" on public.portal_messages
+  for select using (
+    public.is_veloras_admin()
+    or (auth.uid() is not null and (
+      client_uid = auth.uid()
+      or lower(client_email) = lower(coalesce(auth.jwt() ->> 'email', ''))
+    ))
+  );
+
+drop policy if exists "portal_messages_insert_admin" on public.portal_messages;
+create policy "portal_messages_insert_admin" on public.portal_messages
+  for insert with check (public.is_veloras_admin());
+
+drop policy if exists "portal_messages_insert_client" on public.portal_messages;
+create policy "portal_messages_insert_client" on public.portal_messages
+  for insert with check (
+    auth.uid() is not null
+    and sender_role = 'client'
+    and (
+      client_uid = auth.uid()
+      or lower(client_email) = lower(coalesce(auth.jwt() ->> 'email', ''))
+    )
+  );
+
+drop policy if exists "portal_messages_update_admin" on public.portal_messages;
+create policy "portal_messages_update_admin" on public.portal_messages
+  for update using (public.is_veloras_admin()) with check (public.is_veloras_admin());
+
+drop policy if exists "portal_messages_update_client_read" on public.portal_messages;
+create policy "portal_messages_update_client_read" on public.portal_messages
+  for update using (
+    auth.uid() is not null
+    and (
+      client_uid = auth.uid()
+      or lower(client_email) = lower(coalesce(auth.jwt() ->> 'email', ''))
+    )
+  ) with check (
+    auth.uid() is not null
+    and read_by_client = true
+  );
+
+drop policy if exists "portal_messages_delete_admin" on public.portal_messages;
+create policy "portal_messages_delete_admin" on public.portal_messages
+  for delete using (public.is_veloras_admin());
+
+-- ============================================================================
+-- 17. Dispatched POA & Legal Documents (E-Signature Execution Ledger)
+-- ============================================================================
+create table if not exists public.legal_documents (
+  id text primary key check (char_length(id) between 1 and 120),
+  doc_number text not null check (char_length(doc_number) between 2 and 80),
+  type_id text not null check (char_length(type_id) between 2 and 60),
+  title text not null check (char_length(title) between 2 and 200),
+  subtitle text not null default '' check (char_length(subtitle) <= 240),
+  client_uid uuid references auth.users (id) on delete set null,
+  client_email text not null check (char_length(client_email) between 3 and 160),
+  principal_name text not null check (char_length(principal_name) between 2 and 160),
+  agent_or_counterparty text not null default '' check (char_length(agent_or_counterparty) <= 180),
+  property_reference text not null default '' check (char_length(property_reference) <= 220),
+  jurisdiction text not null default '' check (char_length(jurisdiction) <= 180),
+  effective_date text not null default '' check (char_length(effective_date) <= 40),
+  expiration_date text not null default '' check (char_length(expiration_date) <= 40),
+  monetary_terms text not null default '' check (char_length(monetary_terms) <= 200),
+  body text not null check (char_length(body) between 10 and 24000),
+  include_witness_block boolean not null default true,
+  include_notary_block boolean not null default true,
+  status text not null default 'sent' check (status in ('sent', 'signed', 'void')),
+  signature_mode text not null default '' check (signature_mode in ('', 'drawn', 'typed')),
+  signature_data text not null default '' check (char_length(signature_data) <= 200000),
+  signer_name text not null default '' check (char_length(signer_name) <= 160),
+  signed_at timestamptz,
+  sent_by_email text not null default '' check (char_length(sent_by_email) <= 160),
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now()
+);
+
+create index if not exists idx_legal_documents_client_email on public.legal_documents (lower(client_email), created_at desc);
+create index if not exists idx_legal_documents_client_uid on public.legal_documents (client_uid, created_at desc);
+create index if not exists idx_legal_documents_status on public.legal_documents (status, created_at desc);
+
+alter table public.legal_documents enable row level security;
+
+drop policy if exists "legal_documents_select_owner_or_admin" on public.legal_documents;
+create policy "legal_documents_select_owner_or_admin" on public.legal_documents
+  for select using (
+    public.is_veloras_admin()
+    or (auth.uid() is not null and (
+      client_uid = auth.uid()
+      or lower(client_email) = lower(coalesce(auth.jwt() ->> 'email', ''))
+    ))
+  );
+
+drop policy if exists "legal_documents_insert_admin" on public.legal_documents;
+create policy "legal_documents_insert_admin" on public.legal_documents
+  for insert with check (public.is_veloras_admin());
+
+drop policy if exists "legal_documents_update_admin" on public.legal_documents;
+create policy "legal_documents_update_admin" on public.legal_documents
+  for update using (public.is_veloras_admin()) with check (public.is_veloras_admin());
+
+drop policy if exists "legal_documents_client_sign" on public.legal_documents;
+create policy "legal_documents_client_sign" on public.legal_documents
+  for update using (
+    auth.uid() is not null
+    and status = 'sent'
+    and (
+      client_uid = auth.uid()
+      or lower(client_email) = lower(coalesce(auth.jwt() ->> 'email', ''))
+    )
+  ) with check (
+    auth.uid() is not null
+    and status = 'signed'
+    and signature_mode in ('drawn', 'typed')
+    and char_length(signature_data) > 0
+    and char_length(signer_name) >= 2
+  );
+
+drop policy if exists "legal_documents_delete_admin" on public.legal_documents;
+create policy "legal_documents_delete_admin" on public.legal_documents
+  for delete using (public.is_veloras_admin());
+
+-- Enable Realtime on offers, site_settings, saved_searches, portal_messages, and legal_documents
 do $$
 declare
   tbl text;
 begin
-  foreach tbl in array array['offers', 'site_settings', 'saved_searches']
+  foreach tbl in array array['offers', 'site_settings', 'saved_searches', 'portal_messages', 'legal_documents']
   loop
     if not exists (
       select 1
@@ -928,7 +1076,3 @@ begin
   end loop;
 end
 $$;
-
-
-
-

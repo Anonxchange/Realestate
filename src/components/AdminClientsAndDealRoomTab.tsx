@@ -5,6 +5,7 @@ import {
   Download,
   FolderLock,
   Mail,
+  MessageSquare,
   Search,
   ShieldCheck,
   Trash2,
@@ -16,6 +17,7 @@ import {
   useFirebase,
   type PofStatus,
 } from '../context/FirebaseContext';
+import { downloadCsv } from '../utils/csvExport';
 
 interface AdminClientsAndDealRoomTabProps {
   onComposeEmail: (prefill: {
@@ -25,10 +27,12 @@ interface AdminClientsAndDealRoomTabProps {
     message: string;
     template?: 'private_advisory' | 'private_viewing' | 'off_market_dossier' | 'official_receipt';
   }) => void;
+  onMessageClientInbox?: (client: { email: string; name: string }) => void;
 }
 
 export function AdminClientsAndDealRoomTab({
   onComposeEmail,
+  onMessageClientInbox,
 }: AdminClientsAndDealRoomTabProps) {
   const {
     allAdminClients,
@@ -211,15 +215,52 @@ export function AdminClientsAndDealRoomTab({
               status, and share documents directly to any client&apos;s Deal Room.
             </p>
           </div>
-          <div className="veloras-admin-search-wrap" style={{ maxWidth: 320 }}>
-            <Search size={15} />
-            <input
-              type="text"
-              className="veloras-admin-search-input"
-              placeholder="Search client name, email, market..."
-              value={search}
-              onChange={(e) => setSearch(e.target.value)}
-            />
+          <div className="veloras-admin-row-actions">
+            {filteredClients.length > 0 && (
+              <button
+                type="button"
+                className="veloras-portal-outline-btn sm"
+                onClick={() =>
+                  downloadCsv(
+                    'aurelian-clients',
+                    [
+                      'Name',
+                      'Email',
+                      'Phone',
+                      'Preferred Regions',
+                      'Budget Range',
+                      'NDA Signed',
+                      'POF Status',
+                    ],
+                    filteredClients.map((c) => {
+                      const nda = ndaByUserId.get(c.uid);
+                      return [
+                        c.displayName,
+                        c.email,
+                        c.phone,
+                        c.preferredRegions,
+                        c.budgetRange,
+                        nda?.ndaAccepted ? 'Yes' : 'No',
+                        nda?.pofStatus || 'none',
+                      ];
+                    })
+                  )
+                }
+              >
+                <Download size={14} />
+                <span>Export CSV</span>
+              </button>
+            )}
+            <div className="veloras-admin-search-wrap" style={{ maxWidth: 320 }}>
+              <Search size={15} />
+              <input
+                type="text"
+                className="veloras-admin-search-input"
+                placeholder="Search client name, email, market..."
+                value={search}
+                onChange={(e) => setSearch(e.target.value)}
+              />
+            </div>
           </div>
         </div>
 
@@ -358,6 +399,22 @@ export function AdminClientsAndDealRoomTab({
                       <FolderLock size={13} />
                       <span>Share Doc</span>
                     </button>
+
+                    {onMessageClientInbox && (
+                      <button
+                        type="button"
+                        className="veloras-portal-outline-btn sm"
+                        onClick={() =>
+                          onMessageClientInbox({
+                            email: client.email,
+                            name: client.displayName,
+                          })
+                        }
+                      >
+                        <MessageSquare size={13} />
+                        <span>Message Inbox</span>
+                      </button>
+                    )}
 
                     <button
                       type="button"

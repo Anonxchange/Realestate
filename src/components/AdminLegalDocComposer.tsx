@@ -1,17 +1,28 @@
 import React, { useEffect, useState } from 'react';
 import {
-  ChevronDown,
-  ChevronUp,
+  ArrowRight,
+  Ban,
+  Check,
+  CheckCircle2,
   Copy,
+  Eye,
   FileCheck2,
-  FilePlus2,
+  FileSignature,
   FileText,
+  Mail,
+  Plus,
   Printer,
   RotateCcw,
+  Send,
   ShieldCheck,
+  SlidersHorizontal,
   Trash2,
   X,
 } from 'lucide-react';
+import {
+  useFirebase,
+  type SentLegalDocumentRecord,
+} from '../context/FirebaseContext';
 import {
   LEGAL_DOCUMENT_TEMPLATES,
   createDocumentFromTemplate,
@@ -20,40 +31,291 @@ import {
   type LegalDocumentTypeId,
 } from '../data/legalDocumentTemplates';
 import { BrandLogo } from './BrandLogo';
+import { LegalDocumentSignModal } from './LegalDocumentSignModal';
+
+type DocWorkbenchTab = 'details' | 'clauses' | 'preview';
 
 interface AdminLegalDocComposerProps {
   documents: AttachedLegalDocument[];
   onChange: React.Dispatch<React.SetStateAction<AttachedLegalDocument[]>>;
+  selectedDocId?: string | null;
+  onSelectDocId?: (id: string | null) => void;
   recipientName: string;
   recipientEmail: string;
   propertyTitle: string;
   advisorName: string;
   onUseLegalEmailCopy?: (doc: AttachedLegalDocument) => void;
+  onProceedToEmail?: () => void;
+}
+
+function LegalLetterheadSheet({
+  doc,
+  recipientName,
+  propertyTitle,
+  printableId,
+}: {
+  doc: AttachedLegalDocument;
+  recipientName: string;
+  propertyTitle: string;
+  printableId?: string;
+}) {
+  return (
+    <article
+      className="veloras-receipt-sheet veloras-legal-print-sheet"
+      id={printableId}
+    >
+      <header className="veloras-receipt-letterhead">
+        <div>
+          <BrandLogo variant="nav" />
+          <p className="veloras-receipt-brand-sub" style={{ marginTop: 8 }}>
+            Private Real Estate Advisory &amp; Transaction Desk · US · UK ·
+            Canada
+          </p>
+        </div>
+        <div className="veloras-receipt-number-block">
+          <span className="veloras-receipt-number-label">Document Ref</span>
+          <strong className="veloras-receipt-number-val">{doc.docNumber}</strong>
+          <span className="veloras-legal-sheet-status">
+            Draft for Execution
+          </span>
+        </div>
+      </header>
+
+      <div className="veloras-receipt-body">
+        <div className="veloras-legal-doc-banner">
+          <h2>{doc.title}</h2>
+          {doc.subtitle && <p>{doc.subtitle}</p>}
+        </div>
+
+        <div className="veloras-legal-meta-grid">
+          <div>
+            <span>Principal / Client</span>
+            <strong>
+              {doc.principalName ||
+                recipientName ||
+                '[Principal Full Legal Name]'}
+            </strong>
+          </div>
+          <div>
+            <span>
+              {doc.typeId === 'poa'
+                ? 'Attorney-in-Fact / Agent'
+                : 'Representing Advisor / Party'}
+            </span>
+            <strong>
+              {doc.agentOrCounterparty || 'Aurelian Private Advisory Desk'}
+            </strong>
+          </div>
+          <div>
+            <span>Subject Property</span>
+            <strong>
+              {doc.propertyReference || propertyTitle || '[Property Address]'}
+            </strong>
+          </div>
+          <div>
+            <span>Governing Jurisdiction</span>
+            <strong>{doc.jurisdiction}</strong>
+          </div>
+          <div>
+            <span>Effective Date</span>
+            <strong>{doc.effectiveDate || 'Upon Execution'}</strong>
+          </div>
+          {doc.expirationDate && (
+            <div>
+              <span>Expiration Date</span>
+              <strong>{doc.expirationDate}</strong>
+            </div>
+          )}
+          {doc.monetaryTerms && (
+            <div>
+              <span>Financial Terms</span>
+              <strong>{doc.monetaryTerms}</strong>
+            </div>
+          )}
+        </div>
+
+        <div className="veloras-legal-print-body">
+          {doc.body
+            .split(/\n{2,}/)
+            .filter(Boolean)
+            .map((para, idx) => {
+              const trimmed = para.trim();
+              const isHeading =
+                trimmed.length < 90 &&
+                !trimmed.includes('\n') &&
+                /^[0-9A-Z\s.,&/():'-]+$/.test(trimmed);
+              if (isHeading) {
+                return <h4 key={idx}>{trimmed}</h4>;
+              }
+              return (
+                <p key={idx}>
+                  {trimmed.split('\n').map((line, lIdx, arr) => (
+                    <React.Fragment key={lIdx}>
+                      {line}
+                      {lIdx < arr.length - 1 && <br />}
+                    </React.Fragment>
+                  ))}
+                </p>
+              );
+            })}
+        </div>
+
+        <div className="veloras-legal-sig-grid">
+          <div className="veloras-legal-sig-box">
+            <span>Principal / Client</span>
+            <div className="veloras-legal-sig-line" />
+            <strong>
+              {doc.principalName ||
+                recipientName ||
+                'Principal / Client Signature'}
+            </strong>
+            <span>Signature &amp; Date</span>
+          </div>
+          <div className="veloras-legal-sig-box">
+            <span>Authorized Signatory</span>
+            <div className="veloras-legal-sig-line" />
+            <strong>
+              {doc.agentOrCounterparty ||
+                'Attorney-in-Fact / Authorized Representative'}
+            </strong>
+            <span>Accepted &amp; Acknowledged · Date</span>
+          </div>
+        </div>
+
+        {doc.includeWitnessBlock && (
+          <div className="veloras-legal-sig-grid is-witness">
+            <div className="veloras-legal-sig-box">
+              <span>Witness #1</span>
+              <div className="veloras-legal-sig-line" />
+              <strong>Signature &amp; Printed Name</strong>
+              <span>Date &amp; Residence</span>
+            </div>
+            <div className="veloras-legal-sig-box">
+              <span>Witness #2</span>
+              <div className="veloras-legal-sig-line" />
+              <strong>Signature &amp; Printed Name</strong>
+              <span>Date &amp; Residence</span>
+            </div>
+          </div>
+        )}
+
+        {doc.includeNotaryBlock && (
+          <div className="veloras-legal-notary-box">
+            <p className="veloras-legal-notary-title">
+              Notary Public Acknowledgment
+            </p>
+            <p>
+              Jurisdiction of {doc.jurisdiction}. On this _____ day of
+              __________________, 20____, before me personally appeared{' '}
+              <strong>
+                {doc.principalName ||
+                  recipientName ||
+                  '___________________________'}
+              </strong>
+              , known to me (or satisfactorily proven) to be the individual
+              described in and who executed the foregoing instrument, and
+              acknowledged that they executed the same as their free act and
+              deed.
+            </p>
+            <div className="veloras-legal-notary-lines">
+              <div>
+                <div className="veloras-legal-sig-line" />
+                <span>Notary Public Signature</span>
+              </div>
+              <div>
+                <div className="veloras-legal-sig-line" />
+                <span>Commission Expiration &amp; Official Seal</span>
+              </div>
+            </div>
+          </div>
+        )}
+
+        <p className="veloras-legal-disclaimer">
+          Prepared for transaction coordination through Aurelian Private Estates
+          Advisory. Parties are advised to have independent legal counsel review
+          jurisdiction-specific execution and notarization requirements prior to
+          signing.
+        </p>
+      </div>
+    </article>
+  );
 }
 
 export function AdminLegalDocComposer({
   documents,
   onChange,
+  selectedDocId,
+  onSelectDocId,
   recipientName,
   recipientEmail,
   propertyTitle,
   advisorName,
   onUseLegalEmailCopy,
+  onProceedToEmail,
 }: AdminLegalDocComposerProps) {
-  const [expandedId, setExpandedId] = useState<string | null>(null);
-  const [previewDoc, setPreviewDoc] = useState<AttachedLegalDocument | null>(
-    null
+  const {
+    allAdminClients,
+    allAdminLegalDocuments,
+    dispatchLegalDocumentToClient,
+    voidAdminLegalDocument,
+  } = useFirebase();
+
+  const [internalSelectedId, setInternalSelectedId] = useState<string | null>(
+    documents[0]?.id ?? null
   );
-  const [copiedId, setCopiedId] = useState<string | null>(null);
+  const [editorTab, setEditorTab] = useState<DocWorkbenchTab>('details');
+  const [printModalDoc, setPrintModalDoc] =
+    useState<AttachedLegalDocument | null>(null);
+  const [statusNotice, setStatusNotice] = useState<string | null>(null);
+  const [dispatchDrawerOpen, setDispatchDrawerOpen] = useState(false);
+  const [dispatchEmail, setDispatchEmail] = useState(recipientEmail);
+  const [dispatchNote, setDispatchNote] = useState('');
+  const [dispatching, setDispatching] = useState(false);
+  const [dispatchError, setDispatchError] = useState('');
+  const [inspectSentDoc, setInspectSentDoc] =
+    useState<SentLegalDocumentRecord | null>(null);
 
   useEffect(() => {
-    if (!previewDoc) return;
+    if (recipientEmail && !dispatchEmail) {
+      setDispatchEmail(recipientEmail);
+    }
+  }, [recipientEmail, dispatchEmail]);
+
+  const activeId =
+    selectedDocId !== undefined ? selectedDocId : internalSelectedId;
+
+  const setActiveId = (id: string | null) => {
+    if (onSelectDocId) {
+      onSelectDocId(id);
+    } else {
+      setInternalSelectedId(id);
+    }
+  };
+
+  const activeDoc =
+    documents.find((d) => d.id === activeId) || documents[0] || null;
+
+  useEffect(() => {
+    if (!activeId && documents.length > 0) {
+      setActiveId(documents[0].id);
+    }
+  }, [activeId, documents]);
+
+  useEffect(() => {
+    if (!printModalDoc) return;
     const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') setPreviewDoc(null);
+      if (e.key === 'Escape') setPrintModalDoc(null);
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [previewDoc]);
+  }, [printModalDoc]);
+
+  function flashNotice(text: string) {
+    setStatusNotice(text);
+    window.setTimeout(() => {
+      setStatusNotice((prev) => (prev === text ? null : prev));
+    }, 2400);
+  }
 
   function handleAddDocument(typeId: LegalDocumentTypeId) {
     const newDoc = createDocumentFromTemplate(typeId, {
@@ -64,13 +326,12 @@ export function AdminLegalDocComposer({
         typeId === 'poa' ? '' : advisorName || 'Aurelian Private Advisory Desk',
     });
     onChange((prev) => [...prev, newDoc]);
-    setExpandedId(newDoc.id);
+    setActiveId(newDoc.id);
+    setEditorTab('details');
+    flashNotice(`Added ${newDoc.title} to email package.`);
   }
 
-  function handleUpdateDoc(
-    id: string,
-    patch: Partial<AttachedLegalDocument>
-  ) {
+  function handleUpdateDoc(id: string, patch: Partial<AttachedLegalDocument>) {
     onChange((prev) =>
       prev.map((doc) => (doc.id === id ? { ...doc, ...patch } : doc))
     );
@@ -89,6 +350,7 @@ export function AdminLegalDocComposer({
       monetaryTerms: doc.monetaryTerms,
     });
     handleUpdateDoc(doc.id, { body: rebuilt });
+    flashNotice('Updated clauses from current form fields.');
   }
 
   function handleSyncFromEmail(doc: AttachedLegalDocument) {
@@ -112,12 +374,18 @@ export function AdminLegalDocComposer({
       propertyReference: nextProperty,
       body: rebuilt,
     });
+    flashNotice('Synced client & property details from Email Studio.');
   }
 
   function handleRemoveDoc(id: string) {
-    onChange((prev) => prev.filter((d) => d.id !== id));
-    if (expandedId === id) setExpandedId(null);
-    if (previewDoc?.id === id) setPreviewDoc(null);
+    const remaining = documents.filter((d) => d.id !== id);
+    onChange(remaining);
+    if (activeDoc?.id === id) {
+      setActiveId(remaining[0]?.id ?? null);
+    }
+    if (printModalDoc?.id === id) {
+      setPrintModalDoc(null);
+    }
   }
 
   function handleCopyDocumentText(doc: AttachedLegalDocument) {
@@ -131,385 +399,797 @@ export function AdminLegalDocComposer({
     ].join('\n');
     if (navigator.clipboard) {
       void navigator.clipboard.writeText(fullText);
-      setCopiedId(doc.id);
-      window.setTimeout(() => setCopiedId(null), 2000);
+      flashNotice('Copied full document text to clipboard.');
+    }
+  }
+
+  async function handleDispatchToClientInbox(e: React.FormEvent) {
+    e.preventDefault();
+    if (!activeDoc) return;
+    setDispatchError('');
+    const targetEmail = (
+      dispatchEmail.trim() ||
+      activeDoc.principalEmail ||
+      recipientEmail
+    )
+      .trim()
+      .toLowerCase();
+    if (!targetEmail || !targetEmail.includes('@')) {
+      setDispatchError('Enter a valid client email address.');
+      return;
+    }
+    setDispatching(true);
+    try {
+      await dispatchLegalDocumentToClient({
+        docNumber: activeDoc.docNumber,
+        typeId: activeDoc.typeId,
+        title: activeDoc.title,
+        subtitle: activeDoc.subtitle,
+        clientEmail: targetEmail,
+        principalName:
+          activeDoc.principalName ||
+          recipientName ||
+          targetEmail.split('@')[0],
+        agentOrCounterparty:
+          activeDoc.agentOrCounterparty ||
+          advisorName ||
+          'Aurelian Private Advisory Desk',
+        propertyReference: activeDoc.propertyReference || propertyTitle,
+        jurisdiction: activeDoc.jurisdiction,
+        effectiveDate: activeDoc.effectiveDate,
+        expirationDate: activeDoc.expirationDate,
+        monetaryTerms: activeDoc.monetaryTerms,
+        body: activeDoc.body,
+        includeWitnessBlock: activeDoc.includeWitnessBlock,
+        includeNotaryBlock: activeDoc.includeNotaryBlock,
+        notifyMessage: dispatchNote.trim() || undefined,
+      });
+      setDispatchDrawerOpen(false);
+      setDispatchNote('');
+      flashNotice(`Dispatched to ${targetEmail}'s Client Inbox for e-signature.`);
+    } catch (err) {
+      setDispatchError(
+        err instanceof Error ? err.message : 'Unable to dispatch document.'
+      );
+    } finally {
+      setDispatching(false);
     }
   }
 
   return (
-    <div className="veloras-legal-composer-box">
-      <div className="veloras-legal-composer-head">
+    <div className="veloras-docstudio">
+      {/* Clean Studio Top Header */}
+      <div className="veloras-docstudio-header">
         <div>
-          <p className="veloras-legal-composer-kicker">
-            <FileCheck2 size={14} />
-            <span>Editable Legal Document Package (Attached to Main Email)</span>
-          </p>
-          <p className="veloras-legal-composer-sub">
-            Add a Power of Attorney (POA), Off-Market NDA, Letter of Intent, Buyer
-            Mandate, POF/KYC Attestation, or Escrow Authorization. Edit any clause
-            right here — attached files are delivered automatically alongside your
-            email.
+          <h2 className="veloras-docstudio-title">
+            Power of Attorney &amp; Legal Document Studio
+          </h2>
+          <p className="veloras-docstudio-sub">
+            Prepare editable legal instruments on Aurelian letterhead. Every
+            staged document attaches automatically to your outbound email.
+            {recipientEmail.trim() && (
+              <>
+                {' '}
+                · Linked recipient:{' '}
+                <strong>
+                  {recipientName.trim()
+                    ? `${recipientName.trim()} (${recipientEmail.trim()})`
+                    : recipientEmail.trim()}
+                </strong>
+              </>
+            )}
           </p>
         </div>
-        {documents.length > 0 && (
-          <span className="veloras-legal-count-badge">
-            {documents.length} {documents.length === 1 ? 'Document' : 'Documents'}{' '}
-            Attached
-          </span>
+
+        {onProceedToEmail && (
+          <button
+            type="button"
+            className="veloras-portal-primary-btn"
+            onClick={onProceedToEmail}
+          >
+            <Mail size={15} />
+            <span>
+              {documents.length > 0
+                ? `Continue to Email (${documents.length} Attached)`
+                : 'Open Email Studio'}
+            </span>
+            <ArrowRight size={15} />
+          </button>
         )}
       </div>
 
-      {/* Quick-Add Legal Document Template Pills */}
-      <div
-        className="veloras-legal-template-pills"
-        aria-label="Add legal document template"
-      >
-        {LEGAL_DOCUMENT_TEMPLATES.map((tpl) => (
-          <button
-            key={tpl.id}
-            type="button"
-            className="veloras-legal-add-pill"
-            onClick={() => handleAddDocument(tpl.id)}
-          >
-            <FilePlus2 size={13} />
-            <span>+ {tpl.shortLabel}</span>
-          </button>
-        ))}
-      </div>
+      {/* Two-Pane Professional Workbench */}
+      <div className="veloras-docstudio-layout">
+        {/* Left Rail: Attached Queue + Template Library */}
+        <aside
+          className="veloras-docstudio-rail"
+          aria-label="Legal document templates and attached drafts"
+        >
+          {/* Active Package Queue */}
+          <div className="veloras-docstudio-rail-section">
+            <div className="veloras-docstudio-rail-head">
+              <h3>Attached to Email</h3>
+              <span className="veloras-docstudio-rail-count">
+                {documents.length}
+              </span>
+            </div>
 
-      {/* Attached & Editable Documents List */}
-      {documents.length > 0 && (
-        <div className="veloras-legal-doc-stack">
-          {documents.map((doc) => {
-            const isExpanded = expandedId === doc.id;
-            const tplMeta = getLegalDocumentTemplate(doc.typeId);
-            return (
-              <div
-                key={doc.id}
-                className={`veloras-legal-doc-card${
-                  isExpanded ? ' is-expanded' : ''
-                }`}
-              >
-                <div className="veloras-legal-doc-card-head">
+            {documents.length === 0 ? (
+              <p className="veloras-docstudio-rail-empty">
+                No documents attached yet. Select any template below to begin.
+              </p>
+            ) : (
+              <div className="veloras-docstudio-queue">
+                {documents.map((doc) => {
+                  const selected = activeDoc?.id === doc.id;
+                  const tplMeta = getLegalDocumentTemplate(doc.typeId);
+                  return (
+                    <div
+                      key={doc.id}
+                      className={`veloras-docstudio-queue-item${
+                        selected ? ' is-selected' : ''
+                      }`}
+                    >
+                      <button
+                        type="button"
+                        className="veloras-docstudio-queue-btn"
+                        onClick={() => setActiveId(doc.id)}
+                      >
+                        <FileText size={15} />
+                        <div className="veloras-docstudio-queue-copy">
+                          <strong>{doc.title}</strong>
+                          <span>
+                            {doc.docNumber} · {tplMeta.shortLabel}
+                          </span>
+                        </div>
+                      </button>
+                      <button
+                        type="button"
+                        className="veloras-docstudio-queue-del"
+                        onClick={() => handleRemoveDoc(doc.id)}
+                        aria-label={`Remove ${doc.title}`}
+                        title="Remove from email"
+                      >
+                        <Trash2 size={13} />
+                      </button>
+                    </div>
+                  );
+                })}
+              </div>
+            )}
+          </div>
+
+          <div className="veloras-docstudio-rail-divider" />
+
+          {/* Clean Structured Template Library */}
+          <div className="veloras-docstudio-rail-section">
+            <div className="veloras-docstudio-rail-head">
+              <h3>Template Library</h3>
+              <span className="veloras-docstudio-rail-count">
+                {LEGAL_DOCUMENT_TEMPLATES.length}
+              </span>
+            </div>
+            <div className="veloras-docstudio-tpl-list">
+              {LEGAL_DOCUMENT_TEMPLATES.map((tpl) => (
+                <button
+                  key={tpl.id}
+                  type="button"
+                  className="veloras-docstudio-tpl-item"
+                  onClick={() => handleAddDocument(tpl.id)}
+                >
+                  <div className="veloras-docstudio-tpl-copy">
+                    <strong>{tpl.shortLabel}</strong>
+                    <span>{tpl.subtitle}</span>
+                  </div>
+                  <span className="veloras-docstudio-tpl-add" aria-hidden="true">
+                    <Plus size={14} />
+                  </span>
+                </button>
+              ))}
+            </div>
+          </div>
+
+          <div className="veloras-docstudio-rail-divider" />
+
+          {/* Live Sent & Signed E-Signature Ledger */}
+          <div className="veloras-docstudio-rail-section">
+            <div className="veloras-docstudio-rail-head">
+              <h3>Sent for E-Signature</h3>
+              <span className="veloras-docstudio-rail-count">
+                {allAdminLegalDocuments.length}
+              </span>
+            </div>
+            {allAdminLegalDocuments.length === 0 ? (
+              <p className="veloras-docstudio-rail-empty">
+                Dispatched POAs &amp; legal instruments appear here with live
+                client signature status.
+              </p>
+            ) : (
+              <div className="veloras-docstudio-queue">
+                {allAdminLegalDocuments.slice(0, 12).map((sentDoc) => (
+                  <div
+                    key={sentDoc.id}
+                    className="veloras-docstudio-queue-item"
+                  >
+                    <button
+                      type="button"
+                      className="veloras-docstudio-queue-btn"
+                      onClick={() => setInspectSentDoc(sentDoc)}
+                    >
+                      {sentDoc.status === 'signed' ? (
+                        <CheckCircle2 size={15} style={{ color: '#0f766e' }} />
+                      ) : (
+                        <FileSignature size={15} />
+                      )}
+                      <div className="veloras-docstudio-queue-copy">
+                        <strong>{sentDoc.title}</strong>
+                        <span>
+                          {sentDoc.principalName} ·{' '}
+                          {sentDoc.status === 'signed'
+                            ? 'Signed'
+                            : sentDoc.status === 'void'
+                              ? 'Void'
+                              : 'Pending Sign'}
+                        </span>
+                      </div>
+                    </button>
+                    {sentDoc.status === 'sent' && (
+                      <button
+                        type="button"
+                        className="veloras-docstudio-queue-del"
+                        title="Void document"
+                        aria-label={`Void ${sentDoc.title}`}
+                        onClick={() => void voidAdminLegalDocument(sentDoc.id)}
+                      >
+                        <Ban size={13} />
+                      </button>
+                    )}
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+        </aside>
+
+        {/* Right Main Workbench */}
+        <section className="veloras-docstudio-main">
+          {!activeDoc ? (
+            <div className="veloras-docstudio-empty">
+              <div className="veloras-docstudio-empty-icon">
+                <FileCheck2 size={24} />
+              </div>
+              <h3>Create a Formal Legal Instrument</h3>
+              <p>
+                Choose a template from the library on the left or start
+                immediately with one of our most-used advisory documents. You
+                can edit all parties, dates, and clauses, print to PDF, and send
+                it right alongside your main email.
+              </p>
+              <div className="veloras-docstudio-empty-actions">
+                <button
+                  type="button"
+                  className="veloras-portal-primary-btn"
+                  onClick={() => handleAddDocument('poa')}
+                >
+                  <Plus size={15} />
+                  <span>New Power of Attorney (POA)</span>
+                </button>
+                <button
+                  type="button"
+                  className="veloras-portal-outline-btn"
+                  onClick={() => handleAddDocument('nda')}
+                >
+                  <Plus size={15} />
+                  <span>New Off-Market NDA</span>
+                </button>
+                <button
+                  type="button"
+                  className="veloras-portal-outline-btn"
+                  onClick={() => handleAddDocument('loi')}
+                >
+                  <Plus size={15} />
+                  <span>New Letter of Intent</span>
+                </button>
+              </div>
+            </div>
+          ) : (
+            <div className="veloras-docstudio-editor-wrap">
+              {/* Document Header + Segmented View Tabs */}
+              <div className="veloras-docstudio-bar">
+                <div className="veloras-docstudio-bar-meta">
+                  <h3>{activeDoc.title}</h3>
+                  <p>
+                    {activeDoc.docNumber} ·{' '}
+                    {activeDoc.principalName ||
+                      recipientName ||
+                      'Principal TBD'}{' '}
+                    · {activeDoc.jurisdiction}
+                  </p>
+                </div>
+
+                <div className="veloras-docstudio-bar-actions">
                   <button
                     type="button"
-                    className="veloras-legal-doc-toggle"
-                    onClick={() =>
-                      setExpandedId((prev) => (prev === doc.id ? null : doc.id))
-                    }
-                    aria-expanded={isExpanded}
+                    className="veloras-portal-primary-btn sm"
+                    onClick={() => {
+                      setDispatchEmail(
+                        activeDoc.principalEmail || recipientEmail || ''
+                      );
+                      setDispatchError('');
+                      setDispatchDrawerOpen((prev) => !prev);
+                    }}
                   >
-                    <FileText size={16} className="veloras-legal-doc-icon" />
-                    <div className="veloras-legal-doc-summary">
-                      <strong>{doc.title}</strong>
-                      <span>
-                        {doc.docNumber} · {tplMeta.shortLabel} ·{' '}
-                        {doc.principalName || recipientName || 'Principal TBD'}
-                      </span>
-                    </div>
-                    {isExpanded ? (
-                      <ChevronUp size={16} />
-                    ) : (
-                      <ChevronDown size={16} />
-                    )}
+                    <FileSignature size={13} />
+                    <span>Send for E-Sign</span>
                   </button>
-
-                  <div className="veloras-legal-doc-head-actions">
+                  {onUseLegalEmailCopy && (
                     <button
                       type="button"
                       className="veloras-portal-outline-btn sm"
-                      onClick={() => setPreviewDoc(doc)}
-                      title="Preview formal document and print PDF"
+                      onClick={() => onUseLegalEmailCopy(activeDoc)}
                     >
-                      <Printer size={13} />
-                      <span>Preview / PDF</span>
+                      <Mail size={13} />
+                      <span>Attach to Email</span>
                     </button>
+                  )}
+                  <button
+                    type="button"
+                    className="veloras-portal-outline-btn sm"
+                    onClick={() => setPrintModalDoc(activeDoc)}
+                  >
+                    <Printer size={13} />
+                    <span>Print / PDF</span>
+                  </button>
+                </div>
+              </div>
+
+              {dispatchDrawerOpen && (
+                <form
+                  className="veloras-docstudio-dispatch-bar"
+                  onSubmit={handleDispatchToClientInbox}
+                >
+                  <div className="veloras-docstudio-dispatch-head">
+                    <strong>
+                      Dispatch &ldquo;{activeDoc.title}&rdquo; to Client Portal
+                      Inbox for E-Signature
+                    </strong>
                     <button
                       type="button"
-                      className="veloras-portal-danger-btn sm"
-                      onClick={() => handleRemoveDoc(doc.id)}
-                      aria-label={`Remove ${doc.title}`}
+                      className="veloras-docstudio-queue-del"
+                      aria-label="Close dispatch panel"
+                      onClick={() => setDispatchDrawerOpen(false)}
                     >
-                      <Trash2 size={13} />
+                      <X size={14} />
+                    </button>
+                  </div>
+                  <div className="veloras-docstudio-dispatch-grid">
+                    <div className="single-field-wrapper">
+                      <label htmlFor="dispatch-client-email">
+                        Client Portal Email *
+                      </label>
+                      <input
+                        id="dispatch-client-email"
+                        type="email"
+                        list="aurelian-registered-clients"
+                        required
+                        className="form-field w-input"
+                        placeholder="client@domain.com"
+                        value={dispatchEmail}
+                        onChange={(e) => setDispatchEmail(e.target.value)}
+                      />
+                      <datalist id="aurelian-registered-clients">
+                        {allAdminClients.map((c) => (
+                          <option
+                            key={c.uid}
+                            value={c.email}
+                            label={c.displayName}
+                          />
+                        ))}
+                      </datalist>
+                    </div>
+                    <div className="single-field-wrapper">
+                      <label htmlFor="dispatch-client-note">
+                        Inbox Note (optional)
+                      </label>
+                      <input
+                        id="dispatch-client-note"
+                        type="text"
+                        maxLength={400}
+                        className="form-field w-input"
+                        placeholder="e.g. Please review Section 2 and sign prior to Thursday closing."
+                        value={dispatchNote}
+                        onChange={(e) => setDispatchNote(e.target.value)}
+                      />
+                    </div>
+                    <button
+                      type="submit"
+                      className="veloras-portal-primary-btn sm"
+                      disabled={dispatching}
+                    >
+                      <Send size={13} />
+                      <span>
+                        {dispatching ? 'Dispatching...' : 'Dispatch to Inbox'}
+                      </span>
+                    </button>
+                  </div>
+                  {dispatchError && (
+                    <p className="veloras-portal-error" role="alert">
+                      {dispatchError}
+                    </p>
+                  )}
+                </form>
+              )}
+
+              {/* Clean Segmented Sub-Tabs for the Active Document */}
+              <div className="veloras-docstudio-subbar">
+                <div
+                  className="veloras-docstudio-subtabs"
+                  role="tablist"
+                  aria-label="Document editor sections"
+                >
+                  <button
+                    type="button"
+                    role="tab"
+                    aria-selected={editorTab === 'details'}
+                    className={`veloras-docstudio-subtab${
+                      editorTab === 'details' ? ' is-active' : ''
+                    }`}
+                    onClick={() => setEditorTab('details')}
+                  >
+                    <SlidersHorizontal size={14} />
+                    <span>Details &amp; Parties</span>
+                  </button>
+                  <button
+                    type="button"
+                    role="tab"
+                    aria-selected={editorTab === 'clauses'}
+                    className={`veloras-docstudio-subtab${
+                      editorTab === 'clauses' ? ' is-active' : ''
+                    }`}
+                    onClick={() => setEditorTab('clauses')}
+                  >
+                    <FileText size={14} />
+                    <span>Edit Legal Clauses</span>
+                  </button>
+                  <button
+                    type="button"
+                    role="tab"
+                    aria-selected={editorTab === 'preview'}
+                    className={`veloras-docstudio-subtab${
+                      editorTab === 'preview' ? ' is-active' : ''
+                    }`}
+                    onClick={() => setEditorTab('preview')}
+                  >
+                    <Eye size={14} />
+                    <span>Letterhead Preview</span>
+                  </button>
+                </div>
+
+                {statusNotice && (
+                  <span className="veloras-docstudio-toast" role="status">
+                    <Check size={13} />
+                    <span>{statusNotice}</span>
+                  </span>
+                )}
+              </div>
+
+              {/* Sub-tab 1: Details & Parties */}
+              {editorTab === 'details' && (
+                <div className="veloras-docstudio-pane">
+                  <div className="veloras-legal-editor-grid">
+                    <div className="single-field-wrapper">
+                      <label htmlFor={`doc-title-${activeDoc.id}`}>
+                        Document Title *
+                      </label>
+                      <input
+                        id={`doc-title-${activeDoc.id}`}
+                        type="text"
+                        className="form-field w-input"
+                        maxLength={180}
+                        value={activeDoc.title}
+                        onChange={(e) =>
+                          handleUpdateDoc(activeDoc.id, {
+                            title: e.target.value,
+                          })
+                        }
+                      />
+                    </div>
+
+                    <div className="single-field-wrapper">
+                      <label htmlFor={`doc-num-${activeDoc.id}`}>
+                        Document Reference #
+                      </label>
+                      <input
+                        id={`doc-num-${activeDoc.id}`}
+                        type="text"
+                        className="form-field w-input"
+                        maxLength={60}
+                        value={activeDoc.docNumber}
+                        onChange={(e) =>
+                          handleUpdateDoc(activeDoc.id, {
+                            docNumber: e.target.value,
+                          })
+                        }
+                      />
+                    </div>
+
+                    <div className="single-field-wrapper">
+                      <label htmlFor={`doc-principal-${activeDoc.id}`}>
+                        Principal / Client Legal Name
+                      </label>
+                      <input
+                        id={`doc-principal-${activeDoc.id}`}
+                        type="text"
+                        className="form-field w-input"
+                        placeholder="e.g. Alexander Sterling"
+                        maxLength={140}
+                        value={activeDoc.principalName}
+                        onChange={(e) =>
+                          handleUpdateDoc(activeDoc.id, {
+                            principalName: e.target.value,
+                          })
+                        }
+                      />
+                    </div>
+
+                    <div className="single-field-wrapper">
+                      <label htmlFor={`doc-agent-${activeDoc.id}`}>
+                        {activeDoc.typeId === 'poa'
+                          ? 'Attorney-in-Fact / Appointed Agent'
+                          : activeDoc.typeId === 'escrow_instructions'
+                            ? 'Escrow Holder / Solicitor'
+                            : 'Advisor / Counterparty Representative'}
+                      </label>
+                      <input
+                        id={`doc-agent-${activeDoc.id}`}
+                        type="text"
+                        className="form-field w-input"
+                        placeholder={
+                          activeDoc.typeId === 'poa'
+                            ? 'Full Legal Name or Representing Law Firm'
+                            : 'Aurelian Private Advisory Desk'
+                        }
+                        maxLength={160}
+                        value={activeDoc.agentOrCounterparty}
+                        onChange={(e) =>
+                          handleUpdateDoc(activeDoc.id, {
+                            agentOrCounterparty: e.target.value,
+                          })
+                        }
+                      />
+                    </div>
+
+                    <div className="single-field-wrapper">
+                      <label htmlFor={`doc-prop-${activeDoc.id}`}>
+                        Subject Property / Estate Reference
+                      </label>
+                      <input
+                        id={`doc-prop-${activeDoc.id}`}
+                        type="text"
+                        className="form-field w-input"
+                        placeholder="Villa in Bel Air, Los Angeles"
+                        maxLength={180}
+                        value={activeDoc.propertyReference}
+                        onChange={(e) =>
+                          handleUpdateDoc(activeDoc.id, {
+                            propertyReference: e.target.value,
+                          })
+                        }
+                      />
+                    </div>
+
+                    <div className="single-field-wrapper">
+                      <label htmlFor={`doc-money-${activeDoc.id}`}>
+                        Transaction Value / Deposit Terms
+                      </label>
+                      <input
+                        id={`doc-money-${activeDoc.id}`}
+                        type="text"
+                        className="form-field w-input"
+                        placeholder="$12,500,000 USD / £8,200,000 GBP"
+                        maxLength={100}
+                        value={activeDoc.monetaryTerms}
+                        onChange={(e) =>
+                          handleUpdateDoc(activeDoc.id, {
+                            monetaryTerms: e.target.value,
+                          })
+                        }
+                      />
+                    </div>
+
+                    <div className="single-field-wrapper">
+                      <label htmlFor={`doc-jur-${activeDoc.id}`}>
+                        Governing Jurisdiction
+                      </label>
+                      <input
+                        id={`doc-jur-${activeDoc.id}`}
+                        type="text"
+                        className="form-field w-input"
+                        maxLength={140}
+                        value={activeDoc.jurisdiction}
+                        onChange={(e) =>
+                          handleUpdateDoc(activeDoc.id, {
+                            jurisdiction: e.target.value,
+                          })
+                        }
+                      />
+                    </div>
+
+                    <div className="veloras-legal-date-pair">
+                      <div className="single-field-wrapper">
+                        <label htmlFor={`doc-eff-${activeDoc.id}`}>
+                          Effective Date
+                        </label>
+                        <input
+                          id={`doc-eff-${activeDoc.id}`}
+                          type="date"
+                          className="form-field w-input"
+                          value={activeDoc.effectiveDate}
+                          onChange={(e) =>
+                            handleUpdateDoc(activeDoc.id, {
+                              effectiveDate: e.target.value,
+                            })
+                          }
+                        />
+                      </div>
+                      <div className="single-field-wrapper">
+                        <label htmlFor={`doc-exp-${activeDoc.id}`}>
+                          Expiration Date
+                        </label>
+                        <input
+                          id={`doc-exp-${activeDoc.id}`}
+                          type="date"
+                          className="form-field w-input"
+                          value={activeDoc.expirationDate}
+                          onChange={(e) =>
+                            handleUpdateDoc(activeDoc.id, {
+                              expirationDate: e.target.value,
+                            })
+                          }
+                        />
+                      </div>
+                    </div>
+
+                    <div className="single-field-wrapper full">
+                      <div className="veloras-legal-checkboxes">
+                        <label className="veloras-email-cta-checkbox">
+                          <input
+                            type="checkbox"
+                            checked={activeDoc.includeWitnessBlock}
+                            onChange={(e) =>
+                              handleUpdateDoc(activeDoc.id, {
+                                includeWitnessBlock: e.target.checked,
+                              })
+                            }
+                          />
+                          <span>Include Witness Signature Block</span>
+                        </label>
+                        <label className="veloras-email-cta-checkbox">
+                          <input
+                            type="checkbox"
+                            checked={activeDoc.includeNotaryBlock}
+                            onChange={(e) =>
+                              handleUpdateDoc(activeDoc.id, {
+                                includeNotaryBlock: e.target.checked,
+                              })
+                            }
+                          />
+                          <span>Include Notary Public Acknowledgment Block</span>
+                        </label>
+                      </div>
+                    </div>
+                  </div>
+
+                  <div className="veloras-docstudio-pane-foot">
+                    <div className="veloras-docstudio-pane-foot-left">
+                      <button
+                        type="button"
+                        className="veloras-portal-outline-btn sm"
+                        onClick={() => handleSyncFromEmail(activeDoc)}
+                      >
+                        <RotateCcw size={13} />
+                        <span>Sync from Email Draft</span>
+                      </button>
+                      <button
+                        type="button"
+                        className="veloras-portal-outline-btn sm"
+                        onClick={() => handleRegenerateBody(activeDoc)}
+                      >
+                        <RotateCcw size={13} />
+                        <span>Apply Fields to Clauses</span>
+                      </button>
+                    </div>
+                    <button
+                      type="button"
+                      className="veloras-portal-outline-btn sm"
+                      onClick={() => setEditorTab('clauses')}
+                    >
+                      <span>Edit Legal Clauses</span>
+                      <ArrowRight size={13} />
                     </button>
                   </div>
                 </div>
+              )}
 
-                {isExpanded && (
-                  <div className="veloras-legal-doc-editor">
-                    <div className="veloras-legal-editor-toolbar">
+              {/* Sub-tab 2: Full Editable Clauses */}
+              {editorTab === 'clauses' && (
+                <div className="veloras-docstudio-pane">
+                  <div className="veloras-docstudio-clause-head">
+                    <label htmlFor={`doc-body-${activeDoc.id}`}>
+                      Full Editable Legal Clauses &amp; Terms
+                    </label>
+                    <div className="veloras-docstudio-clause-tools">
                       <button
                         type="button"
                         className="veloras-portal-outline-btn sm"
-                        onClick={() => handleSyncFromEmail(doc)}
+                        onClick={() => handleRegenerateBody(activeDoc)}
                       >
                         <RotateCcw size={12} />
-                        <span>Sync Client &amp; Property from Email</span>
+                        <span>Rebuild from Fields</span>
                       </button>
                       <button
                         type="button"
                         className="veloras-portal-outline-btn sm"
-                        onClick={() => handleRegenerateBody(doc)}
-                      >
-                        <RotateCcw size={12} />
-                        <span>Rebuild Clauses from Fields</span>
-                      </button>
-                      {onUseLegalEmailCopy && (
-                        <button
-                          type="button"
-                          className="veloras-portal-outline-btn sm"
-                          onClick={() => onUseLegalEmailCopy(doc)}
-                        >
-                          <FileCheck2 size={12} />
-                          <span>Fill Cover Email Copy</span>
-                        </button>
-                      )}
-                      <button
-                        type="button"
-                        className="veloras-portal-outline-btn sm"
-                        onClick={() => handleCopyDocumentText(doc)}
+                        onClick={() => handleCopyDocumentText(activeDoc)}
                       >
                         <Copy size={12} />
-                        <span>
-                          {copiedId === doc.id ? 'Copied!' : 'Copy Text'}
-                        </span>
+                        <span>Copy Text</span>
                       </button>
                     </div>
-
-                    <div className="veloras-legal-editor-grid">
-                      <div className="single-field-wrapper">
-                        <label htmlFor={`doc-title-${doc.id}`}>
-                          Document Title *
-                        </label>
-                        <input
-                          id={`doc-title-${doc.id}`}
-                          type="text"
-                          className="form-field w-input"
-                          maxLength={180}
-                          value={doc.title}
-                          onChange={(e) =>
-                            handleUpdateDoc(doc.id, { title: e.target.value })
-                          }
-                        />
-                      </div>
-
-                      <div className="single-field-wrapper">
-                        <label htmlFor={`doc-num-${doc.id}`}>
-                          Document Reference #
-                        </label>
-                        <input
-                          id={`doc-num-${doc.id}`}
-                          type="text"
-                          className="form-field w-input"
-                          maxLength={60}
-                          value={doc.docNumber}
-                          onChange={(e) =>
-                            handleUpdateDoc(doc.id, {
-                              docNumber: e.target.value,
-                            })
-                          }
-                        />
-                      </div>
-
-                      <div className="single-field-wrapper">
-                        <label htmlFor={`doc-principal-${doc.id}`}>
-                          Principal / Client Legal Name
-                        </label>
-                        <input
-                          id={`doc-principal-${doc.id}`}
-                          type="text"
-                          className="form-field w-input"
-                          placeholder="e.g. Alexander Sterling"
-                          maxLength={140}
-                          value={doc.principalName}
-                          onChange={(e) =>
-                            handleUpdateDoc(doc.id, {
-                              principalName: e.target.value,
-                            })
-                          }
-                        />
-                      </div>
-
-                      <div className="single-field-wrapper">
-                        <label htmlFor={`doc-agent-${doc.id}`}>
-                          {doc.typeId === 'poa'
-                            ? 'Attorney-in-Fact / Appointed Agent'
-                            : doc.typeId === 'escrow_instructions'
-                              ? 'Escrow Holder / Solicitor'
-                              : 'Advisor / Counterparty Representative'}
-                        </label>
-                        <input
-                          id={`doc-agent-${doc.id}`}
-                          type="text"
-                          className="form-field w-input"
-                          placeholder={
-                            doc.typeId === 'poa'
-                              ? 'Full Legal Name or Representing Law Firm'
-                              : 'Aurelian Private Advisory Desk'
-                          }
-                          maxLength={160}
-                          value={doc.agentOrCounterparty}
-                          onChange={(e) =>
-                            handleUpdateDoc(doc.id, {
-                              agentOrCounterparty: e.target.value,
-                            })
-                          }
-                        />
-                      </div>
-
-                      <div className="single-field-wrapper">
-                        <label htmlFor={`doc-prop-${doc.id}`}>
-                          Subject Property / Estate Reference
-                        </label>
-                        <input
-                          id={`doc-prop-${doc.id}`}
-                          type="text"
-                          className="form-field w-input"
-                          placeholder="Villa in Bel Air, Los Angeles"
-                          maxLength={180}
-                          value={doc.propertyReference}
-                          onChange={(e) =>
-                            handleUpdateDoc(doc.id, {
-                              propertyReference: e.target.value,
-                            })
-                          }
-                        />
-                      </div>
-
-                      <div className="single-field-wrapper">
-                        <label htmlFor={`doc-money-${doc.id}`}>
-                          Transaction Value / Deposit Terms
-                        </label>
-                        <input
-                          id={`doc-money-${doc.id}`}
-                          type="text"
-                          className="form-field w-input"
-                          placeholder="$12,500,000 USD / £8,200,000 GBP"
-                          maxLength={100}
-                          value={doc.monetaryTerms}
-                          onChange={(e) =>
-                            handleUpdateDoc(doc.id, {
-                              monetaryTerms: e.target.value,
-                            })
-                          }
-                        />
-                      </div>
-
-                      <div className="single-field-wrapper">
-                        <label htmlFor={`doc-jur-${doc.id}`}>
-                          Governing Jurisdiction
-                        </label>
-                        <input
-                          id={`doc-jur-${doc.id}`}
-                          type="text"
-                          className="form-field w-input"
-                          maxLength={140}
-                          value={doc.jurisdiction}
-                          onChange={(e) =>
-                            handleUpdateDoc(doc.id, {
-                              jurisdiction: e.target.value,
-                            })
-                          }
-                        />
-                      </div>
-
-                      <div className="veloras-legal-date-pair">
-                        <div className="single-field-wrapper">
-                          <label htmlFor={`doc-eff-${doc.id}`}>
-                            Effective Date
-                          </label>
-                          <input
-                            id={`doc-eff-${doc.id}`}
-                            type="date"
-                            className="form-field w-input"
-                            value={doc.effectiveDate}
-                            onChange={(e) =>
-                              handleUpdateDoc(doc.id, {
-                                effectiveDate: e.target.value,
-                              })
-                            }
-                          />
-                        </div>
-                        <div className="single-field-wrapper">
-                          <label htmlFor={`doc-exp-${doc.id}`}>
-                            Expiration Date
-                          </label>
-                          <input
-                            id={`doc-exp-${doc.id}`}
-                            type="date"
-                            className="form-field w-input"
-                            value={doc.expirationDate}
-                            onChange={(e) =>
-                              handleUpdateDoc(doc.id, {
-                                expirationDate: e.target.value,
-                              })
-                            }
-                          />
-                        </div>
-                      </div>
-
-                      <div className="single-field-wrapper full">
-                        <label htmlFor={`doc-body-${doc.id}`}>
-                          Full Editable Document Clauses &amp; Legal Text *
-                        </label>
-                        <textarea
-                          id={`doc-body-${doc.id}`}
-                          rows={11}
-                          maxLength={12000}
-                          className="form-field message w-input veloras-legal-textarea"
-                          value={doc.body}
-                          onChange={(e) =>
-                            handleUpdateDoc(doc.id, { body: e.target.value })
-                          }
-                        />
-                      </div>
-
-                      <div className="single-field-wrapper full">
-                        <div className="veloras-legal-checkboxes">
-                          <label className="veloras-email-cta-checkbox">
-                            <input
-                              type="checkbox"
-                              checked={doc.includeWitnessBlock}
-                              onChange={(e) =>
-                                handleUpdateDoc(doc.id, {
-                                  includeWitnessBlock: e.target.checked,
-                                })
-                              }
-                            />
-                            <span>Include Witness Signature Block</span>
-                          </label>
-                          <label className="veloras-email-cta-checkbox">
-                            <input
-                              type="checkbox"
-                              checked={doc.includeNotaryBlock}
-                              onChange={(e) =>
-                                handleUpdateDoc(doc.id, {
-                                  includeNotaryBlock: e.target.checked,
-                                })
-                              }
-                            />
-                            <span>Include Notary Public Acknowledgment Block</span>
-                          </label>
-                        </div>
-                      </div>
-                    </div>
                   </div>
-                )}
-              </div>
-            );
-          })}
-        </div>
-      )}
 
-      {/* Printable Formal Legal Document Preview Modal */}
-      {previewDoc && (
+                  <textarea
+                    id={`doc-body-${activeDoc.id}`}
+                    rows={17}
+                    maxLength={12000}
+                    className="form-field message w-input veloras-legal-textarea"
+                    value={activeDoc.body}
+                    onChange={(e) =>
+                      handleUpdateDoc(activeDoc.id, { body: e.target.value })
+                    }
+                  />
+
+                  <div className="veloras-docstudio-pane-foot">
+                    <span className="veloras-docstudio-charcount">
+                      {activeDoc.body.length.toLocaleString()} / 12,000
+                      characters
+                    </span>
+                    <button
+                      type="button"
+                      className="veloras-portal-outline-btn sm"
+                      onClick={() => setEditorTab('preview')}
+                    >
+                      <Eye size={13} />
+                      <span>Preview Formal Letterhead</span>
+                    </button>
+                  </div>
+                </div>
+              )}
+
+              {/* Sub-tab 3: Inline Formal Letterhead Preview */}
+              {editorTab === 'preview' && (
+                <div className="veloras-docstudio-pane is-preview">
+                  <LegalLetterheadSheet
+                    doc={activeDoc}
+                    recipientName={recipientName}
+                    propertyTitle={propertyTitle}
+                  />
+                </div>
+              )}
+            </div>
+          )}
+        </section>
+      </div>
+
+      {/* Printable Formal Legal Document Modal (for 1-click Print / Save PDF) */}
+      {printModalDoc && (
         <div
           className="veloras-receipt-backdrop"
           role="dialog"
           aria-modal="true"
-          aria-label={`Document preview: ${previewDoc.title}`}
+          aria-label={`Printable document: ${printModalDoc.title}`}
           onClick={(e) => {
-            if (e.target === e.currentTarget) setPreviewDoc(null);
+            if (e.target === e.currentTarget) setPrintModalDoc(null);
           }}
         >
           <div className="veloras-receipt-modal-shell">
@@ -517,7 +1197,7 @@ export function AdminLegalDocComposer({
               <div className="veloras-receipt-toolbar-left">
                 <ShieldCheck size={18} />
                 <span>
-                  Aurelian Legal Instrument · {previewDoc.docNumber}
+                  Aurelian Legal Instrument · {printModalDoc.docNumber}
                 </span>
               </div>
               <div className="veloras-receipt-toolbar-actions">
@@ -533,189 +1213,29 @@ export function AdminLegalDocComposer({
                   type="button"
                   className="veloras-receipt-close-btn"
                   aria-label="Close document preview"
-                  onClick={() => setPreviewDoc(null)}
+                  onClick={() => setPrintModalDoc(null)}
                 >
                   <X size={18} />
                 </button>
               </div>
             </div>
 
-            <article
-              className="veloras-receipt-sheet veloras-legal-print-sheet"
-              id="veloras-printable-receipt"
-            >
-              <header className="veloras-receipt-letterhead">
-                <div>
-                  <BrandLogo variant="nav" />
-                  <p
-                    className="veloras-receipt-brand-sub"
-                    style={{ marginTop: 8 }}
-                  >
-                    Private Real Estate Advisory &amp; Transaction Desk · US · UK
-                    · Canada
-                  </p>
-                </div>
-                <div className="veloras-receipt-number-block">
-                  <span className="veloras-receipt-number-label">
-                    DOCUMENT REF.
-                  </span>
-                  <strong className="veloras-receipt-number-val">
-                    {previewDoc.docNumber}
-                  </strong>
-                  <span className="veloras-receipt-status-pill is-issued">
-                    Draft for Execution
-                  </span>
-                </div>
-              </header>
-
-              <div className="veloras-receipt-body">
-                <div className="veloras-legal-doc-banner">
-                  <h1>{previewDoc.title}</h1>
-                  {previewDoc.subtitle && <p>{previewDoc.subtitle}</p>}
-                </div>
-
-                <div className="veloras-legal-meta-grid">
-                  <div>
-                    <span>Principal / Client</span>
-                    <strong>
-                      {previewDoc.principalName ||
-                        recipientName ||
-                        '[Principal Full Legal Name]'}
-                    </strong>
-                  </div>
-                  <div>
-                    <span>
-                      {previewDoc.typeId === 'poa'
-                        ? 'Attorney-in-Fact / Agent'
-                        : 'Representing Advisor / Party'}
-                    </span>
-                    <strong>
-                      {previewDoc.agentOrCounterparty ||
-                        'Aurelian Private Advisory Desk'}
-                    </strong>
-                  </div>
-                  <div>
-                    <span>Subject Property</span>
-                    <strong>
-                      {previewDoc.propertyReference ||
-                        propertyTitle ||
-                        '[Property Address]'}
-                    </strong>
-                  </div>
-                  <div>
-                    <span>Governing Jurisdiction</span>
-                    <strong>{previewDoc.jurisdiction}</strong>
-                  </div>
-                  <div>
-                    <span>Effective Date</span>
-                    <strong>{previewDoc.effectiveDate || 'Upon Execution'}</strong>
-                  </div>
-                  {previewDoc.expirationDate && (
-                    <div>
-                      <span>Expiration Date</span>
-                      <strong>{previewDoc.expirationDate}</strong>
-                    </div>
-                  )}
-                  {previewDoc.monetaryTerms && (
-                    <div>
-                      <span>Financial Terms</span>
-                      <strong>{previewDoc.monetaryTerms}</strong>
-                    </div>
-                  )}
-                </div>
-
-                <div className="veloras-legal-print-body">
-                  {previewDoc.body
-                    .split(/\n{2,}/)
-                    .filter(Boolean)
-                    .map((para, idx) => (
-                      <p key={idx}>
-                        {para.split('\n').map((line, lIdx, arr) => (
-                          <React.Fragment key={lIdx}>
-                            {line}
-                            {lIdx < arr.length - 1 && <br />}
-                          </React.Fragment>
-                        ))}
-                      </p>
-                    ))}
-                </div>
-
-                <div className="veloras-legal-sig-grid">
-                  <div className="veloras-legal-sig-box">
-                    <div className="veloras-legal-sig-line" />
-                    <strong>
-                      {previewDoc.principalName ||
-                        recipientName ||
-                        'Principal / Client Signature'}
-                    </strong>
-                    <span>Principal Signature &amp; Date</span>
-                  </div>
-                  <div className="veloras-legal-sig-box">
-                    <div className="veloras-legal-sig-line" />
-                    <strong>
-                      {previewDoc.agentOrCounterparty ||
-                        'Attorney-in-Fact / Authorized Representative'}
-                    </strong>
-                    <span>Accepted &amp; Acknowledged Signature &amp; Date</span>
-                  </div>
-                </div>
-
-                {previewDoc.includeWitnessBlock && (
-                  <div className="veloras-legal-sig-grid is-witness">
-                    <div className="veloras-legal-sig-box">
-                      <div className="veloras-legal-sig-line" />
-                      <strong>Witness 1 — Signature &amp; Printed Name</strong>
-                      <span>Date &amp; Residence</span>
-                    </div>
-                    <div className="veloras-legal-sig-box">
-                      <div className="veloras-legal-sig-line" />
-                      <strong>Witness 2 — Signature &amp; Printed Name</strong>
-                      <span>Date &amp; Residence</span>
-                    </div>
-                  </div>
-                )}
-
-                {previewDoc.includeNotaryBlock && (
-                  <div className="veloras-legal-notary-box">
-                    <p className="veloras-legal-notary-title">
-                      NOTARY PUBLIC ACKNOWLEDGMENT
-                    </p>
-                    <p>
-                      Jurisdiction of {previewDoc.jurisdiction}. On this _____ day
-                      of __________________, 20____, before me personally appeared{' '}
-                      <strong>
-                        {previewDoc.principalName ||
-                          recipientName ||
-                          '___________________________'}
-                      </strong>
-                      , known to me (or satisfactorily proven) to be the individual
-                      described in and who executed the foregoing instrument, and
-                      acknowledged that they executed the same as their free act
-                      and deed.
-                    </p>
-                    <div className="veloras-legal-notary-lines">
-                      <div>
-                        <div className="veloras-legal-sig-line" />
-                        <span>Notary Public Signature</span>
-                      </div>
-                      <div>
-                        <div className="veloras-legal-sig-line" />
-                        <span>Commission Expiration &amp; Official Seal</span>
-                      </div>
-                    </div>
-                  </div>
-                )}
-
-                <p className="veloras-legal-disclaimer">
-                  Prepared for transaction coordination through Aurelian Private
-                  Estates Advisory. Parties are advised to have independent legal
-                  counsel review jurisdiction-specific execution and notarization
-                  requirements prior to signing.
-                </p>
-              </div>
-            </article>
+            <LegalLetterheadSheet
+              doc={printModalDoc}
+              recipientName={recipientName}
+              propertyTitle={propertyTitle}
+              printableId="veloras-printable-receipt"
+            />
           </div>
         </div>
+      )}
+
+      {inspectSentDoc && (
+        <LegalDocumentSignModal
+          document={inspectSentDoc}
+          canSign={false}
+          onClose={() => setInspectSentDoc(null)}
+        />
       )}
     </div>
   );

@@ -5,6 +5,7 @@ import path from 'path';
 import { fileURLToPath } from 'url';
 import { createServer as createViteServer } from 'vite';
 import { handleAdminSendEmail } from './api/lib/adminEmail.js';
+import { handlePublicConfirmationEmail } from './api/lib/publicConfirmation.js';
 import {
   applyApiSecurityHeaders,
   buildContentSecurityPolicy,
@@ -123,6 +124,45 @@ async function startServer() {
       req.headers.authorization,
       body
     );
+    return res.status(result.status).json(result.body);
+  });
+
+  app.post('/api/public/confirm-submission', async (req, res) => {
+    applyApiSecurityHeaders(res);
+    if (!isSameOriginRequest(req.headers)) {
+      return res
+        .status(403)
+        .json({ sent: false, error: 'Cross-site requests are not allowed.' });
+    }
+    const clientIp = getClientIp(req.headers);
+    if (
+      !checkSlidingWindowRateLimit(
+        `public-confirm-ip:${clientIp}`,
+        5,
+        10 * 60 * 1000
+      )
+    ) {
+      return res.status(429).json({ sent: false, error: 'Rate limit exceeded.' });
+    }
+    const body =
+      req.body && typeof req.body === 'object' && !Array.isArray(req.body)
+        ? (req.body as Record<string, unknown>)
+        : {};
+    const recipient =
+      typeof body.recipientEmail === 'string'
+        ? body.recipientEmail.trim().toLowerCase()
+        : '';
+    if (
+      recipient &&
+      !checkSlidingWindowRateLimit(
+        `public-confirm-rcpt:${recipient}`,
+        3,
+        10 * 60 * 1000
+      )
+    ) {
+      return res.status(200).json({ sent: false, reason: 'throttled' });
+    }
+    const result = await handlePublicConfirmationEmail(body);
     return res.status(result.status).json(result.body);
   });
 

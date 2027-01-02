@@ -3,17 +3,21 @@ import {
   Building2,
   CalendarClock,
   CheckCircle2,
+  Download,
   Eye,
   EyeOff,
   FileText,
   Inbox,
   LogOut,
   Mail,
+  MessageSquare,
   Monitor,
+  Paperclip,
   Pencil,
   Plus,
   Printer,
   RotateCcw,
+  Scale,
   Search,
   Send,
   Shield,
@@ -64,9 +68,11 @@ import {
 } from './EmailTemplatePreview';
 import { ListingMediaManager } from './ListingMediaManager';
 import { AdminClientsAndDealRoomTab } from './AdminClientsAndDealRoomTab';
+import { AdminInboxTab } from './AdminInboxTab';
 import { AdminShowingsAndValuationsTab } from './AdminShowingsAndValuationsTab';
 import { AdminLegalDocComposer } from './AdminLegalDocComposer';
 import type { AttachedLegalDocument } from '../data/legalDocumentTemplates';
+import { downloadCsv } from '../utils/csvExport';
 
 interface UnifiedAdminProperty extends VelorasProperty {
   visibility: ListingVisibility;
@@ -104,10 +110,12 @@ interface AdminDashboardPageProps {
 type AdminTab =
   | 'listings'
   | 'inquiries'
+  | 'inbox'
   | 'showings'
   | 'clients'
   | 'receipts'
-  | 'email';
+  | 'email'
+  | 'legal_docs';
 
 function createEmptyReceiptForm(): ReceiptInput {
   return {
@@ -203,6 +211,9 @@ export function AdminDashboardPage({
     allAdminValuations,
     allAdminOffers,
     allAdminSentEmails,
+    allAdminMessages,
+    unreadAdminMessageCount,
+    allAdminLegalDocuments,
     liveMandatesOnly,
     signOut,
     createListing,
@@ -221,6 +232,10 @@ export function AdminDashboardPage({
   const [togglingMandateMode, setTogglingMandateMode] = useState(false);
 
   const [activeTab, setActiveTab] = useState<AdminTab>('listings');
+  const [inboxTargetClient, setInboxTargetClient] = useState<{
+    email: string;
+    name: string;
+  }>({ email: '', name: '' });
   const [formOpen, setFormOpen] = useState(false);
   const [editingListing, setEditingListing] =
     useState<UnifiedAdminProperty | null>(null);
@@ -284,7 +299,13 @@ export function AdminDashboardPage({
   );
   const [viewingSentEmail, setViewingSentEmail] =
     useState<SentEmailSnapshot | null>(null);
+  const [emailStudioTab, setEmailStudioTab] = useState<'compose' | 'archive'>(
+    'compose'
+  );
   const [attachedDocs, setAttachedDocs] = useState<AttachedLegalDocument[]>([]);
+  const [selectedLegalDocId, setSelectedLegalDocId] = useState<string | null>(
+    null
+  );
   const [sendingEmail, setSendingEmail] = useState(false);
   const [emailStatus, setEmailStatus] = useState<{
     type: 'success' | 'error';
@@ -884,6 +905,8 @@ export function AdminDashboardPage({
         doc.includeNotaryBlock ? ', and notarize' : ''
       }. Kindly verify all names, dates, and property details with your counsel and reply directly to this email with your executed copy.\n\nShould any clause require modification prior to signing, let me know and I will reissue an updated draft immediately.`
     );
+    setEmailStudioTab('compose');
+    setActiveTab('email');
   }
 
   function validateEmailDraft(): string | null {
@@ -1526,6 +1549,25 @@ export function AdminDashboardPage({
           <button
             type="button"
             role="tab"
+            aria-selected={activeTab === 'inbox'}
+            className={`veloras-portal-tab${
+              activeTab === 'inbox' ? ' is-active' : ''
+            }`}
+            onClick={() => setActiveTab('inbox')}
+          >
+            <MessageSquare size={16} />
+            <span>
+              Client Inbox
+              {unreadAdminMessageCount > 0
+                ? ` (${unreadAdminMessageCount} new)`
+                : allAdminMessages.length > 0
+                  ? ` (${allAdminMessages.length})`
+                  : ''}
+            </span>
+          </button>
+          <button
+            type="button"
+            role="tab"
             aria-selected={activeTab === 'showings'}
             className={`veloras-portal-tab${
               activeTab === 'showings' ? ' is-active' : ''
@@ -1577,7 +1619,47 @@ export function AdminDashboardPage({
             <Mail size={16} />
             <span>Email Studio</span>
           </button>
+          <button
+            type="button"
+            role="tab"
+            aria-selected={activeTab === 'legal_docs'}
+            className={`veloras-portal-tab${
+              activeTab === 'legal_docs' ? ' is-active' : ''
+            }`}
+            onClick={() => setActiveTab('legal_docs')}
+          >
+            <Scale size={16} />
+            <span>
+              POA &amp; Legal Docs
+              {attachedDocs.length + allAdminLegalDocuments.length > 0
+                ? ` (${attachedDocs.length + allAdminLegalDocuments.length})`
+                : ''}
+            </span>
+          </button>
         </div>
+
+        {activeTab === 'inbox' && (
+          <div className="veloras-portal-panel">
+            <AdminInboxTab
+              initialClientEmail={inboxTargetClient.email}
+              initialClientName={inboxTargetClient.name}
+              onDraftLegalDocForClient={(client) => {
+                setEmailTo(client.email);
+                setEmailRecipientName(client.name);
+                setActiveTab('legal_docs');
+              }}
+              onComposeEmailForClient={(client) => {
+                openEmailStudioWithPrefill({
+                  to: client.email,
+                  name: client.name,
+                  subject: `Private Advisory Follow-Up — Aurelian Private Estates`,
+                  message: `Hello ${client.name},\n\nFollowing up on our private portal conversation with additional details for your review.\n\nWarm regards,\nAurelian Private Advisory`,
+                  template: 'private_advisory',
+                });
+              }}
+            />
+          </div>
+        )}
 
         {activeTab === 'showings' && (
           <div className="veloras-portal-panel">
@@ -1591,6 +1673,10 @@ export function AdminDashboardPage({
           <div className="veloras-portal-panel">
             <AdminClientsAndDealRoomTab
               onComposeEmail={(prefill) => openEmailStudioWithPrefill(prefill)}
+              onMessageClientInbox={(client) => {
+                setInboxTargetClient(client);
+                setActiveTab('inbox');
+              }}
             />
           </div>
         )}
@@ -1925,7 +2011,49 @@ export function AdminDashboardPage({
                 </p>
               </div>
             ) : (
-              <div className="veloras-inquiry-list">
+              <>
+                <div
+                  className="veloras-admin-toolbar"
+                  style={{ justifyContent: 'flex-end', marginBottom: 14 }}
+                >
+                  <button
+                    type="button"
+                    className="veloras-portal-outline-btn sm"
+                    onClick={() =>
+                      downloadCsv(
+                        'aurelian-inquiries',
+                        [
+                          'ID',
+                          'Client Name',
+                          'Email',
+                          'Property / Service',
+                          'Budget',
+                          'Location',
+                          'Status',
+                          'Message',
+                          'Advisor Note',
+                          'Submitted At',
+                        ],
+                        allAdminInquiries.map((inq) => [
+                          inq.id,
+                          inq.fullName,
+                          inq.email,
+                          inq.propertyTitle || inq.service,
+                          inq.budget,
+                          inq.location,
+                          inq.status,
+                          inq.message,
+                          inq.advisorNote,
+                          inq.createdAt ? inq.createdAt.toDate().toISOString() : '',
+                        ])
+                      )
+                    }
+                  >
+                    <Download size={14} />
+                    <span>Export Inquiries CSV</span>
+                  </button>
+                </div>
+                <div className="veloras-inquiry-list">
                 {allAdminInquiries.map((inq) => (
                   <div key={inq.id} className="veloras-inquiry-card">
                     <div className="veloras-inquiry-top">
@@ -1946,6 +2074,20 @@ export function AdminDashboardPage({
                         </p>
                       </div>
                       <div className="veloras-admin-row-actions">
+                        <button
+                          type="button"
+                          className="veloras-portal-outline-btn sm"
+                          onClick={() => {
+                            setInboxTargetClient({
+                              email: inq.email,
+                              name: inq.fullName,
+                            });
+                            setActiveTab('inbox');
+                          }}
+                        >
+                          <MessageSquare size={14} />
+                          <span>Message Inbox</span>
+                        </button>
                         <button
                           type="button"
                           className="veloras-portal-outline-btn sm"
@@ -2017,7 +2159,8 @@ export function AdminDashboardPage({
                     </div>
                   </div>
                 ))}
-              </div>
+                </div>
+              </>
             )}
           </div>
         )}
@@ -2035,14 +2178,58 @@ export function AdminDashboardPage({
                   onChange={(e) => setReceiptSearch(e.target.value)}
                 />
               </div>
-              <button
-                type="button"
-                className="veloras-portal-primary-btn sm"
-                onClick={() => openNewReceiptForm()}
-              >
-                <Plus size={15} />
-                <span>Create Official Receipt</span>
-              </button>
+              <div className="veloras-admin-row-actions">
+                {filteredReceipts.length > 0 && (
+                  <button
+                    type="button"
+                    className="veloras-portal-outline-btn sm"
+                    onClick={() =>
+                      downloadCsv(
+                        'aurelian-receipts',
+                        [
+                          'Receipt #',
+                          'Document Type',
+                          'Status',
+                          'Client Name',
+                          'Client Email',
+                          'Property',
+                          'Address',
+                          'Currency',
+                          'Amount',
+                          'Payment Method',
+                          'Reference',
+                          'Transaction Date',
+                        ],
+                        filteredReceipts.map((r) => [
+                          r.receiptNumber,
+                          r.documentType,
+                          r.status,
+                          r.clientName,
+                          r.clientEmail,
+                          r.propertyTitle,
+                          r.propertyAddress,
+                          r.currency,
+                          r.amount,
+                          r.paymentMethod,
+                          r.paymentReference || '',
+                          r.transactionDate,
+                        ])
+                      )
+                    }
+                  >
+                    <Download size={14} />
+                    <span>Export CSV</span>
+                  </button>
+                )}
+                <button
+                  type="button"
+                  className="veloras-portal-primary-btn sm"
+                  onClick={() => openNewReceiptForm()}
+                >
+                  <Plus size={15} />
+                  <span>Create Official Receipt</span>
+                </button>
+              </div>
             </div>
 
             {receiptFormOpen && (
@@ -2504,6 +2691,26 @@ export function AdminDashboardPage({
           </div>
         )}
 
+        {activeTab === 'legal_docs' && (
+          <div className="veloras-portal-panel">
+            <AdminLegalDocComposer
+              documents={attachedDocs}
+              onChange={setAttachedDocs}
+              selectedDocId={selectedLegalDocId}
+              onSelectDocId={setSelectedLegalDocId}
+              recipientName={emailRecipientName}
+              recipientEmail={emailTo}
+              propertyTitle={emailPropertyTitle}
+              advisorName={user.displayName || 'Aurelian Private Advisory Desk'}
+              onUseLegalEmailCopy={handleUseLegalEmailCopy}
+              onProceedToEmail={() => {
+                setEmailStudioTab('compose');
+                setActiveTab('email');
+              }}
+            />
+          </div>
+        )}
+
         {activeTab === 'email' && (
           <div className="veloras-portal-panel">
             {lastSentEmail && (
@@ -2543,45 +2750,202 @@ export function AdminDashboardPage({
             )}
 
             <div className="veloras-email-mode-bar">
-              <div className="veloras-email-mode-pills" role="group" aria-label="Email studio layout">
+              <div
+                className="veloras-email-mode-pills"
+                role="tablist"
+                aria-label="Email workspace sections"
+              >
                 <button
                   type="button"
+                  role="tab"
+                  aria-selected={emailStudioTab === 'compose'}
                   className={`veloras-email-mode-btn${
-                    emailStudioMode === 'split' ? ' is-active' : ''
+                    emailStudioTab === 'compose' ? ' is-active' : ''
                   }`}
-                  onClick={() => setEmailStudioMode('split')}
+                  onClick={() => setEmailStudioTab('compose')}
                 >
-                  Compose + Live Preview
+                  <Mail size={14} />
+                  <span>Compose Email</span>
                 </button>
                 <button
                   type="button"
+                  role="tab"
+                  aria-selected={emailStudioTab === 'archive'}
                   className={`veloras-email-mode-btn${
-                    emailStudioMode === 'preview' ? ' is-active' : ''
+                    emailStudioTab === 'archive' ? ' is-active' : ''
                   }`}
-                  onClick={() => setEmailStudioMode('preview')}
+                  onClick={() => setEmailStudioTab('archive')}
                 >
-                  <Eye size={14} />
-                  <span>Full Email Preview</span>
-                </button>
-                <button
-                  type="button"
-                  className={`veloras-email-mode-btn${
-                    emailStudioMode === 'compose' ? ' is-active' : ''
-                  }`}
-                  onClick={() => setEmailStudioMode('compose')}
-                >
-                  Compose Only
+                  <Inbox size={14} />
+                  <span>
+                    Sent Archive (
+                    {allAdminSentEmails.length +
+                      sentEmailHistory.filter(
+                        (s) =>
+                          !allAdminSentEmails.some(
+                            (p) =>
+                              p.subject === s.subject &&
+                              p.recipientEmail.toLowerCase() ===
+                                s.to.toLowerCase()
+                          )
+                      ).length}
+                    )
+                  </span>
                 </button>
               </div>
-              <button
-                type="button"
-                className="veloras-portal-outline-btn sm"
-                onClick={() => setEmailPreSendOpen(true)}
-              >
-                <Eye size={14} />
-                <span>Open Preview Modal</span>
-              </button>
+
+              {emailStudioTab === 'compose' && (
+                <div className="veloras-email-studio-tools">
+                  <div
+                    className="veloras-email-mode-pills"
+                    role="group"
+                    aria-label="Email studio layout"
+                  >
+                    <button
+                      type="button"
+                      className={`veloras-email-mode-btn${
+                        emailStudioMode === 'split' ? ' is-active' : ''
+                      }`}
+                      onClick={() => setEmailStudioMode('split')}
+                    >
+                      Split
+                    </button>
+                    <button
+                      type="button"
+                      className={`veloras-email-mode-btn${
+                        emailStudioMode === 'compose' ? ' is-active' : ''
+                      }`}
+                      onClick={() => setEmailStudioMode('compose')}
+                    >
+                      Editor
+                    </button>
+                    <button
+                      type="button"
+                      className={`veloras-email-mode-btn${
+                        emailStudioMode === 'preview' ? ' is-active' : ''
+                      }`}
+                      onClick={() => setEmailStudioMode('preview')}
+                    >
+                      Preview
+                    </button>
+                  </div>
+                  <button
+                    type="button"
+                    className="veloras-portal-outline-btn sm"
+                    onClick={() => setActiveTab('legal_docs')}
+                  >
+                    <Scale size={14} />
+                    <span>
+                      POA &amp; Docs
+                      {attachedDocs.length > 0
+                        ? ` (${attachedDocs.length})`
+                        : ''}
+                    </span>
+                  </button>
+                </div>
+              )}
             </div>
+
+            {emailStudioTab === 'archive' ? (
+              (() => {
+                const combinedHistory: SentEmailSnapshot[] = [
+                  ...allAdminSentEmails.map((rec) => {
+                    const tpl: EmailTemplateId =
+                      rec.template === 'viewing' ||
+                      rec.template === 'off_market' ||
+                      rec.template === 'receipt' ||
+                      rec.template === 'legal_package'
+                        ? rec.template
+                        : rec.template === 'dossier'
+                          ? 'off_market'
+                          : 'advisory';
+                    return {
+                      id: rec.id,
+                      to: rec.recipientEmail,
+                      recipientName: rec.recipientName,
+                      propertyTitle: rec.propertyTitle,
+                      subject: rec.subject,
+                      message: rec.message,
+                      template: tpl,
+                      includeCta: rec.includeCta,
+                      ctaLabel: rec.ctaLabel,
+                      senderEmail: rec.senderEmail,
+                      sentAt: rec.sentAt
+                        ? rec.sentAt.toDate().toISOString()
+                        : new Date().toISOString(),
+                    };
+                  }),
+                  ...sentEmailHistory.filter(
+                    (s) =>
+                      !allAdminSentEmails.some(
+                        (p) =>
+                          p.subject === s.subject &&
+                          p.recipientEmail.toLowerCase() === s.to.toLowerCase()
+                      )
+                  ),
+                ];
+
+                return (
+                  <div className="veloras-portal-form-card veloras-email-archive-card">
+                    <div className="veloras-email-archive-head">
+                      <div>
+                        <h2
+                          className="veloras-form-heading"
+                          style={{ marginBottom: 4 }}
+                        >
+                          Sent Email Archive
+                        </h2>
+                        <p className="veloras-email-compose-sub">
+                          Review previously delivered advisory emails and legal
+                          packages.
+                        </p>
+                      </div>
+                      <button
+                        type="button"
+                        className="veloras-portal-primary-btn sm"
+                        onClick={() => setEmailStudioTab('compose')}
+                      >
+                        <Plus size={14} />
+                        <span>New Email</span>
+                      </button>
+                    </div>
+
+                    {combinedHistory.length === 0 ? (
+                      <p className="veloras-dealroom-empty">
+                        No emails have been sent yet. Compose your first branded
+                        advisory email to see it archived here.
+                      </p>
+                    ) : (
+                      <div className="veloras-email-history-list">
+                        {combinedHistory.slice(0, 30).map((item) => (
+                          <div
+                            key={item.id}
+                            className="veloras-email-history-row"
+                          >
+                            <div className="veloras-email-history-meta">
+                              <strong>{item.subject}</strong>
+                              <span>
+                                To {item.to} ·{' '}
+                                {getEmailTemplateMeta(item.template).label} ·{' '}
+                                {new Date(item.sentAt).toLocaleString()}
+                              </span>
+                            </div>
+                            <button
+                              type="button"
+                              className="veloras-portal-outline-btn sm"
+                              onClick={() => setViewingSentEmail(item)}
+                            >
+                              <Eye size={13} />
+                              <span>View Sent</span>
+                            </button>
+                          </div>
+                        ))}
+                      </div>
+                    )}
+                  </div>
+                );
+              })()
+            ) : (
 
             <div
               className={`veloras-email-studio-grid${
@@ -2760,18 +3124,83 @@ export function AdminDashboardPage({
                   </div>
                 </div>
 
-                {/* Editable POA & Legal Documents Template Studio */}
-                <AdminLegalDocComposer
-                  documents={attachedDocs}
-                  onChange={setAttachedDocs}
-                  recipientName={emailRecipientName}
-                  recipientEmail={emailTo}
-                  propertyTitle={emailPropertyTitle}
-                  advisorName={
-                    user.displayName || 'Aurelian Private Advisory Desk'
-                  }
-                  onUseLegalEmailCopy={handleUseLegalEmailCopy}
-                />
+                {/* Slim Legal Attachments Bar (Links cleanly to POA & Legal Docs tab) */}
+                <div className="veloras-email-docbar">
+                  <div className="veloras-email-docbar-head">
+                    <div className="veloras-email-docbar-title">
+                      <Paperclip size={15} />
+                      <span>
+                        Attached POA &amp; Legal Documents (
+                        {attachedDocs.length})
+                      </span>
+                    </div>
+                    <button
+                      type="button"
+                      className="veloras-portal-outline-btn sm"
+                      onClick={() => setActiveTab('legal_docs')}
+                    >
+                      <Plus size={13} />
+                      <span>
+                        {attachedDocs.length > 0
+                          ? 'Manage / Edit Docs'
+                          : 'Add POA or Legal Doc'}
+                      </span>
+                    </button>
+                  </div>
+
+                  {attachedDocs.length === 0 ? (
+                    <p className="veloras-email-docbar-empty">
+                      No legal instruments attached. Open the{' '}
+                      <strong>POA &amp; Legal Docs</strong> tab to draft a Power
+                      of Attorney, NDA, Letter of Intent, or Escrow
+                      Authorization for this email.
+                    </p>
+                  ) : (
+                    <div className="veloras-email-docbar-list">
+                      {attachedDocs.map((doc) => (
+                        <div
+                          key={doc.id}
+                          className="veloras-email-docbar-item"
+                        >
+                          <div className="veloras-email-docbar-meta">
+                            <strong>{doc.title}</strong>
+                            <span>
+                              {doc.docNumber} ·{' '}
+                              {doc.principalName ||
+                                emailRecipientName ||
+                                'Principal TBD'}
+                            </span>
+                          </div>
+                          <div className="veloras-email-docbar-actions">
+                            <button
+                              type="button"
+                              className="veloras-portal-outline-btn sm"
+                              onClick={() => {
+                                setSelectedLegalDocId(doc.id);
+                                setActiveTab('legal_docs');
+                              }}
+                            >
+                              <Pencil size={12} />
+                              <span>Edit</span>
+                            </button>
+                            <button
+                              type="button"
+                              className="veloras-docstudio-queue-del"
+                              aria-label={`Remove ${doc.title}`}
+                              onClick={() =>
+                                setAttachedDocs((prev) =>
+                                  prev.filter((d) => d.id !== doc.id)
+                                )
+                              }
+                            >
+                              <Trash2 size={13} />
+                            </button>
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </div>
 
                 {emailStatus && (
                   <p
@@ -2822,79 +3251,6 @@ export function AdminDashboardPage({
                     Verified sender: {user.email}
                   </span>
                 </div>
-
-                {(() => {
-                  const combinedHistory: SentEmailSnapshot[] = [
-                    ...allAdminSentEmails.map((rec) => {
-                      const tpl: EmailTemplateId =
-                        rec.template === 'viewing' ||
-                        rec.template === 'off_market' ||
-                        rec.template === 'receipt' ||
-                        rec.template === 'legal_package'
-                          ? rec.template
-                          : rec.template === 'dossier'
-                            ? 'off_market'
-                            : 'advisory';
-                      return {
-                        id: rec.id,
-                        to: rec.recipientEmail,
-                        recipientName: rec.recipientName,
-                        propertyTitle: rec.propertyTitle,
-                        subject: rec.subject,
-                        message: rec.message,
-                        template: tpl,
-                        includeCta: rec.includeCta,
-                        ctaLabel: rec.ctaLabel,
-                        senderEmail: rec.senderEmail,
-                        sentAt: rec.sentAt
-                          ? rec.sentAt.toDate().toISOString()
-                          : new Date().toISOString(),
-                      };
-                    }),
-                    ...sentEmailHistory.filter(
-                      (s) =>
-                        !allAdminSentEmails.some(
-                          (p) =>
-                            p.subject === s.subject &&
-                            p.recipientEmail.toLowerCase() ===
-                              s.to.toLowerCase()
-                        )
-                    ),
-                  ];
-                  if (combinedHistory.length === 0) return null;
-                  return (
-                    <div className="veloras-email-history">
-                      <p className="veloras-preset-label">
-                        Sent Email Archive ({combinedHistory.length})
-                      </p>
-                      <div className="veloras-email-history-list">
-                        {combinedHistory.slice(0, 20).map((item) => (
-                          <div
-                            key={item.id}
-                            className="veloras-email-history-row"
-                          >
-                            <div className="veloras-email-history-meta">
-                              <strong>{item.subject}</strong>
-                              <span>
-                                To {item.to} ·{' '}
-                                {getEmailTemplateMeta(item.template).label} ·{' '}
-                                {new Date(item.sentAt).toLocaleString()}
-                              </span>
-                            </div>
-                            <button
-                              type="button"
-                              className="veloras-portal-outline-btn sm"
-                              onClick={() => setViewingSentEmail(item)}
-                            >
-                              <Eye size={13} />
-                              <span>View Sent</span>
-                            </button>
-                          </div>
-                        ))}
-                      </div>
-                    </div>
-                  );
-                })()}
               </form>
               )}
 
@@ -2957,6 +3313,7 @@ export function AdminDashboardPage({
               </div>
               )}
             </div>
+            )}
           </div>
         )}
       </div>

@@ -19,6 +19,7 @@ import {
   Scale,
   Search,
   SearchCheck,
+  Send,
   Shield,
   ShieldCheck,
   SlidersHorizontal,
@@ -32,12 +33,14 @@ import {
   useFirebase,
   type OfferRecord,
   type ReceiptRecord,
+  type SentLegalDocumentRecord,
 } from '../context/FirebaseContext';
 import { useCurrency } from '../context/CurrencyContext';
 import { VELORAS_ICONS, type VelorasProperty } from '../data/velorasData';
 import { VELORAS_AGENTS } from '../data/velorasPagesData';
 import { downloadShowingCalendarInvite } from '../utils/calendarInvite';
 import { ClosingMilestoneTracker } from './ClosingMilestoneTracker';
+import { LegalDocumentSignModal } from './LegalDocumentSignModal';
 import { LoginPage } from './LoginPage';
 import {
   ExecutedLoiPreviewModal,
@@ -47,6 +50,7 @@ import { ReceiptDocumentModal } from './ReceiptDocumentModal';
 
 export type DashboardSectionKey =
   | 'your-home'
+  | 'inbox'
   | 'your-team'
   | 'recently-viewed'
   | 'tours'
@@ -93,6 +97,7 @@ const SHOWING_STATUS_LABELS: Record<string, string> = {
 
 const SECTION_TITLES: Record<DashboardSectionKey, string> = {
   'your-home': 'Your home',
+  inbox: 'Advisor Inbox & E-Signatures',
   'your-team': 'Your team',
   'recently-viewed': 'Recently viewed',
   tours: 'Tours, Offers & Inquiries',
@@ -197,6 +202,9 @@ export function ClientDashboardPage({
     myDocuments,
     myOffers,
     mySavedSearches,
+    myMessages,
+    unreadClientMessageCount,
+    myLegalDocuments,
     saveProfile,
     toggleSavedProperty,
     updateMyInquiryMessage,
@@ -206,6 +214,9 @@ export function ClientDashboardPage({
     resolveClientDocumentUrl,
     createSavedSearch,
     deleteSavedSearch,
+    sendPortalMessage,
+    markPortalThreadRead,
+    signClientLegalDocument,
   } = useFirebase();
   const { formatPropertyPrice, toggleCompareProperty, isInCompare } =
     useCurrency();
@@ -214,6 +225,59 @@ export function ClientDashboardPage({
     null
   );
   const [selectedOffer, setSelectedOffer] = useState<OfferRecord | null>(null);
+  const [selectedLegalDoc, setSelectedLegalDoc] =
+    useState<SentLegalDocumentRecord | null>(null);
+  const [clientReplySubject, setClientReplySubject] = useState('');
+  const [clientReplyBody, setClientReplyBody] = useState('');
+  const [sendingClientReply, setSendingClientReply] = useState(false);
+  const [inboxNotice, setInboxNotice] = useState<{
+    type: 'success' | 'error';
+    text: string;
+  } | null>(null);
+
+  const pendingLegalDocs = myLegalDocuments.filter((d) => d.status === 'sent');
+  const inboxAttentionCount =
+    unreadClientMessageCount + pendingLegalDocs.length;
+
+  useEffect(() => {
+    if (activeSection === 'inbox' && unreadClientMessageCount > 0) {
+      void markPortalThreadRead();
+    }
+  }, [activeSection, unreadClientMessageCount, markPortalThreadRead]);
+
+  async function handleClientReplySubmit(e: React.FormEvent) {
+    e.preventDefault();
+    if (!user?.email) return;
+    setInboxNotice(null);
+    if (!clientReplyBody.trim()) {
+      setInboxNotice({ type: 'error', text: 'Write a message to your advisor.' });
+      return;
+    }
+    setSendingClientReply(true);
+    try {
+      await sendPortalMessage({
+        clientUid: user.uid,
+        clientEmail: user.email,
+        clientName: profile?.displayName || user.displayName || 'Private Client',
+        subject: clientReplySubject.trim(),
+        body: clientReplyBody.trim(),
+        senderRole: 'client',
+      });
+      setClientReplySubject('');
+      setClientReplyBody('');
+      setInboxNotice({
+        type: 'success',
+        text: 'Message delivered directly to Aurelian Private Advisory.',
+      });
+    } catch (err) {
+      setInboxNotice({
+        type: 'error',
+        text: err instanceof Error ? err.message : 'Unable to send message.',
+      });
+    } finally {
+      setSendingClientReply(false);
+    }
+  }
 
   // Saved Search Criteria / Acquisition Brief state
   const [alertLabel, setAlertLabel] = useState('');
@@ -583,11 +647,22 @@ export function ClientDashboardPage({
             <button
               type="button"
               className={`veloras-zdash-subtab${
+                activeSection === 'inbox' ? ' is-active' : ''
+              }`}
+              onClick={() => onChangeSection('inbox')}
+            >
+              Inbox
+              {inboxAttentionCount > 0 ? ` (${inboxAttentionCount})` : ''}
+            </button>
+            <button
+              type="button"
+              className={`veloras-zdash-subtab${
                 activeSection === 'receipts' ? ' is-active' : ''
               }`}
               onClick={() => onChangeSection('receipts')}
             >
-              Deal Room ({myReceipts.length + myDocuments.length})
+              Deal Room (
+              {myReceipts.length + myDocuments.length + myLegalDocuments.length})
             </button>
             <button
               type="button"
@@ -732,6 +807,218 @@ export function ClientDashboardPage({
                   </div>
                 </div>
               )}
+            </div>
+          )}
+
+          {activeSection === 'inbox' && (
+            <div className="veloras-portal-panel veloras-client-inbox-wrap">
+              {/* Pending E-Signature Action Cards */}
+              {pendingLegalDocs.length > 0 && (
+                <div className="veloras-client-pending-docs">
+                  <div className="veloras-client-pending-head">
+                    <FileSignature size={17} />
+                    <div>
+                      <h3>
+                        Action Required · {pendingLegalDocs.length} Legal{' '}
+                        {pendingLegalDocs.length === 1
+                          ? 'Instrument'
+                          : 'Instruments'}{' '}
+                        Awaiting Your Signature
+                      </h3>
+                      <p>
+                        Review the full Aurelian letterhead clauses and sign
+                        securely online.
+                      </p>
+                    </div>
+                  </div>
+                  <div className="veloras-client-pending-list">
+                    {pendingLegalDocs.map((ldoc) => (
+                      <article
+                        key={ldoc.id}
+                        className="veloras-client-pending-item"
+                      >
+                        <div>
+                          <strong>{ldoc.title}</strong>
+                          <span>
+                            {ldoc.docNumber}
+                            {ldoc.propertyReference
+                              ? ` · ${ldoc.propertyReference}`
+                              : ''}{' '}
+                            · {ldoc.jurisdiction}
+                          </span>
+                        </div>
+                        <button
+                          type="button"
+                          className="veloras-portal-primary-btn sm"
+                          onClick={() => setSelectedLegalDoc(ldoc)}
+                        >
+                          <FileSignature size={14} />
+                          <span>Review &amp; E-Sign</span>
+                        </button>
+                      </article>
+                    ))}
+                  </div>
+                </div>
+              )}
+
+              {/* Direct Conversation with Aurelian Advisory */}
+              <div className="veloras-client-inbox-card">
+                <div className="veloras-inbox-chat-head">
+                  <div>
+                    <h3>Aurelian Private Advisory Desk</h3>
+                    <p>
+                      Direct encrypted portal channel · Replies notify your
+                      assigned managing advisor immediately
+                    </p>
+                  </div>
+                </div>
+
+                <div className="veloras-inbox-stream">
+                  {myMessages.length === 0 ? (
+                    <div className="veloras-inbox-empty-thread">
+                      <Inbox size={22} />
+                      <p>
+                        No advisor messages yet. Direct updates, off-market
+                        dossiers, and POA e-signature requests from Aurelian
+                        Private Estates will appear here — or send a note below
+                        to start a private thread.
+                      </p>
+                    </div>
+                  ) : (
+                    myMessages.map((msg) => {
+                      const isClientMsg = msg.senderRole === 'client';
+                      const linkedDoc = msg.linkedDocId
+                        ? myLegalDocuments.find((d) => d.id === msg.linkedDocId) ||
+                          null
+                        : null;
+                      return (
+                        <article
+                          key={msg.id}
+                          className={`veloras-inbox-bubble ${
+                            isClientMsg ? 'is-outgoing' : 'is-incoming'
+                          }`}
+                        >
+                          <div className="veloras-inbox-bubble-meta">
+                            <strong>
+                              {isClientMsg
+                                ? 'You'
+                                : `${msg.senderName} · Aurelian Advisory`}
+                            </strong>
+                            <span>
+                              {msg.createdAt
+                                ? msg.createdAt.toDate().toLocaleString(
+                                    'en-US',
+                                    {
+                                      dateStyle: 'medium',
+                                      timeStyle: 'short',
+                                    }
+                                  )
+                                : 'Just now'}
+                            </span>
+                          </div>
+                          {msg.subject && (
+                            <h4 className="veloras-inbox-bubble-subject">
+                              {msg.subject}
+                            </h4>
+                          )}
+                          {msg.propertyTitle && (
+                            <p className="veloras-inbox-bubble-prop">
+                              Property: {msg.propertyTitle}
+                            </p>
+                          )}
+                          <p className="veloras-inbox-bubble-body">{msg.body}</p>
+                          {linkedDoc && (
+                            <div className="veloras-inbox-doc-attachment">
+                              <div>
+                                <strong>{linkedDoc.title}</strong>
+                                <span>
+                                  {linkedDoc.docNumber} ·{' '}
+                                  {linkedDoc.status === 'signed'
+                                    ? 'Signed & Executed'
+                                    : linkedDoc.status === 'void'
+                                      ? 'Voided'
+                                      : 'Awaiting Your Signature'}
+                                </span>
+                              </div>
+                              <button
+                                type="button"
+                                className={
+                                  linkedDoc.status === 'sent'
+                                    ? 'veloras-portal-primary-btn sm'
+                                    : 'veloras-portal-outline-btn sm'
+                                }
+                                onClick={() => setSelectedLegalDoc(linkedDoc)}
+                              >
+                                {linkedDoc.status === 'sent' ? (
+                                  <>
+                                    <FileSignature size={13} />
+                                    <span>Review &amp; E-Sign</span>
+                                  </>
+                                ) : (
+                                  <>
+                                    <Printer size={13} />
+                                    <span>View / Save PDF</span>
+                                  </>
+                                )}
+                              </button>
+                            </div>
+                          )}
+                        </article>
+                      );
+                    })
+                  )}
+                </div>
+
+                {inboxNotice && (
+                  <p
+                    className={
+                      inboxNotice.type === 'error'
+                        ? 'veloras-portal-error'
+                        : 'veloras-saved-notice'
+                    }
+                    style={{ margin: '0 20px 12px', maxWidth: 'none' }}
+                    role="status"
+                  >
+                    {inboxNotice.text}
+                  </p>
+                )}
+
+                <form
+                  className="veloras-inbox-composer"
+                  onSubmit={handleClientReplySubmit}
+                >
+                  <div className="veloras-inbox-composer-meta">
+                    <input
+                      type="text"
+                      className="form-field w-input"
+                      placeholder="Optional subject (e.g. Question on Belgravia Townhouse)"
+                      maxLength={180}
+                      value={clientReplySubject}
+                      onChange={(e) => setClientReplySubject(e.target.value)}
+                    />
+                  </div>
+                  <div className="veloras-inbox-composer-row">
+                    <textarea
+                      rows={3}
+                      className="form-field w-input"
+                      placeholder="Write a confidential message to your Aurelian advisor..."
+                      maxLength={6000}
+                      value={clientReplyBody}
+                      onChange={(e) => setClientReplyBody(e.target.value)}
+                    />
+                    <button
+                      type="submit"
+                      className="veloras-portal-primary-btn"
+                      disabled={sendingClientReply}
+                    >
+                      <Send size={14} />
+                      <span>
+                        {sendingClientReply ? 'Sending...' : 'Send Reply'}
+                      </span>
+                    </button>
+                  </div>
+                </form>
+              </div>
             </div>
           )}
 
@@ -1262,6 +1549,83 @@ export function ClientDashboardPage({
                       </div>
                     </article>
                   ))}
+                </div>
+              )}
+
+              {/* Dispatched POAs & Legal Instruments */}
+              {myLegalDocuments.length > 0 && (
+                <div className="veloras-dealroom-box" style={{ marginBottom: 24 }}>
+                  <div className="veloras-dealroom-head">
+                    <div>
+                      <h2
+                        className="veloras-dealroom-subheading"
+                        style={{ marginBottom: 4 }}
+                      >
+                        <FileSignature size={18} />
+                        <span>
+                          Power of Attorney &amp; Legal Instruments (
+                          {myLegalDocuments.length})
+                        </span>
+                      </h2>
+                      <p className="veloras-dealroom-copy">
+                        Formal legal documents dispatched by Aurelian Private
+                        Estates for electronic execution and archival.
+                      </p>
+                    </div>
+                  </div>
+                  <div className="veloras-receipt-list">
+                    {myLegalDocuments.map((ldoc) => (
+                      <article key={ldoc.id} className="veloras-receipt-card">
+                        <div className="veloras-receipt-card-main">
+                          <div className="veloras-admin-row-badges">
+                            <span className="veloras-source-badge">
+                              {ldoc.docNumber}
+                            </span>
+                            <span className="veloras-receipt-mini-status">
+                              {ldoc.status === 'signed'
+                                ? 'Executed & Signed'
+                                : ldoc.status === 'void'
+                                  ? 'Voided'
+                                  : 'Awaiting Signature'}
+                            </span>
+                          </div>
+                          <h3 className="veloras-admin-row-title">
+                            {ldoc.title}
+                          </h3>
+                          <p className="veloras-admin-row-meta">
+                            {ldoc.propertyReference || 'Confidential Mandate'} ·{' '}
+                            {ldoc.jurisdiction}
+                            {ldoc.signedAt
+                              ? ` · Signed ${ldoc.signedAt.toDate().toLocaleDateString('en-US', { dateStyle: 'medium' })}`
+                              : ''}
+                          </p>
+                        </div>
+                        <div className="veloras-admin-row-actions">
+                          <button
+                            type="button"
+                            className={
+                              ldoc.status === 'sent'
+                                ? 'veloras-portal-primary-btn sm'
+                                : 'veloras-portal-outline-btn sm'
+                            }
+                            onClick={() => setSelectedLegalDoc(ldoc)}
+                          >
+                            {ldoc.status === 'sent' ? (
+                              <>
+                                <FileSignature size={14} />
+                                <span>Review &amp; E-Sign</span>
+                              </>
+                            ) : (
+                              <>
+                                <Printer size={14} />
+                                <span>View &amp; Download PDF</span>
+                              </>
+                            )}
+                          </button>
+                        </div>
+                      </article>
+                    ))}
+                  </div>
                 </div>
               )}
 
@@ -2059,12 +2423,14 @@ export function ClientDashboardPage({
         <button
           type="button"
           className={`veloras-zbottom-item${
-            activeSection === 'tours' ? ' is-active' : ''
+            activeSection === 'inbox' ? ' is-active' : ''
           }`}
-          onClick={() => onChangeSection('tours')}
+          onClick={() => onChangeSection('inbox')}
         >
           <Inbox size={20} />
-          <span>Inbox</span>
+          <span>
+            Inbox{inboxAttentionCount > 0 ? ` (${inboxAttentionCount})` : ''}
+          </span>
         </button>
       </nav>
       <ReceiptDocumentModal
@@ -2075,6 +2441,17 @@ export function ClientDashboardPage({
         offer={selectedOffer}
         onClose={() => setSelectedOffer(null)}
       />
+      {selectedLegalDoc && (
+        <LegalDocumentSignModal
+          document={selectedLegalDoc}
+          canSign={selectedLegalDoc.status === 'sent'}
+          defaultSignerName={
+            profile?.displayName || user?.displayName || selectedLegalDoc.principalName
+          }
+          onClose={() => setSelectedLegalDoc(null)}
+          onSign={signClientLegalDocument}
+        />
+      )}
     </section>
   );
 }

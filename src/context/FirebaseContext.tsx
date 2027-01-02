@@ -424,6 +424,91 @@ export interface SavedSearchRecord {
   createdAt?: TimestampLike | null;
 }
 
+export interface PortalMessageRecord {
+  id: string;
+  clientUid?: string;
+  clientEmail: string;
+  clientName: string;
+  senderRole: 'admin' | 'client';
+  senderName: string;
+  senderEmail: string;
+  subject: string;
+  body: string;
+  propertyTitle: string;
+  linkedDocId: string;
+  readByClient: boolean;
+  readByAdmin: boolean;
+  createdAt?: TimestampLike | null;
+}
+
+export interface SendPortalMessageInput {
+  clientUid?: string;
+  clientEmail: string;
+  clientName?: string;
+  subject?: string;
+  body: string;
+  propertyTitle?: string;
+  linkedDocId?: string;
+  senderRole?: 'admin' | 'client';
+}
+
+export type SentLegalDocumentStatus = 'sent' | 'signed' | 'void';
+
+export interface SentLegalDocumentRecord {
+  id: string;
+  docNumber: string;
+  typeId: string;
+  title: string;
+  subtitle: string;
+  clientUid?: string;
+  clientEmail: string;
+  principalName: string;
+  agentOrCounterparty: string;
+  propertyReference: string;
+  jurisdiction: string;
+  effectiveDate: string;
+  expirationDate: string;
+  monetaryTerms: string;
+  body: string;
+  includeWitnessBlock: boolean;
+  includeNotaryBlock: boolean;
+  status: SentLegalDocumentStatus;
+  signatureMode: '' | 'drawn' | 'typed';
+  signatureData: string;
+  signerName: string;
+  signedAt?: TimestampLike | null;
+  sentByEmail: string;
+  createdAt?: TimestampLike | null;
+  updatedAt?: TimestampLike | null;
+}
+
+export interface DispatchLegalDocumentInput {
+  docNumber: string;
+  typeId: string;
+  title: string;
+  subtitle: string;
+  clientUid?: string;
+  clientEmail: string;
+  principalName: string;
+  agentOrCounterparty: string;
+  propertyReference: string;
+  jurisdiction: string;
+  effectiveDate: string;
+  expirationDate: string;
+  monetaryTerms: string;
+  body: string;
+  includeWitnessBlock: boolean;
+  includeNotaryBlock: boolean;
+  notifyMessage?: string;
+}
+
+export interface SignLegalDocumentInput {
+  documentId: string;
+  signatureMode: 'drawn' | 'typed';
+  signatureData: string;
+  signerName: string;
+}
+
 interface FirebaseContextValue {
   supabaseConfigured: boolean;
   authReady: boolean;
@@ -453,6 +538,12 @@ interface FirebaseContextValue {
   allAdminOffers: OfferRecord[];
   mySavedSearches: SavedSearchRecord[];
   allAdminSavedSearches: SavedSearchRecord[];
+  myMessages: PortalMessageRecord[];
+  allAdminMessages: PortalMessageRecord[];
+  unreadClientMessageCount: number;
+  unreadAdminMessageCount: number;
+  myLegalDocuments: SentLegalDocumentRecord[];
+  allAdminLegalDocuments: SentLegalDocumentRecord[];
   liveMandatesOnly: boolean;
   authRedirectError: string;
   signIn: (loginHint?: string) => Promise<void>;
@@ -628,6 +719,15 @@ interface FirebaseContextValue {
     notes?: string;
   }) => Promise<SavedSearchRecord>;
   deleteSavedSearch: (searchId: string) => Promise<void>;
+  sendPortalMessage: (input: SendPortalMessageInput) => Promise<PortalMessageRecord>;
+  markPortalThreadRead: (clientEmail?: string) => Promise<void>;
+  dispatchLegalDocumentToClient: (
+    input: DispatchLegalDocumentInput
+  ) => Promise<SentLegalDocumentRecord>;
+  signClientLegalDocument: (
+    input: SignLegalDocumentInput
+  ) => Promise<SentLegalDocumentRecord>;
+  voidAdminLegalDocument: (documentId: string) => Promise<void>;
   setLiveMandatesOnlyAdmin: (enabled: boolean) => Promise<void>;
   refreshPublicListings: () => Promise<void>;
 }
@@ -1232,6 +1332,148 @@ function mapRowToSavedProperty(row: Record<string, unknown>): VelorasProperty {
   };
 }
 
+function mapRowToPortalMessage(
+  row: Record<string, unknown>
+): PortalMessageRecord {
+  const rawRole = String(row.sender_role ?? row.senderRole ?? 'admin');
+  const senderRole: 'admin' | 'client' = rawRole === 'client' ? 'client' : 'admin';
+  return {
+    id: String(row.id || ''),
+    clientUid: row.client_uid
+      ? String(row.client_uid)
+      : row.clientUid
+        ? String(row.clientUid)
+        : undefined,
+    clientEmail: String(row.client_email ?? row.clientEmail ?? '').toLowerCase(),
+    clientName: String(row.client_name ?? row.clientName ?? 'Private Client'),
+    senderRole,
+    senderName: String(row.sender_name ?? row.senderName ?? 'Aurelian Advisory'),
+    senderEmail: String(row.sender_email ?? row.senderEmail ?? '').toLowerCase(),
+    subject: String(row.subject ?? ''),
+    body: String(row.body ?? ''),
+    propertyTitle: String(row.property_title ?? row.propertyTitle ?? ''),
+    linkedDocId: String(row.linked_doc_id ?? row.linkedDocId ?? ''),
+    readByClient: Boolean(row.read_by_client ?? row.readByClient ?? false),
+    readByAdmin: Boolean(row.read_by_admin ?? row.readByAdmin ?? false),
+    createdAt: toTimestampLike(row.created_at ?? row.createdAt),
+  };
+}
+
+function mapRowToLegalDocument(
+  row: Record<string, unknown>
+): SentLegalDocumentRecord {
+  const rawStatus = String(row.status || 'sent');
+  const status: SentLegalDocumentStatus =
+    rawStatus === 'signed' || rawStatus === 'void' ? rawStatus : 'sent';
+  const rawSigMode = String(row.signature_mode ?? row.signatureMode ?? '');
+  const signatureMode: '' | 'drawn' | 'typed' =
+    rawSigMode === 'drawn' || rawSigMode === 'typed' ? rawSigMode : '';
+  return {
+    id: String(row.id || ''),
+    docNumber: String(row.doc_number ?? row.docNumber ?? ''),
+    typeId: String(row.type_id ?? row.typeId ?? 'special_poa'),
+    title: String(row.title || 'Legal Instrument'),
+    subtitle: String(row.subtitle ?? ''),
+    clientUid: row.client_uid
+      ? String(row.client_uid)
+      : row.clientUid
+        ? String(row.clientUid)
+        : undefined,
+    clientEmail: String(row.client_email ?? row.clientEmail ?? '').toLowerCase(),
+    principalName: String(row.principal_name ?? row.principalName ?? 'Private Client'),
+    agentOrCounterparty: String(
+      row.agent_or_counterparty ?? row.agentOrCounterparty ?? ''
+    ),
+    propertyReference: String(row.property_reference ?? row.propertyReference ?? ''),
+    jurisdiction: String(row.jurisdiction ?? ''),
+    effectiveDate: String(row.effective_date ?? row.effectiveDate ?? ''),
+    expirationDate: String(row.expiration_date ?? row.expirationDate ?? ''),
+    monetaryTerms: String(row.monetary_terms ?? row.monetaryTerms ?? ''),
+    body: String(row.body ?? ''),
+    includeWitnessBlock: Boolean(
+      row.include_witness_block ?? row.includeWitnessBlock ?? true
+    ),
+    includeNotaryBlock: Boolean(
+      row.include_notary_block ?? row.includeNotaryBlock ?? true
+    ),
+    status,
+    signatureMode,
+    signatureData: String(row.signature_data ?? row.signatureData ?? ''),
+    signerName: String(row.signer_name ?? row.signerName ?? ''),
+    signedAt: toTimestampLike(row.signed_at ?? row.signedAt),
+    sentByEmail: String(row.sent_by_email ?? row.sentByEmail ?? '').toLowerCase(),
+    createdAt: toTimestampLike(row.created_at ?? row.createdAt),
+    updatedAt: toTimestampLike(row.updated_at ?? row.updatedAt),
+  };
+}
+
+const LOCAL_MESSAGES_KEY = 'aurelian_portal_messages_v1';
+const LOCAL_LEGAL_DOCS_KEY = 'aurelian_legal_documents_v1';
+
+function readLocalRows(key: string): Record<string, unknown>[] {
+  if (typeof window === 'undefined') return [];
+  try {
+    const raw = window.localStorage.getItem(key);
+    if (!raw) return [];
+    const parsed = JSON.parse(raw);
+    return Array.isArray(parsed) ? (parsed as Record<string, unknown>[]) : [];
+  } catch {
+    return [];
+  }
+}
+
+function writeLocalRows(key: string, rows: Record<string, unknown>[]): void {
+  if (typeof window === 'undefined') return;
+  try {
+    window.localStorage.setItem(key, JSON.stringify(rows.slice(0, 200)));
+  } catch {
+    // Ignore quota errors
+  }
+}
+
+function mergeById<T extends { id: string }>(primary: T[], secondary: T[]): T[] {
+  const seen = new Set<string>();
+  const merged: T[] = [];
+  for (const item of primary) {
+    if (!seen.has(item.id)) {
+      seen.add(item.id);
+      merged.push(item);
+    }
+  }
+  for (const item of secondary) {
+    if (!seen.has(item.id)) {
+      seen.add(item.id);
+      merged.push(item);
+    }
+  }
+  return merged;
+}
+
+function isMissingTableError(message: string | undefined): boolean {
+  if (!message) return false;
+  return /relation .* does not exist|schema cache|could not find the table/i.test(
+    message
+  );
+}
+
+function triggerPublicConfirmationEmail(payload: {
+  kind: 'inquiry' | 'showing' | 'valuation' | 'offer';
+  recipientEmail: string;
+  recipientName: string;
+  propertyTitle?: string;
+  referenceNumber?: string;
+  summary?: string;
+}): void {
+  if (typeof window === 'undefined' || !payload.recipientEmail) return;
+  void fetch('/api/public/confirm-submission', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(payload),
+  }).catch(() => {
+    // Fire-and-forget confirmation email must never interrupt user flow
+  });
+}
+
 export function FirebaseProvider({ children }: { children: React.ReactNode }) {
   const [authReady, setAuthReady] = useState(!isSupabaseConfigured);
   const [user, setUser] = useState<AppUser | null>(null);
@@ -1282,6 +1524,16 @@ export function FirebaseProvider({ children }: { children: React.ReactNode }) {
   const [mySavedSearches, setMySavedSearches] = useState<SavedSearchRecord[]>([]);
   const [allAdminSavedSearches, setAllAdminSavedSearches] = useState<
     SavedSearchRecord[]
+  >([]);
+  const [myMessages, setMyMessages] = useState<PortalMessageRecord[]>([]);
+  const [allAdminMessages, setAllAdminMessages] = useState<
+    PortalMessageRecord[]
+  >([]);
+  const [myLegalDocuments, setMyLegalDocuments] = useState<
+    SentLegalDocumentRecord[]
+  >([]);
+  const [allAdminLegalDocuments, setAllAdminLegalDocuments] = useState<
+    SentLegalDocumentRecord[]
   >([]);
   const [liveMandatesOnly, setLiveMandatesOnly] = useState<boolean>(() => {
     try {
@@ -1451,6 +1703,10 @@ export function FirebaseProvider({ children }: { children: React.ReactNode }) {
       setAllAdminOffers([]);
       setMySavedSearches([]);
       setAllAdminSavedSearches([]);
+      setMyMessages([]);
+      setAllAdminMessages([]);
+      setMyLegalDocuments([]);
+      setAllAdminLegalDocuments([]);
       return;
     }
 
@@ -1631,7 +1887,15 @@ export function FirebaseProvider({ children }: { children: React.ReactNode }) {
     const safeEmail = userEmail
       ? userEmail.toLowerCase().replace(/[^a-z0-9@._+-]/g, '')
       : '';
-    const [ndaRes, showingsRes, docsRes, offersRes, savedSearchesRes] = await Promise.all([
+    const [
+      ndaRes,
+      showingsRes,
+      docsRes,
+      offersRes,
+      savedSearchesRes,
+      messagesRes,
+      legalDocsRes,
+    ] = await Promise.all([
       supabase
         .from('off_market_access')
         .select('*')
@@ -1686,6 +1950,32 @@ export function FirebaseProvider({ children }: { children: React.ReactNode }) {
             .limit(30)
             .then((res) => res, () => ({ data: null, error: true }))
         : Promise.resolve({ data: null, error: null }),
+      isUuid(uid)
+        ? supabase
+            .from('portal_messages')
+            .select('*')
+            .or(
+              safeEmail
+                ? `client_uid.eq.${uid},client_email.eq.${safeEmail}`
+                : `client_uid.eq.${uid}`
+            )
+            .order('created_at', { ascending: true })
+            .limit(150)
+            .then((res) => res, () => ({ data: null, error: true }))
+        : Promise.resolve({ data: null, error: null }),
+      isUuid(uid)
+        ? supabase
+            .from('legal_documents')
+            .select('*')
+            .or(
+              safeEmail
+                ? `client_uid.eq.${uid},client_email.eq.${safeEmail}`
+                : `client_uid.eq.${uid}`
+            )
+            .order('created_at', { ascending: false })
+            .limit(60)
+            .then((res) => res, () => ({ data: null, error: true }))
+        : Promise.resolve({ data: null, error: null }),
     ]);
 
     if (!ndaRes.error && ndaRes.data) {
@@ -1721,6 +2011,46 @@ export function FirebaseProvider({ children }: { children: React.ReactNode }) {
         )
       );
     }
+
+    const localClientMsgs = readLocalRows(LOCAL_MESSAGES_KEY)
+      .map(mapRowToPortalMessage)
+      .filter(
+        (m) =>
+          (uid && m.clientUid === uid) ||
+          (safeEmail && m.clientEmail.toLowerCase() === safeEmail)
+      );
+    const remoteClientMsgs =
+      !messagesRes.error && Array.isArray(messagesRes.data)
+        ? messagesRes.data.map((r) =>
+            mapRowToPortalMessage(r as Record<string, unknown>)
+          )
+        : [];
+    setMyMessages(
+      mergeById(remoteClientMsgs, localClientMsgs).sort(
+        (a, b) =>
+          (a.createdAt?.toMillis() ?? 0) - (b.createdAt?.toMillis() ?? 0)
+      )
+    );
+
+    const localClientDocs = readLocalRows(LOCAL_LEGAL_DOCS_KEY)
+      .map(mapRowToLegalDocument)
+      .filter(
+        (d) =>
+          (uid && d.clientUid === uid) ||
+          (safeEmail && d.clientEmail.toLowerCase() === safeEmail)
+      );
+    const remoteClientDocs =
+      !legalDocsRes.error && Array.isArray(legalDocsRes.data)
+        ? legalDocsRes.data.map((r) =>
+            mapRowToLegalDocument(r as Record<string, unknown>)
+          )
+        : [];
+    setMyLegalDocuments(
+      mergeById(remoteClientDocs, localClientDocs).sort(
+        (a, b) =>
+          (b.createdAt?.toMillis() ?? 0) - (a.createdAt?.toMillis() ?? 0)
+      )
+    );
   }, [uid, emailVerified, userEmail]);
 
   useEffect(() => {
@@ -1772,6 +2102,16 @@ export function FirebaseProvider({ children }: { children: React.ReactNode }) {
       )
       .on(
         'postgres_changes',
+        { event: '*', schema: 'public', table: 'portal_messages' },
+        () => void loadClientData()
+      )
+      .on(
+        'postgres_changes',
+        { event: '*', schema: 'public', table: 'legal_documents' },
+        () => void loadClientData()
+      )
+      .on(
+        'postgres_changes',
         { event: '*', schema: 'public', table: 'site_settings' },
         () => void refreshPublicListings()
       )
@@ -1807,6 +2147,8 @@ export function FirebaseProvider({ children }: { children: React.ReactNode }) {
       valuationsAllRes,
       offersAllRes,
       savedSearchesAllRes,
+      messagesAllRes,
+      legalDocsAllRes,
     ] = await Promise.all([
       supabase
         .from('listings')
@@ -1874,6 +2216,18 @@ export function FirebaseProvider({ children }: { children: React.ReactNode }) {
         .select('*')
         .order('created_at', { ascending: false })
         .limit(150)
+        .then((res) => res, () => ({ data: null, error: true })),
+      supabase
+        .from('portal_messages')
+        .select('*')
+        .order('created_at', { ascending: true })
+        .limit(400)
+        .then((res) => res, () => ({ data: null, error: true })),
+      supabase
+        .from('legal_documents')
+        .select('*')
+        .order('created_at', { ascending: false })
+        .limit(200)
         .then((res) => res, () => ({ data: null, error: true })),
     ]);
 
@@ -1975,6 +2329,38 @@ export function FirebaseProvider({ children }: { children: React.ReactNode }) {
         )
       );
     }
+
+    const localAllMsgs = readLocalRows(LOCAL_MESSAGES_KEY).map(
+      mapRowToPortalMessage
+    );
+    const remoteAllMsgs =
+      !messagesAllRes.error && Array.isArray(messagesAllRes.data)
+        ? messagesAllRes.data.map((r) =>
+            mapRowToPortalMessage(r as Record<string, unknown>)
+          )
+        : [];
+    setAllAdminMessages(
+      mergeById(remoteAllMsgs, localAllMsgs).sort(
+        (a, b) =>
+          (a.createdAt?.toMillis() ?? 0) - (b.createdAt?.toMillis() ?? 0)
+      )
+    );
+
+    const localAllDocs = readLocalRows(LOCAL_LEGAL_DOCS_KEY).map(
+      mapRowToLegalDocument
+    );
+    const remoteAllDocs =
+      !legalDocsAllRes.error && Array.isArray(legalDocsAllRes.data)
+        ? legalDocsAllRes.data.map((r) =>
+            mapRowToLegalDocument(r as Record<string, unknown>)
+          )
+        : [];
+    setAllAdminLegalDocuments(
+      mergeById(remoteAllDocs, localAllDocs).sort(
+        (a, b) =>
+          (b.createdAt?.toMillis() ?? 0) - (a.createdAt?.toMillis() ?? 0)
+      )
+    );
   }, [uid, isAdmin]);
 
   useEffect(() => {
@@ -2032,6 +2418,16 @@ export function FirebaseProvider({ children }: { children: React.ReactNode }) {
       .on(
         'postgres_changes',
         { event: '*', schema: 'public', table: 'saved_searches' },
+        () => void loadAdminData()
+      )
+      .on(
+        'postgres_changes',
+        { event: '*', schema: 'public', table: 'portal_messages' },
+        () => void loadAdminData()
+      )
+      .on(
+        'postgres_changes',
+        { event: '*', schema: 'public', table: 'legal_documents' },
         () => void loadAdminData()
       )
       .on(
@@ -2223,6 +2619,14 @@ export function FirebaseProvider({ children }: { children: React.ReactNode }) {
       if (error) throw new Error(error.message);
 
       setMyInquiries((prev) => [mapRowToInquiry(row), ...prev]);
+      triggerPublicConfirmationEmail({
+        kind: 'inquiry',
+        recipientEmail: row.email,
+        recipientName: row.full_name,
+        propertyTitle: row.property_title || row.service,
+        referenceNumber: row.id.toUpperCase(),
+        summary: row.message.slice(0, 260),
+      });
     },
     [uid, emailVerified]
   );
@@ -3116,6 +3520,14 @@ export function FirebaseProvider({ children }: { children: React.ReactNode }) {
       if (isAdmin) {
         setAllAdminShowings((prev) => [created, ...prev]);
       }
+      triggerPublicConfirmationEmail({
+        kind: 'showing',
+        recipientEmail: row.client_email,
+        recipientName: row.client_name,
+        propertyTitle: row.property_title,
+        referenceNumber: row.id.toUpperCase(),
+        summary: `${row.tour_type === 'video' ? 'Private Video Tour' : 'In-Person Private Viewing'} requested for ${row.preferred_date} (${row.preferred_time}).`,
+      });
       return created;
     },
     [uid, isAdmin]
@@ -3429,6 +3841,14 @@ export function FirebaseProvider({ children }: { children: React.ReactNode }) {
       if (isAdmin) {
         setAllAdminValuations((prev) => [created, ...prev]);
       }
+      triggerPublicConfirmationEmail({
+        kind: 'valuation',
+        recipientEmail: row.email,
+        recipientName: row.full_name,
+        propertyTitle: row.property_address,
+        referenceNumber: row.id.toUpperCase(),
+        summary: `Confidential valuation mandate received (${row.discreet_off_market ? 'Off-Market Priority' : 'Public Launch'}, timeline: ${row.timeline}).`,
+      });
       return created;
     },
     [uid, isAdmin]
@@ -3586,6 +4006,14 @@ export function FirebaseProvider({ children }: { children: React.ReactNode }) {
       if (isAdmin) {
         setAllAdminOffers((prev) => [created, ...prev]);
       }
+      triggerPublicConfirmationEmail({
+        kind: 'offer',
+        recipientEmail: row.buyer_email,
+        recipientName: row.buyer_name,
+        propertyTitle: row.property_title,
+        referenceNumber: row.reference_number,
+        summary: `Confidential Letter of Intent logged (${row.currency} ${Number(row.offer_amount).toLocaleString('en-US')} · ${row.financing_type} · ${row.closing_timeline}).`,
+      });
       return created;
     },
     [uid, isAdmin]
@@ -3754,6 +4182,437 @@ export function FirebaseProvider({ children }: { children: React.ReactNode }) {
     [uid]
   );
 
+  // Client Portal Inbox & Direct Advisory Messaging
+  const sendPortalMessage = useCallback(
+    async (input: SendPortalMessageInput): Promise<PortalMessageRecord> => {
+      if (!uid || !userEmail) {
+        throw new Error('Please sign in to send messages.');
+      }
+      const cleanBody = input.body.trim().slice(0, 6000);
+      if (!cleanBody) {
+        throw new Error('Message body cannot be empty.');
+      }
+      const role: 'admin' | 'client' =
+        input.senderRole === 'client'
+          ? 'client'
+          : isAdmin
+            ? 'admin'
+            : 'client';
+      const cleanClientEmail = (
+        role === 'client' ? userEmail : input.clientEmail
+      )
+        .trim()
+        .toLowerCase()
+        .slice(0, 160);
+      if (!cleanClientEmail || !cleanClientEmail.includes('@')) {
+        throw new Error('Select a valid client email address.');
+      }
+      const matchedClient = allAdminClients.find(
+        (c) => c.email.toLowerCase() === cleanClientEmail
+      );
+      const resolvedClientUid =
+        role === 'client'
+          ? uid
+          : isUuid(input.clientUid)
+            ? input.clientUid!.trim()
+            : matchedClient && isUuid(matchedClient.uid)
+              ? matchedClient.uid
+              : null;
+      const resolvedClientName = (
+        input.clientName?.trim() ||
+        matchedClient?.displayName ||
+        (role === 'client'
+          ? profile?.displayName || user?.displayName || 'Private Client'
+          : cleanClientEmail.split('@')[0])
+      ).slice(0, 140);
+      const resolvedSenderName =
+        role === 'admin'
+          ? (
+              profile?.displayName ||
+              user?.displayName ||
+              'Aurelian Private Advisory'
+            ).slice(0, 140)
+          : resolvedClientName;
+
+      const nowIso = new Date().toISOString();
+      const id = sanitizeId(
+        `msg-${Date.now()}-${Math.floor(1000 + Math.random() * 9000)}`
+      );
+      const row = {
+        id,
+        client_uid: resolvedClientUid,
+        client_email: cleanClientEmail,
+        client_name: resolvedClientName,
+        sender_role: role,
+        sender_name: resolvedSenderName,
+        sender_email: userEmail.toLowerCase().slice(0, 160),
+        subject: (input.subject || '').trim().slice(0, 200),
+        body: cleanBody,
+        property_title: (input.propertyTitle || '').trim().slice(0, 180),
+        linked_doc_id: (input.linkedDocId || '').trim().slice(0, 120),
+        read_by_client: role === 'client',
+        read_by_admin: role === 'admin',
+        created_at: nowIso,
+      };
+
+      const mapped = mapRowToPortalMessage(row);
+
+      if (supabase) {
+        const { error } = await supabase.from('portal_messages').insert(row);
+        if (error) {
+          if (isMissingTableError(error.message)) {
+            const existing = readLocalRows(LOCAL_MESSAGES_KEY);
+            writeLocalRows(LOCAL_MESSAGES_KEY, [...existing, row]);
+          } else {
+            throw new Error(error.message);
+          }
+        }
+      } else {
+        const existing = readLocalRows(LOCAL_MESSAGES_KEY);
+        writeLocalRows(LOCAL_MESSAGES_KEY, [...existing, row]);
+      }
+
+      if (
+        role === 'client' ||
+        cleanClientEmail === userEmail.toLowerCase() ||
+        resolvedClientUid === uid
+      ) {
+        setMyMessages((prev) => [...prev.filter((m) => m.id !== mapped.id), mapped]);
+      }
+      if (isAdmin) {
+        setAllAdminMessages((prev) => [
+          ...prev.filter((m) => m.id !== mapped.id),
+          mapped,
+        ]);
+      }
+      return mapped;
+    },
+    [uid, userEmail, isAdmin, allAdminClients, profile?.displayName, user?.displayName]
+  );
+
+  const markPortalThreadRead = useCallback(
+    async (targetClientEmail?: string) => {
+      if (!uid || !userEmail) return;
+      const actingAsAdmin = Boolean(isAdmin && targetClientEmail);
+      const emailKey = (actingAsAdmin ? targetClientEmail! : userEmail)
+        .trim()
+        .toLowerCase();
+
+      if (actingAsAdmin) {
+        setAllAdminMessages((prev) =>
+          prev.map((m) =>
+            m.clientEmail.toLowerCase() === emailKey && !m.readByAdmin
+              ? { ...m, readByAdmin: true }
+              : m
+          )
+        );
+      } else {
+        setMyMessages((prev) =>
+          prev.map((m) => (m.readByClient ? m : { ...m, readByClient: true }))
+        );
+      }
+
+      // Sync local fallback rows if present
+      const localRows = readLocalRows(LOCAL_MESSAGES_KEY);
+      if (localRows.length > 0) {
+        const updatedLocal = localRows.map((r) => {
+          const rEmail = String(r.client_email ?? '').toLowerCase();
+          if (rEmail !== emailKey) return r;
+          return actingAsAdmin
+            ? { ...r, read_by_admin: true }
+            : { ...r, read_by_client: true };
+        });
+        writeLocalRows(LOCAL_MESSAGES_KEY, updatedLocal);
+      }
+
+      if (!supabase) return;
+      try {
+        if (actingAsAdmin) {
+          await supabase
+            .from('portal_messages')
+            .update({ read_by_admin: true })
+            .ilike('client_email', emailKey)
+            .eq('read_by_admin', false);
+        } else {
+          const safeEmail = emailKey.replace(/[^a-z0-9@._+-]/g, '');
+          const filter =
+            isUuid(uid) && safeEmail
+              ? `client_uid.eq.${uid},client_email.eq.${safeEmail}`
+              : isUuid(uid)
+                ? `client_uid.eq.${uid}`
+                : `client_email.eq.${safeEmail}`;
+          await supabase
+            .from('portal_messages')
+            .update({ read_by_client: true })
+            .or(filter)
+            .eq('read_by_client', false);
+        }
+      } catch {
+        // Non-fatal if table not yet created
+      }
+    },
+    [uid, userEmail, isAdmin]
+  );
+
+  // Dispatched POA & Legal Documents (Admin Dispatch + Client E-Signature)
+  const dispatchLegalDocumentToClient = useCallback(
+    async (
+      input: DispatchLegalDocumentInput
+    ): Promise<SentLegalDocumentRecord> => {
+      if (!uid || !isAdmin || !userEmail) {
+        throw new Error('Administrator access required.');
+      }
+      const cleanEmail = input.clientEmail.trim().toLowerCase().slice(0, 160);
+      if (!cleanEmail || !cleanEmail.includes('@')) {
+        throw new Error('Enter a valid client email address to dispatch this document.');
+      }
+      const matchedClient = allAdminClients.find(
+        (c) => c.email.toLowerCase() === cleanEmail
+      );
+      const resolvedClientUid = isUuid(input.clientUid)
+        ? input.clientUid!.trim()
+        : matchedClient && isUuid(matchedClient.uid)
+          ? matchedClient.uid
+          : null;
+
+      const nowIso = new Date().toISOString();
+      const id = sanitizeId(
+        `ldoc-${Date.now()}-${Math.floor(1000 + Math.random() * 9000)}`
+      );
+      const row = {
+        id,
+        doc_number: input.docNumber.trim().slice(0, 80) || `AURL-DOC-${Date.now()}`,
+        type_id: input.typeId.trim().slice(0, 60) || 'special_poa',
+        title: input.title.trim().slice(0, 200) || 'Legal Instrument',
+        subtitle: input.subtitle.trim().slice(0, 240),
+        client_uid: resolvedClientUid,
+        client_email: cleanEmail,
+        principal_name:
+          input.principalName.trim().slice(0, 160) ||
+          matchedClient?.displayName ||
+          'Private Client',
+        agent_or_counterparty: input.agentOrCounterparty.trim().slice(0, 180),
+        property_reference: input.propertyReference.trim().slice(0, 220),
+        jurisdiction: input.jurisdiction.trim().slice(0, 180),
+        effective_date: input.effectiveDate.trim().slice(0, 40),
+        expiration_date: input.expirationDate.trim().slice(0, 40),
+        monetary_terms: input.monetaryTerms.trim().slice(0, 200),
+        body: input.body.trim().slice(0, 24000),
+        include_witness_block: Boolean(input.includeWitnessBlock),
+        include_notary_block: Boolean(input.includeNotaryBlock),
+        status: 'sent',
+        signature_mode: '',
+        signature_data: '',
+        signer_name: '',
+        signed_at: null,
+        sent_by_email: userEmail.toLowerCase().slice(0, 160),
+        created_at: nowIso,
+        updated_at: nowIso,
+      };
+
+      const mapped = mapRowToLegalDocument(row);
+
+      if (supabase) {
+        const { error } = await supabase.from('legal_documents').insert(row);
+        if (error) {
+          if (isMissingTableError(error.message)) {
+            const existing = readLocalRows(LOCAL_LEGAL_DOCS_KEY);
+            writeLocalRows(LOCAL_LEGAL_DOCS_KEY, [row, ...existing]);
+          } else {
+            throw new Error(error.message);
+          }
+        }
+      } else {
+        const existing = readLocalRows(LOCAL_LEGAL_DOCS_KEY);
+        writeLocalRows(LOCAL_LEGAL_DOCS_KEY, [row, ...existing]);
+      }
+
+      setAllAdminLegalDocuments((prev) => [
+        mapped,
+        ...prev.filter((d) => d.id !== mapped.id),
+      ]);
+      if (cleanEmail === userEmail.toLowerCase() || resolvedClientUid === uid) {
+        setMyLegalDocuments((prev) => [
+          mapped,
+          ...prev.filter((d) => d.id !== mapped.id),
+        ]);
+      }
+
+      // Automatically deliver an accompanying inbox notification linking this document
+      try {
+        await sendPortalMessage({
+          clientUid: resolvedClientUid || undefined,
+          clientEmail: cleanEmail,
+          clientName: mapped.principalName,
+          subject: `Signature Requested: ${mapped.title} (${mapped.docNumber})`,
+          body:
+            input.notifyMessage?.trim() ||
+            `Aurelian Private Estates has prepared "${mapped.title}" (Ref: ${mapped.docNumber}) for your review and electronic signature. Open the attached document below to review all clauses and execute securely online.`,
+          propertyTitle: mapped.propertyReference,
+          linkedDocId: mapped.id,
+          senderRole: 'admin',
+        });
+      } catch {
+        // Non-fatal if inbox notification fails
+      }
+
+      return mapped;
+    },
+    [uid, isAdmin, userEmail, allAdminClients, sendPortalMessage]
+  );
+
+  const signClientLegalDocument = useCallback(
+    async (
+      input: SignLegalDocumentInput
+    ): Promise<SentLegalDocumentRecord> => {
+      if (!uid || !userEmail) {
+        throw new Error('Please sign in to execute this document.');
+      }
+      const safeId = sanitizeId(input.documentId);
+      const cleanSigner = input.signerName.trim().slice(0, 160);
+      if (cleanSigner.length < 2) {
+        throw new Error('Enter your full legal name to sign.');
+      }
+      const cleanSigData = input.signatureData.trim().slice(0, 200000);
+      if (!cleanSigData) {
+        throw new Error('Provide a drawn or typed signature.');
+      }
+      if (
+        input.signatureMode === 'drawn' &&
+        !cleanSigData.startsWith('data:image/png;base64,')
+      ) {
+        throw new Error('Invalid drawn signature format.');
+      }
+      const nowIso = new Date().toISOString();
+      const patch = {
+        status: 'signed' as const,
+        signature_mode: input.signatureMode,
+        signature_data: cleanSigData,
+        signer_name: cleanSigner,
+        signed_at: nowIso,
+        updated_at: nowIso,
+      };
+
+      const targetDoc =
+        myLegalDocuments.find((d) => d.id === safeId) ||
+        allAdminLegalDocuments.find((d) => d.id === safeId);
+
+      if (supabase) {
+        const { error } = await supabase
+          .from('legal_documents')
+          .update(patch)
+          .eq('id', safeId);
+        if (error && !isMissingTableError(error.message)) {
+          throw new Error(error.message);
+        }
+      }
+
+      // Update local fallback store if present
+      const localDocs = readLocalRows(LOCAL_LEGAL_DOCS_KEY);
+      if (localDocs.some((d) => String(d.id) === safeId)) {
+        writeLocalRows(
+          LOCAL_LEGAL_DOCS_KEY,
+          localDocs.map((d) =>
+            String(d.id) === safeId ? { ...d, ...patch } : d
+          )
+        );
+      }
+
+      const applySigned = (d: SentLegalDocumentRecord): SentLegalDocumentRecord =>
+        d.id === safeId
+          ? {
+              ...d,
+              status: 'signed',
+              signatureMode: input.signatureMode,
+              signatureData: cleanSigData,
+              signerName: cleanSigner,
+              signedAt: toTimestampLike(nowIso),
+              updatedAt: toTimestampLike(nowIso),
+            }
+          : d;
+
+      setMyLegalDocuments((prev) => prev.map(applySigned));
+      setAllAdminLegalDocuments((prev) => prev.map(applySigned));
+
+      const updated: SentLegalDocumentRecord = targetDoc
+        ? applySigned(targetDoc)
+        : mapRowToLegalDocument({ id: safeId, ...patch });
+
+      // Post a confirmation reply in the thread so Admin gets an instant unread alert
+      if (targetDoc) {
+        try {
+          await sendPortalMessage({
+            clientUid: uid,
+            clientEmail: userEmail,
+            clientName: cleanSigner,
+            subject: `Executed & Signed: ${targetDoc.title} (${targetDoc.docNumber})`,
+            body: `${cleanSigner} has electronically executed "${targetDoc.title}" (Ref: ${targetDoc.docNumber}) on ${new Date(nowIso).toLocaleString('en-US', { dateStyle: 'medium', timeStyle: 'short' })}. The signed copy is now archived in both the Client Portal and Admin POA Ledger.`,
+            propertyTitle: targetDoc.propertyReference,
+            linkedDocId: targetDoc.id,
+            senderRole: 'client',
+          });
+        } catch {
+          // Non-fatal
+        }
+      }
+
+      return updated;
+    },
+    [uid, userEmail, myLegalDocuments, allAdminLegalDocuments, sendPortalMessage]
+  );
+
+  const voidAdminLegalDocument = useCallback(
+    async (documentId: string) => {
+      if (!uid || !isAdmin) throw new Error('Administrator access required.');
+      const safeId = sanitizeId(documentId);
+      const nowIso = new Date().toISOString();
+
+      if (supabase) {
+        const { error } = await supabase
+          .from('legal_documents')
+          .update({ status: 'void', updated_at: nowIso })
+          .eq('id', safeId);
+        if (error && !isMissingTableError(error.message)) {
+          throw new Error(error.message);
+        }
+      }
+
+      const localDocs = readLocalRows(LOCAL_LEGAL_DOCS_KEY);
+      if (localDocs.some((d) => String(d.id) === safeId)) {
+        writeLocalRows(
+          LOCAL_LEGAL_DOCS_KEY,
+          localDocs.map((d) =>
+            String(d.id) === safeId
+              ? { ...d, status: 'void', updated_at: nowIso }
+              : d
+          )
+        );
+      }
+
+      const markVoid = (d: SentLegalDocumentRecord): SentLegalDocumentRecord =>
+        d.id === safeId
+          ? { ...d, status: 'void', updatedAt: toTimestampLike(nowIso) }
+          : d;
+      setAllAdminLegalDocuments((prev) => prev.map(markVoid));
+      setMyLegalDocuments((prev) => prev.map(markVoid));
+    },
+    [uid, isAdmin]
+  );
+
+  const unreadClientMessageCount = useMemo(
+    () =>
+      myMessages.filter((m) => m.senderRole === 'admin' && !m.readByClient)
+        .length,
+    [myMessages]
+  );
+
+  const unreadAdminMessageCount = useMemo(
+    () =>
+      allAdminMessages.filter((m) => m.senderRole === 'client' && !m.readByAdmin)
+        .length,
+    [allAdminMessages]
+  );
+
   // Portfolio Display Mode ("Live Mandates Only" toggle)
   const setLiveMandatesOnlyAdmin = useCallback(
     async (enabled: boolean) => {
@@ -3815,6 +4674,12 @@ export function FirebaseProvider({ children }: { children: React.ReactNode }) {
       allAdminOffers,
       mySavedSearches,
       allAdminSavedSearches,
+      myMessages,
+      allAdminMessages,
+      unreadClientMessageCount,
+      unreadAdminMessageCount,
+      myLegalDocuments,
+      allAdminLegalDocuments,
       liveMandatesOnly,
       authRedirectError,
       signIn,
@@ -3854,6 +4719,11 @@ export function FirebaseProvider({ children }: { children: React.ReactNode }) {
       deleteOfferAdmin,
       createSavedSearch,
       deleteSavedSearch,
+      sendPortalMessage,
+      markPortalThreadRead,
+      dispatchLegalDocumentToClient,
+      signClientLegalDocument,
+      voidAdminLegalDocument,
       setLiveMandatesOnlyAdmin,
       refreshPublicListings,
     }),
@@ -3885,6 +4755,12 @@ export function FirebaseProvider({ children }: { children: React.ReactNode }) {
       allAdminOffers,
       mySavedSearches,
       allAdminSavedSearches,
+      myMessages,
+      allAdminMessages,
+      unreadClientMessageCount,
+      unreadAdminMessageCount,
+      myLegalDocuments,
+      allAdminLegalDocuments,
       liveMandatesOnly,
       authRedirectError,
       signIn,
@@ -3924,6 +4800,11 @@ export function FirebaseProvider({ children }: { children: React.ReactNode }) {
       deleteOfferAdmin,
       createSavedSearch,
       deleteSavedSearch,
+      sendPortalMessage,
+      markPortalThreadRead,
+      dispatchLegalDocumentToClient,
+      signClientLegalDocument,
+      voidAdminLegalDocument,
       setLiveMandatesOnlyAdmin,
       refreshPublicListings,
     ]
